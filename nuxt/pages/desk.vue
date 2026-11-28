@@ -9,7 +9,7 @@ useHead({
   title: `我的书桌 | ${siteConfig.name}`,
   meta: [
     { name: 'robots', content: 'noindex, follow' },
-    { name: 'description', content: '你的阅读足迹、星愿瓶和摘抄本都收在这张书桌上。' },
+    { name: 'description', content: '你的阅读足迹、星愿瓶和摘抄本都收在这张书桌上，随时接着自己的阅读旅程。' },
   ],
 });
 

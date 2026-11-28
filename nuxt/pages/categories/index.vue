@@ -1,15 +1,20 @@
 <script setup lang="ts">
 import { siteConfig } from '../../../src/config/site';
 import type { PublicCategory } from '../../types/public';
-usePageSeo({
-  path: '/categories',
-  title: `分类 | ${siteConfig.name}`,
-  description: '按主题探索生活倒影中的技术文章。',
-});
 const { data: categories } = await useAsyncData<PublicCategory[]>(
   'public-categories',
   () => $fetch<PublicCategory[]>('/api/categories'),
 );
+useCollectionSeo({
+  path: '/categories',
+  title: `分类 | ${siteConfig.name}`,
+  description: '按技术、生活与创意主题，探索生活倒影中值得收藏的文章与灵感。',
+  items: () => (categories.value || []).map((category) => ({
+    articleTitle: category.categoryName,
+    slug: category.slug,
+    path: `/categories/${encodeURIComponent(category.slug)}`,
+  })),
+});
 
 const totalArticles = computed(() => (categories.value || []).reduce((sum, item) => sum + (item.articleCount || 0), 0));
 

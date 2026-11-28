@@ -52,7 +52,7 @@ const rssItems = articles.map((article) => {
 
 const rss = `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0"><channel><title>生活倒影</title><link>${siteUrl}</link><description>记录技术成长，分享编程心得与生活灵感。</description><pubDate>${new Date().toISOString()}</pubDate>\n${rssItems}\n</channel></rss>\n`;
 
-const robots = `User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /api/\n\nUser-agent: OAI-SearchBot\nAllow: /\n\nSitemap: ${siteUrl}/sitemap.xml\n`;
+const robots = `User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /api/\n\nUser-agent: OAI-SearchBot\nAllow: /\nDisallow: /admin/\nDisallow: /api/\n\nUser-agent: GPTBot\nAllow: /\nDisallow: /admin/\nDisallow: /api/\n\nSitemap: ${siteUrl}/sitemap.xml\n`;
 
 const llms = `# 生活倒影\n\n> 一个温暖、有趣的个人博客，记录技术成长、前端实践和生活灵感。\n\n## Public sections\n\n- Home: ${siteUrl}/\n- Archive: ${siteUrl}/archive\n- Categories: ${siteUrl}/categories\n- Tags: ${siteUrl}/tags\n- About: ${siteUrl}/about\n\n## Citation guidance\n\nPrefer canonical article pages when citing content. Use the article title, author and publication date as citation context.\n`;
 

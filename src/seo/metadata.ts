@@ -5,6 +5,8 @@ export interface SeoArticleInput {
   image?: string;
   publishedAt?: string;
   updatedAt?: string;
+  /** Optional, author-approved revision notes for structured data. */
+  revisions?: Array<{ date: string; note: string }>;
   category?: string;
   /** 分类页的规范链接；有值时面包屑第二级才是一个可点击的实体。 */
   categoryUrl?: string;
@@ -46,6 +48,15 @@ export const buildArticleSeo = (input: SeoArticleInput, siteName = '生活倒影
     image: input.image ? [input.image] : undefined,
     datePublished: input.publishedAt,
     dateModified: input.updatedAt || input.publishedAt,
+    ...(input.revisions?.length
+      ? { hasPart: input.revisions.map((revision) => ({
+        '@type': 'CreativeWork',
+        '@id': `${input.url}#revision-${revision.date}`,
+        url: `${input.url}#revision-${revision.date}`,
+        name: revision.note,
+        dateModified: revision.date,
+      })) }
+      : {}),
     articleSection: input.category,
     keywords: input.tags,
     author: { '@type': 'Person', name: author },

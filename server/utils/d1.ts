@@ -24,14 +24,19 @@ interface D1PreparedStatement {
   run(): Promise<{ success: boolean; meta?: { changes?: number } }>;
 }
 
+interface D1BatchResult {
+  meta?: { changes?: number };
+}
+
 export interface D1Database {
   prepare(query: string): D1PreparedStatement;
-  batch(statements: D1PreparedStatement[]): Promise<unknown>;
+  batch(statements: D1PreparedStatement[]): Promise<D1BatchResult[]>;
 }
 
 type CloudflareEnv = Record<string, unknown>;
 
-const BINDING_NAME = 'MESSAGE_DB';
+const MESSAGE_BINDING_NAME = 'MESSAGE_DB';
+const CONTENT_BINDING_NAME = 'BLOG_CONTENT_DB';
 
 const readEnv = (event?: { context?: Record<string, unknown> }): CloudflareEnv | undefined => {
   const fromContext = event?.context?.cloudflare as { env?: CloudflareEnv } | undefined;
@@ -40,13 +45,23 @@ const readEnv = (event?: { context?: Record<string, unknown> }): CloudflareEnv |
   return globalEnv;
 };
 
-/** 取 D1 绑定；未配置时返回 null，调用方据此降级。 */
-export const getMessageDb = (event?: { context?: Record<string, unknown> }): D1Database | null => {
+const getD1Binding = (
+  event: { context?: Record<string, unknown> } | undefined,
+  bindingName: string,
+): D1Database | null => {
   const env = readEnv(event);
-  const db = env?.[BINDING_NAME];
+  const db = env?.[bindingName];
   if (db && typeof (db as D1Database).prepare === 'function') return db as D1Database;
   return null;
 };
+
+/** 取留言板 D1 绑定；未配置时返回 null，调用方据此降级。 */
+export const getMessageDb = (event?: { context?: Record<string, unknown> }): D1Database | null =>
+  getD1Binding(event, MESSAGE_BINDING_NAME);
+
+/** 取博客内容 D1 绑定；未配置时返回 null，文章仓库退回随构建发布的 Markdown。 */
+export const getContentDb = (event?: { context?: Record<string, unknown> }): D1Database | null =>
+  getD1Binding(event, CONTENT_BINDING_NAME);
 
 /** 环境里是否声明了 D1（用于区分"没配置"和"配置了但坏了"）。 */
 export const hasMessageDb = (event?: { context?: Record<string, unknown> }) => Boolean(getMessageDb(event));

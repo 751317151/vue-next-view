@@ -34,8 +34,8 @@ const uniqueSlugs = (names: string[]): Map<string, string> => {
  */
 const stableOrder = (names: string[]) => [...names].sort();
 
-export const publicCategories = async () => {
-  const articles = await articleRepository.list();
+export const publicCategories = async (event?: { context?: Record<string, unknown> }) => {
+  const articles = await articleRepository.list(event);
   const counts = new Map<string, number>();
   for (const article of articles) {
     const name = article.category || '随笔';
@@ -54,8 +54,8 @@ export const publicCategories = async () => {
   }));
 };
 
-export const publicTags = async () => {
-  const articles = await articleRepository.list();
+export const publicTags = async (event?: { context?: Record<string, unknown> }) => {
+  const articles = await articleRepository.list(event);
   const counts = new Map<string, number>();
   for (const article of articles) {
     for (const tag of article.tags || []) {
@@ -79,12 +79,12 @@ export const publicTags = async () => {
  * resolving; callers can compare the returned `slug` with the requested value
  * and issue a 301 to the canonical name-based URL.
  */
-export const findPublicCategory = async (id: string) => {
-  const categories = await publicCategories();
+export const findPublicCategory = async (id: string, event?: { context?: Record<string, unknown> }) => {
+  const categories = await publicCategories(event);
   return categories.find((category) => category.slug === id || String(category.id) === id);
 };
 
-export const findPublicTag = async (id: string) => {
-  const tags = await publicTags();
+export const findPublicTag = async (id: string, event?: { context?: Record<string, unknown> }) => {
+  const tags = await publicTags(event);
   return tags.find((tag) => tag.slug === id || String(tag.id) === id);
 };

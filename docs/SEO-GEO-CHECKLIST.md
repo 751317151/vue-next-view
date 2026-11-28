@@ -18,9 +18,14 @@
 
 - Confirm every public route has a stable title, description, canonical URL and one visible H1.
 - Confirm article pages include `BlogPosting` and `BreadcrumbList` JSON-LD; the site shell adds `WebSite` and `Person`.
+- If an article carries `revisions`, confirm the visible revision notes, the `#revision-YYYY-MM-DD` anchor and `BlogPosting.hasPart` all render in the initial HTML. The newest revision must equal `dateModified` and the sitemap `lastmod`.
 - Confirm private pages use `noindex` and are excluded from the sitemap.
 
 ## After deployment
+
+- Start the Pages Worker preview, then run the smoke:worker npm script. Set PAGES_URL to use a preview at another origin. The check fetches every sitemap URL without running JavaScript and verifies live status, initial HTML metadata, canonical URLs, article JSON-LD, robots policy, private-page exclusions, and server-rendered search.
+
+- For a browser-level crawl against that same Worker, keep the preview running and run `npm run test:browser:worker` (set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` when Playwright cannot locate Chromium). This test disables JavaScript and follows the search-to-article path using the HTML the Worker actually serves.
 
 - Submit `/sitemap.xml` to Google Search Console, Bing Webmaster Tools and Baidu where relevant.
 - Verify `/robots.txt`, `/sitemap.xml`, `/rss.xml` and `/llms.txt` return 200 with absolute HTTPS URLs.

@@ -16,7 +16,7 @@ export default defineEventHandler(async (event) => {
     .split('/')
     .map((segment) => (segment ? encodeURIComponent(decodeURIComponent(segment)) : segment))
     .join('/')}`;
-  const articles = await articleRepository.list();
+  const articles = await articleRepository.list(event);
   const glints = await listGlints();
   const articleDates = articles
     .map((article) => article.updateTime || article.createTime)
@@ -44,8 +44,8 @@ export default defineEventHandler(async (event) => {
     route,
     lastmod: route === '/' ? newest : route === '/glints' ? glintNewest : articleNewest,
   }));
-  const categoryRoutes = (await publicCategories()).map((category) => ({ route: `/categories/${category.slug}`, lastmod: articleNewest }));
-  const tagRoutes = (await publicTags()).map((tag) => ({ route: `/tags/${tag.slug}`, lastmod: articleNewest }));
+  const categoryRoutes = (await publicCategories(event)).map((category) => ({ route: `/categories/${category.slug}`, lastmod: articleNewest }));
+  const tagRoutes = (await publicTags(event)).map((tag) => ({ route: `/tags/${tag.slug}`, lastmod: articleNewest }));
   const body = [...pageRoutes, ...articleRoutes, ...glintRoutes, ...categoryRoutes, ...tagRoutes]
     .map(({ route, lastmod }) => `  <url><loc>${escapeXml(absoluteUrl(route))}</loc><lastmod>${escapeXml(lastmod)}</lastmod></url>`)
     .join('');

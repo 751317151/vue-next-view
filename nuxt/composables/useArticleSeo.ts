@@ -51,7 +51,7 @@ export const useArticleSeo = (article: SeoArticleInput) => {
 
   useHead({
     link: [{ rel: 'canonical', href: seo.canonical }],
-    script: [{ type: 'application/ld+json' as 'application/json', innerHTML: JSON.stringify(seo.jsonLd) }],
+    script: [{ key: 'article-ld', type: 'application/ld+json' as 'application/json', innerHTML: JSON.stringify(seo.jsonLd) }],
   });
 
   return seo;

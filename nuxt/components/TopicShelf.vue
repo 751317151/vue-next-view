@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import type { PublicArticle, PublicTag } from '../types/public';
+import { articleArt, excerptOf, formatDate } from '../utils/article-art';
+import type { PublicArticleListItem, PublicTag } from '../types/public';
 
 interface ShelfSibling {
   key: string | number;
@@ -12,7 +13,7 @@ const props = withDefaults(defineProps<{
   kind: 'category' | 'tag';
   title: string;
   description: string;
-  articles: PublicArticle[];
+  articles: PublicArticleListItem[];
   tags?: PublicTag[];
   siblings?: ShelfSibling[];
 }>(), {
@@ -23,7 +24,7 @@ const props = withDefaults(defineProps<{
 const kindLabel = computed(() => props.kind === 'category' ? '分类书架' : '标签书架');
 const kindEmoji = computed(() => props.kind === 'category' ? '📚' : '🏷️');
 const totalMinutes = computed(() => props.articles.reduce(
-  (sum, article) => sum + readingMinutes(article.articleContent),
+  (sum, article) => sum + article.readingMinutes,
   0,
 ));
 const latest = computed(() => props.articles.reduce(
@@ -75,9 +76,9 @@ const usedTags = computed(() => {
                 </span>
                 <strong>{{ article.articleTitle }}</strong>
                 <span class="topic-book__summary">
-                  {{ article.summary || excerptOf(article.articleContent, 92) }}
+                  {{ article.summary || excerptOf(article.excerpt, 92) }}
                 </span>
-                <small>约 {{ readingMinutes(article.articleContent) }} 分钟 <span aria-hidden="true">→</span></small>
+                <small>约 {{ article.readingMinutes }} 分钟 <span aria-hidden="true">→</span></small>
               </span>
             </NuxtLink>
           </li>

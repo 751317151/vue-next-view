@@ -1,8 +1,22 @@
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+import { dirname } from 'node:path';
 import { tryUseNuxt } from '@nuxt/kit';
+
+// The legacy Vite app uses root vue-router 4; resolve Nuxt imports through
+// Nuxt's nested router 5 so its server and client routers share one runtime.
+const nuxtRequire = createRequire(createRequire(import.meta.url).resolve('nuxt/package.json'));
+const nuxtRouterRoot = dirname(nuxtRequire.resolve('vue-router/package.json'));
 
 const siteUrl = process.env.NUXT_PUBLIC_SITE_URL || process.env.VITE_SITE_URL || process.env.SITE_URL || '';
 const hasSiteUrl = Boolean(siteUrl);
+// A D1-backed build must render article collections and crawler feeds at
+// request time; prerendering them would freeze the repository's seed files.
+const useD1Content = process.env.NUXT_CONTENT_SOURCE === 'd1';
+const articleBackedRoutes = ['/', '/explore', '/archive', '/categories', '/tags'];
+const articleBackedRouteRules = Object.fromEntries(
+  articleBackedRoutes.map((route) => [route, useD1Content ? { swr: 300 } : { prerender: true }]),
+);
 
 // A production build without a public origin silently bakes `http://localhost`
 // into every prerendered canonical and og:url. Crawlers would then be told the
@@ -33,7 +47,10 @@ if (isBuildCommand && !hasSiteUrl && process.env.NUXT_ALLOW_LOCAL_ORIGIN !== '1'
 // would bake http://localhost into the sitemap and robots.txt.
 const crawlerRoutes = ['/robots.txt', '/sitemap.xml', '/rss.xml', '/llms.txt', '/llms-full.txt'];
 const crawlerRouteRules = Object.fromEntries(
-  crawlerRoutes.map((route) => [route, hasSiteUrl ? { prerender: true } : { cache: false }])
+  crawlerRoutes.map((route) => [
+    route,
+    hasSiteUrl && !useD1Content ? { prerender: true } : { cache: false },
+  ]),
 );
 
 export default defineNuxtConfig({
@@ -45,6 +62,7 @@ export default defineNuxtConfig({
   // Legacy shared components and stores still import from the Vite root (`src/`).
   alias: {
     '@': fileURLToPath(new URL('./src', import.meta.url)),
+    'vue-router': nuxtRouterRoot,
   },
   components: [
     { path: '~/components', pathPrefix: false },
@@ -58,29 +76,40 @@ export default defineNuxtConfig({
       const excluded = ['../components.d.ts', '../auto-imports.d.ts'];
       tsConfig.exclude = Array.from(new Set([...(tsConfig.exclude ?? []), ...excluded]));
     },
-    // Nuxt's vue-router 5 ships the SFC route-block Volar plugin, but the
-    // legacy Vite app pins vue-router 4 at the repo root, so TypeScript
-    // resolves the bare specifier to a copy without that export and every
-    // typecheck prints "plugin is not a function". We never use `<route>`
-    // blocks, so drop only that entry; registering here (after modules are
-    // done) guarantees this runs after Nuxt has populated the list.
+    // Nuxt's runtime and generated router types use its vue-router 5 alias,
+    // while the legacy Vite app keeps using the root vue-router 4 package.
+    // Register after Nuxt modules have populated the generated editor plugins.
     'modules:done': () => {
       const nuxt = tryUseNuxt();
       if (!nuxt) return;
       nuxt.hook('prepare:types', ({ tsConfig }) => {
-        // drop only that entry and keep the rest of the generated options.
         const vueOptions = tsConfig.vueCompilerOptions as { plugins?: Array<string | { name: string }> } | undefined;
         if (!vueOptions?.plugins) return;
-        vueOptions.plugins = vueOptions.plugins.filter((plugin) => (
-          typeof plugin === 'string'
-            ? plugin !== 'vue-router/volar/sfc-route-blocks'
-            : plugin.name !== 'vue-router/volar/sfc-route-blocks'
-        ));
+        // This repository does not use `<route>` SFC blocks; the route-block
+        // editor plugin has no runtime role and conflicts with the pinned
+        // vue-tsc release. Keep the Nuxt router alias and generated API types.
+        vueOptions.plugins = vueOptions.plugins.filter((plugin) => {
+          const name = typeof plugin === 'string' ? plugin : plugin.name;
+          return name !== 'vue-router/volar/sfc-route-blocks';
+        });
       });
     },
   },
   devtools: { enabled: false },
-  css: ['~/../src/assets/css/visual-system.css'],
+  experimental: {
+    defaults: {
+      nuxtLink: {
+        // A screen of navigation/cards should not fetch every destination
+        // while the reader is still hydrating the current page. Warm only
+        // the link they point at or focus; normal clicks/taps still navigate.
+        prefetchOn: { visibility: false, interaction: true },
+      },
+    },
+  },
+  css: [
+    '~/../src/assets/css/font-subsets.css',
+    '~/../src/assets/css/visual-system.css',
+  ],
   app: {
     // Unified, mochi-soft route transitions defined in visual-system.css.
     pageTransition: { name: 'page-mochi', mode: 'out-in' },
@@ -104,22 +133,21 @@ export default defineNuxtConfig({
     },
   },
   routeRules: {
-    '/': { prerender: true },
-    '/explore': { prerender: true },
+    ...articleBackedRouteRules,
     '/glints/**': { swr: 3600 },
-    '/archive': { prerender: true },
+    '/categories/**': { swr: useD1Content ? 300 : 3600 },
+    '/tags/**': { swr: useD1Content ? 300 : 3600 },
     // 书桌内容全部来自 localStorage，服务端只需输出一张空桌面；
     // 不能走 SWR 缓存，否则每次导航都可能读到别人构建时的空态。
     '/desk': { prerender: true },
-    '/categories/**': { swr: 3600 },
-    '/tags/**': { swr: 3600 },
-    '/article/**': { swr: 3600 },
+    '/article/**': { swr: useD1Content ? 300 : 3600 },
     '/admin/**': { ssr: false },
     // The search page reads ?q= and must never be baked as a static shell.
     '/search': { prerender: false },
     ...crawlerRouteRules,
     '/api/articles': { cache: { maxAge: 300 } },
     '/api/articles/**': { cache: { maxAge: 300 } },
+    '/api/articles/**/comments': { cache: false },
     '/api/categories/**': { cache: { maxAge: 900 } },
     '/api/tags/**': { cache: { maxAge: 900 } },
     '/api/search': { cache: false },
@@ -135,17 +163,14 @@ export default defineNuxtConfig({
     ],
     prerender: {
       routes: [
-        '/',
-        '/explore',
+        ...(!useD1Content ? ['/', '/explore'] : []),
         '/glints',
-        '/archive',
         '/desk',
-        '/categories',
-        '/tags',
         '/about',
         '/friend',
         '/message',
-        ...(hasSiteUrl ? crawlerRoutes : []),
+        ...(useD1Content ? [] : articleBackedRoutes),
+        ...(hasSiteUrl && !useD1Content ? crawlerRoutes : []),
       ],
     },
   },

@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { siteConfig } from '../../../src/config/site';
-import type { PublicArticle, PublicCategory, PublicTag } from '../../types/public';
+import type { PublicArticleListItem, PublicCategory, PublicTag } from '../../types/public';
 const route = useRoute();
 const id = String(route.params.id || '');
 const [{ data: category, error: categoryError }, { data: articles }, { data: categories }, { data: tags }] = await Promise.all([
   useAsyncData<PublicCategory>(`category-${id}`, () => $fetch<PublicCategory>(`/api/categories/${encodeURIComponent(id)}`)),
-  useAsyncData<PublicArticle[]>(`category-articles-${id}`, () => $fetch<PublicArticle[]>('/api/articles')),
+  useAsyncData<PublicArticleListItem[]>(`category-articles-${id}`, () => $fetch<PublicArticleListItem[]>('/api/articles')),
   useAsyncData<PublicCategory[]>('public-categories', () => $fetch<PublicCategory[]>('/api/categories')),
   useAsyncData<PublicTag[]>('public-tags', () => $fetch<PublicTag[]>('/api/tags')),
 ]);
@@ -31,7 +31,7 @@ const siblingRooms = computed(() => (categories.value || [])
 useCollectionSeo({
   path: `/categories/${currentCategory.slug}`,
   title: `${currentCategory.categoryName} | ${siteConfig.name}`,
-  description: currentCategory.description || `浏览${currentCategory.categoryName}相关的文章。`,
+  description: currentCategory.description || `在生活倒影中浏览${currentCategory.categoryName}主题下的文章与灵感记录。`,
   items: relatedArticles,
 });
 
@@ -39,6 +39,7 @@ const runtimeConfig = useRuntimeConfig();
 const siteUrl = String(runtimeConfig.public.siteUrl || useRequestURL().origin).replace(/\/$/, '');
 useHead({
   script: [{
+    key: 'category-breadcrumb-ld',
     type: 'application/ld+json' as 'application/json',
     innerHTML: JSON.stringify({
       '@context': 'https://schema.org',

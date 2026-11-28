@@ -93,7 +93,7 @@ const isOpen = computed(() => props.open);
 useFocusTrap(isOpen, sheetEl, {
   onEscape: close,
   initialFocus: () => closeButton.value,
-  returnFocus: () => document.querySelector<HTMLElement>('.site-shell__actions .site-shell__icon-btn:not(.site-shell__menu-btn)'),
+  returnFocus: () => document.querySelector<HTMLElement>('.site-shell__actions .site-shell__icon-btn[aria-label="主题与设置"]'),
 });
 </script>
 

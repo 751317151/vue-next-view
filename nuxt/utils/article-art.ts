@@ -1,3 +1,5 @@
+import { articleReadingMinutes } from '../../src/utils/article-metrics';
+
 export interface ArticleLike {
   id: number;
   slug?: string;
@@ -44,8 +46,7 @@ export function articleArt(article: ArticleLike) {
 
 /** CJK-aware reading estimate: roughly 400 characters per minute. */
 export function readingMinutes(text?: string) {
-  const length = (text || '').replace(/\s+/g, '').length;
-  return Math.max(1, Math.round(length / 400));
+  return articleReadingMinutes(text);
 }
 
 export function formatDate(value?: string) {

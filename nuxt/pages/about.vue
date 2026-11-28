@@ -1,15 +1,15 @@
 <script setup lang="ts">
 import { siteConfig } from '../../src/config/site';
-import type { PublicArticle, PublicGlint } from '../types/public';
+import type { PublicArticleListItem, PublicGlint } from '../types/public';
 
 const [{ data: articles }, { data: glints }] = await Promise.all([
-  useAsyncData<PublicArticle[]>('about-articles', () => $fetch<PublicArticle[]>('/api/articles')),
+  useAsyncData<PublicArticleListItem[]>('about-articles', () => $fetch<PublicArticleListItem[]>('/api/articles')),
   useAsyncData<PublicGlint[]>('about-glints', () => $fetch<PublicGlint[]>('/api/glints')),
 ]);
 
 const grown = computed(() => (articles.value || []).length + (glints.value || []).length);
 const writtenWords = computed(() => (articles.value || [])
-  .reduce((sum, article) => sum + (article.articleContent || '').replace(/\s+/g, '').length, 0));
+  .reduce((sum, article) => sum + article.wordCount, 0));
 
 usePageSeo({
   path: '/about',

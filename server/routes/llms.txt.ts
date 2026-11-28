@@ -29,10 +29,10 @@ export default defineEventHandler(async (event) => {
   };
   const glintUrl = (slug: string) => `${siteUrl}${glintPath(slug)}`;
 
-  const articles = await articleRepository.list();
+  const articles = await articleRepository.list(event);
   const glints = await listGlints();
-  const categories = await publicCategories();
-  const tags = await publicTags();
+  const categories = await publicCategories(event);
+  const tags = await publicTags(event);
 
   const lines: string[] = [
     '# 生活倒影',

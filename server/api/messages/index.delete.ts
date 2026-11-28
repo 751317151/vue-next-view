@@ -1,11 +1,12 @@
 import { deleteMessage, MessageValidationError } from '../../utils/message-store';
+import { readRetractionBody } from '../../utils/request-body';
 
 /**
  * 删除留言。必须带发布时拿到的删除令牌，服务端比对哈希后才会删。
  * 令牌走请求体而不是 URL，避免出现在访问日志和 Referer 里。
  */
 export default defineEventHandler(async (event) => {
-  const body = await readBody<{ id?: unknown; token?: unknown }>(event).catch(() => null);
+  const body = await readRetractionBody<{ id?: unknown; token?: unknown }>(event).catch(() => null);
   if (!body || typeof body !== 'object') {
     throw createError({ statusCode: 400, statusMessage: '请求格式不正确' });
   }

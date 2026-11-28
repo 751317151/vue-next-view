@@ -19,6 +19,9 @@ nuxt.d.ts
 nuxt.schema.d.ts
 *.local
 tmp-*.mjs
+content-export.sql
+playwright-report
+test-results
 
 # Cloudflare Pages local preview artifacts (wrangler pages dev dist)
 .wrangler
@@ -35,6 +38,8 @@ tmp-*.mjs
 # Cloudflare dashboard.
 .env.local
 .env.*.local
+.dev.vars
+.dev.vars.*
 
 # Editor directories and files
 .vscode/*

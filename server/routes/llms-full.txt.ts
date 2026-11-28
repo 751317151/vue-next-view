@@ -15,7 +15,7 @@ import { glintPath } from '../utils/glint-records';
  */
 export default defineEventHandler(async (event) => {
   const siteUrl = resolvePublicSiteUrl(event);
-  const articles = await articleRepository.list();
+  const articles = await articleRepository.list(event);
   const glints = await listGlints();
 
   // 与 llms.txt / sitemap.xml 相同：逐段编码，避免 slug 内的 `#`、`?` 截断链接。

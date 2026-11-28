@@ -1,5 +1,6 @@
 <template>
-  <aside class="mochi-companion" aria-label="小星星陪伴">
+  <Teleport to="#mobile-companion-slot" :disabled="!mobileDocked">
+  <aside ref="companionEl" class="mochi-companion" :class="{ 'mochi-companion--header': mobileDocked }" aria-label="小星星陪伴">
     <!-- DOM 里按钮在前，键盘 Tab 先到开关；CSS 用 row-reverse 让气泡视觉上展开在左边。 -->
     <button
       ref="orbEl"
@@ -10,22 +11,24 @@
       :aria-label="collapsed ? '打开小星星的悄悄话' : '收起小星星的悄悄话'"
       @click="toggle"
     >
-      <span class="mochi-companion__face" aria-hidden="true">{{ face.eyes }}</span>
-      <span class="mochi-companion__mouth" aria-hidden="true">{{ face.mouth }}</span>
-      <b class="mochi-companion__spark" aria-hidden="true">✦</b>
-      <i class="mochi-companion__blush mochi-companion__blush--left" aria-hidden="true"></i>
-      <i class="mochi-companion__blush mochi-companion__blush--right" aria-hidden="true"></i>
-      <span v-if="unread" class="mochi-companion__pip" aria-hidden="true"></span>
+      <span class="mochi-companion__orb-inner" aria-hidden="true">
+        <span class="mochi-companion__face">{{ face.eyes }}</span>
+        <span class="mochi-companion__mouth">{{ face.mouth }}</span>
+        <b class="mochi-companion__spark">✦</b>
+        <i class="mochi-companion__blush mochi-companion__blush--left"></i>
+        <i class="mochi-companion__blush mochi-companion__blush--right"></i>
+        <span v-if="unread" class="mochi-companion__pip"></span>
+      </span>
     </button>
 
     <!-- 收起后留一枚会呼吸的小提示：团子还在，只是话少了。
          否则第一次自动收起后，访客只会看到一个圆点，以为提示消失了。
          它本身也是打开卡片的入口，手机上不用先点团子再猜一次。 -->
     <button
-      v-if="collapsed"
+      v-if="collapsed && !mobileDocked"
       class="mochi-companion__whisper"
       type="button"
-      aria-label="打开小星星的悄悄话"
+      :aria-label="`${face.label}，打开小星星的悄悄话`"
       @click="openFromWhisper"
     >
       <span class="mochi-companion__whisper-text" aria-hidden="true">{{ face.label }}</span>
@@ -48,10 +51,18 @@
       </div>
     </div>
   </aside>
+  </Teleport>
 </template>
 
 <script setup lang="ts">
 import { announceDockPanel, DOCK_PANEL_EVENT } from '../utils/dock-panels';
+import { useReadingPocket } from '../composables/useReadingPocket';
+
+const emit = defineEmits<{ 'expanded-change': [expanded: boolean] }>();
+const { compact: compactTools } = useReadingPocket();
+const mobileDocked = ref(false);
+const companionEl = ref<HTMLElement | null>(null);
+let disposed = false;
 
 type Mood = 'night' | 'morning' | 'afternoon' | 'lateNight' | 'reading';
 
@@ -98,6 +109,7 @@ const LINES: Record<Mood, string[]> = {
 };
 
 const collapsed = ref(false);
+watch([mobileDocked, collapsed], ([docked, quiet]) => emit('expanded-change', docked && !quiet));
 const unread = ref(false);
 const mood = ref<Mood>('afternoon');
 const messageIndex = ref(0);
@@ -134,7 +146,10 @@ const onOtherPanel = (event: Event) => {
  * 只有窄屏才自动收气泡：手机上它会压住正文。
  * 桌面有足够空间，让访客自己决定什么时候收起，避免"提示怎么没了"。
  */
-const shouldAutoCollapse = () => window.matchMedia('(max-width: 768px)').matches;
+const MOBILE_VIEWPORT_QUERY = '(max-width: 768px)';
+let mobileViewport: MediaQueryList | null = null;
+const shouldAutoCollapse = () => mobileViewport?.matches
+  ?? (typeof window !== 'undefined' && window.matchMedia(MOBILE_VIEWPORT_QUERY).matches);
 
 const collapse = () => {
   const restoreFocus = cardEl.value?.contains(document.activeElement);
@@ -143,6 +158,24 @@ const collapse = () => {
   // 键盘收起气泡后把焦点交回入口，避免被移除的按钮丢掉焦点。
   if (restoreFocus) orbEl.value?.focus({ preventScroll: true });
 };
+defineExpose({ collapse });
+
+const onViewportChange = (event: MediaQueryListEvent) => {
+  const hadFocus = companionEl.value?.contains(document.activeElement);
+  // Moving the same companion between header and desktop dock preserves its
+  // mood and timers. Close the card before moving its keyboard entry point.
+  collapse();
+  mobileDocked.value = event.matches;
+  if (hadFocus) nextTick(() => { if (!disposed) orbEl.value?.focus({ preventScroll: true }); });
+};
+
+const route = useRoute();
+watch(() => route.fullPath, () => {
+  // Page or query navigation on a phone can otherwise leave the floating card
+  // over the next view, especially search suggestions and result lists.
+  if (shouldAutoCollapse()) collapse();
+});
+
 const toggle = () => {
   collapsed.value = !collapsed.value;
   unread.value = false;
@@ -169,7 +202,9 @@ const nextMessage = () => {
 
 /** 星愿瓶收进一颗星时的联动。星星从卡片飞向瓶子，团子跟着冒一句话。 */
 const onStarCollected = () => {
-  bonusMessage.value = '又收好一颗星 ✦ 想再看的时候，点左下角的瓶子。';
+  bonusMessage.value = compactTools.value
+    ? '又收好一颗星 ✦ 想再看的时候，打开页头的随身口袋。'
+    : '又收好一颗星 ✦ 想再看的时候，点左下角的瓶子。';
   unread.value = true;
   reacting.value = true;
   window.clearTimeout(bonusTimer);
@@ -210,8 +245,11 @@ onMounted(() => {
   mood.value = moodFromClock();
   messageIndex.value = Math.floor(Math.random() * lines.value.length);
   unread.value = true;
+  mobileViewport = window.matchMedia(MOBILE_VIEWPORT_QUERY);
+  mobileDocked.value = mobileViewport.matches;
+  mobileViewport.addEventListener('change', onViewportChange);
   // 小屏默认就收成团子：展开卡会挡住正文和刚点亮的星座。
-  // 旁边保留一枚写着当前心情的小提示，想聊时点它再展开。
+  // 窄屏入口借住在导航栏里，把正文底边留给阅读和纸条操作。
   if (shouldAutoCollapse()) {
     collapsed.value = true;
     unread.value = true;
@@ -223,6 +261,10 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  disposed = true;
+  emit('expanded-change', false);
+  mobileViewport?.removeEventListener('change', onViewportChange);
+  mobileViewport = null;
   window.removeEventListener('scroll', onScroll);
   window.removeEventListener('pointermove', onIdle);
   window.removeEventListener('star-jar:fly', onStarCollected);
@@ -266,12 +308,12 @@ onBeforeUnmount(() => {
   color: #4b3d60;
   cursor: pointer;
   transform: rotate(-8deg);
-  animation: mochi-float var(--bs-dur-drift) var(--bs-ease-breathe) infinite;
   transition: transform var(--bs-dur-base) var(--bs-ease-pop);
 }
 .mochi-companion__orb:hover { transform: rotate(4deg) scale(1.06); }
 .mochi-companion__orb:focus-visible { outline: 3px solid var(--bs-lilac); outline-offset: 4px; }
-.mochi-companion__orb.is-reacting { animation: mochi-react var(--bs-dur-mid) var(--bs-ease-pop); }
+.mochi-companion__orb-inner { position: absolute; inset: 0; display: block; animation: mochi-float var(--bs-dur-drift) var(--bs-ease-breathe) infinite; }
+.mochi-companion__orb.is-reacting .mochi-companion__orb-inner { animation: mochi-react var(--bs-dur-mid) var(--bs-ease-pop); }
 
 .mochi-companion__face { position: absolute; top: 1rem; left: 0; right: 0; font-size: .82rem; font-weight: 700; letter-spacing: .06em; line-height: 1; }
 .mochi-companion__mouth { position: absolute; top: 1.65rem; left: 0; right: 0; font-size: .95rem; font-weight: 700; line-height: 1; }
@@ -360,14 +402,45 @@ onBeforeUnmount(() => {
   .mochi-companion__orb { width: 3rem; height: 3rem; }
   .mochi-companion__card { box-sizing: border-box; width: min(15rem, calc(100vw - 5.5rem)); }
 }
+.mochi-companion--header {
+  position: static;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0;
+}
+.mochi-companion--header .mochi-companion__orb {
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  box-shadow: var(--bs-shadow-soft), inset -5px -5px 12px var(--bs-tint-pink);
+}
+.mochi-companion--header .mochi-companion__face { top: .72rem; font-size: .75rem; }
+.mochi-companion--header .mochi-companion__mouth { top: 1.28rem; font-size: .85rem; }
+.mochi-companion--header .mochi-companion__blush { top: 1.2rem; width: .4rem; }
+.mochi-companion--header .mochi-companion__blush--left { left: .4rem; }
+.mochi-companion--header .mochi-companion__blush--right { right: .4rem; }
+.mochi-companion--header .mochi-companion__spark { top: -.2rem; right: -.1rem; font-size: .8rem; }
+.mochi-companion--header .mochi-companion__card {
+  position: absolute;
+  top: calc(100% + .65rem);
+  right: 0;
+  bottom: auto;
+  box-sizing: border-box;
+  width: min(19rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 6.5rem);
+  overflow-y: auto;
+  border-radius: 1.25rem .35rem 1.25rem 1.25rem;
+}
 @media (prefers-reduced-motion: reduce) {
-  .mochi-companion__orb,
+  .mochi-companion__orb-inner,
   .mochi-companion__pip,
   .mochi-companion__whisper-text,
   .mochi-companion__card { animation: none; }
 }
 /* 应用内的"减少动效"开关也要管到团子，和系统的 reduce 行为一致。 */
 html.bs-reduced-motion .mochi-companion__orb,
+html.bs-reduced-motion .mochi-companion__orb-inner,
 html.bs-reduced-motion .mochi-companion__pip,
 html.bs-reduced-motion .mochi-companion__whisper-text,
 html.bs-reduced-motion .mochi-companion__card { animation: none; }

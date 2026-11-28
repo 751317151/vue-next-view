@@ -7,7 +7,7 @@ export interface GuestMessage {
   /** 发布时选定的 emoji，让每条留言有自己的一张脸。 */
   emoji: string;
   createdAt: string;
-  /** 只有本人发布、且由共享留言墙返回的留言才有：能否删除。 */
+  /** 共享墙凭本设备的删除令牌认领；本地兜底留言均可由本设备收回。 */
   mine?: boolean;
 }
 
@@ -37,6 +37,7 @@ const normalizeLocal = (value: unknown): GuestMessage[] => {
       text: text.trim().slice(0, 500),
       emoji: typeof emoji === 'string' && emoji ? emoji : pickEmoji(),
       createdAt: typeof createdAt === 'string' ? createdAt : new Date().toISOString(),
+      mine: true,
     }];
   });
 };
@@ -81,6 +82,7 @@ export const useMessageBoard = () => {
   const messages = ref<GuestMessage[]>([]);
   const mode = ref<Mode>('loading');
   const pending = ref(false);
+  const removingIds = ref<string[]>([]);
   const errorMessage = ref('');
 
   const ready = computed(() => mode.value !== 'loading');
@@ -160,30 +162,31 @@ export const useMessageBoard = () => {
 
   /** 删除自己的留言：共享模式要带令牌，本地模式直接删。 */
   const remove = async (id: string): Promise<boolean> => {
+    if (removingIds.value.includes(id)) return false;
+    removingIds.value = [...removingIds.value, id];
     errorMessage.value = '';
-    if (mode.value === 'shared') {
-      const token = readTokens()[id];
-      if (!token) {
-        errorMessage.value = '这条留言不是在这台设备上发布的，删不掉哦';
-        return false;
-      }
-      try {
+    try {
+      if (mode.value === 'shared') {
+        const token = readTokens()[id];
+        if (!token) {
+          errorMessage.value = '这条留言不是在这台设备上发布的，删不掉哦';
+          return false;
+        }
         await $fetch('/api/messages', { method: 'DELETE', body: { id, token } });
         forgetToken(id);
-        messages.value = messages.value.filter((message) => message.id !== id);
-        return true;
-      } catch (error) {
-        errorMessage.value = getErrorMessage(error, '删除失败，请稍后再试');
-        return false;
       }
+      messages.value = messages.value.filter((message) => message.id !== id);
+      if (mode.value !== 'shared') persistLocal();
+      return true;
+    } catch (error) {
+      errorMessage.value = getErrorMessage(error, '删除失败，请稍后再试');
+      return false;
+    } finally {
+      removingIds.value = removingIds.value.filter((candidate) => candidate !== id);
     }
-
-    messages.value = messages.value.filter((message) => message.id !== id);
-    persistLocal();
-    return true;
   };
 
-  return { messages, mode, ready, shared, pending, errorMessage, load, add, remove };
+  return { messages, mode, ready, shared, pending, removingIds, errorMessage, load, add, remove };
 };
 
 /** 从 $fetch 的错误里取服务端 statusMessage，拿不到就用兜底文案。 */

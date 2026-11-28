@@ -10,21 +10,34 @@ NODE_VERSION = "24.15.0"
 # bake http://localhost into crawler-facing output.
 NUXT_PUBLIC_SITE_URL = "https://blog.blackstar.cc.cd"
 
-# 共享留言墙的存储。
+# 共享留言墙与文章评论的存储（已绑定并初始化）。
 #
 # 未配置数据库时，不声明 D1 绑定，前端会退回"只存本地"的模式。
 # 不要启用 database_id 为空的绑定：即使构建成功，Cloudflare 也会以
 # Invalid database UUID 拒绝发布 Function，运行时降级逻辑不会执行。
 #
-# 启用共享留言：先创建数据库（已有数据库可用 d1 list 查询 UUID），
-# 再取消下方四行注释，把 database_id 替换为真实 UUID，最后初始化表并重新部署。
+# 当前 MESSAGE_DB 已配置真实 UUID。更换账户/数据库时，先创建数据库
+# （已有数据库可用 d1 list 查询 UUID），更新下方 MESSAGE_DB，再初始化表并重新部署。
 #
 #   npx wrangler d1 create blackstar-messages
 #   npx wrangler d1 list
 #   npx wrangler d1 execute blackstar-messages --remote --file server/database/schema.sql
 #
 # 本地开发：npx wrangler d1 execute blackstar-messages --local --file server/database/schema.sql
+#
+# 文章生产数据使用独立的 BLOG_CONTENT_DB 绑定。启用后，Nuxt 构建环境还要设
+# NUXT_CONTENT_SOURCE=d1，使文章驱动页面与 sitemap/RSS/llms.txt 在请求时读取数据库。
+#
+#   npx wrangler d1 create blackstar-content
+#   npx wrangler d1 execute blackstar-content --remote --file server/database/content-schema.sql
+#   npm run content:export-sql -- content-export.sql
+#   npx wrangler d1 execute blackstar-content --remote --file content-export.sql
+#
 # [[d1_databases]]
-# binding = "MESSAGE_DB"
-# database_name = "blackstar-messages"
+# binding = "BLOG_CONTENT_DB"
+# database_name = "blackstar-content"
 # database_id = "<D1_DATABASE_UUID>"
+[[d1_databases]]
+binding = "MESSAGE_DB"
+database_name = "blackstar-messages"
+database_id = "53de3e63-3090-461c-bfaf-be5e5d139c0b"

@@ -1,15 +1,20 @@
 <script setup lang="ts">
 import { siteConfig } from '../../../src/config/site';
 import type { PublicTag } from '../../types/public';
-usePageSeo({
-  path: '/tags',
-  title: `标签 | ${siteConfig.name}`,
-  description: '通过标签发现相关的文章和灵感。',
-});
 const { data: tags } = await useAsyncData<PublicTag[]>(
   'public-tags',
   () => $fetch<PublicTag[]>('/api/tags'),
 );
+useCollectionSeo({
+  path: '/tags',
+  title: `标签 | ${siteConfig.name}`,
+  description: '沿着主题标签漫游，发现彼此关联的技术文章、生活记录与创意灵感。',
+  items: () => (tags.value || []).map((tag) => ({
+    articleTitle: `#${tag.tagName}`,
+    slug: tag.slug,
+    path: `/tags/${encodeURIComponent(tag.slug)}`,
+  })),
+});
 
 const sorted = computed(() => [...(tags.value || [])].sort((a, b) => (b.articleCount || 0) - (a.articleCount || 0)));
 const maxCount = computed(() => Math.max(1, ...sorted.value.map((tag) => tag.articleCount || 0)));

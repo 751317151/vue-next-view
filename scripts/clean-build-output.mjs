@@ -11,10 +11,14 @@ import path from 'node:path';
  * resolves outside the project (or is the project root itself) is refused.
  */
 const root = path.resolve(process.cwd());
-// `dist` is what Cloudflare publishes; `.output` is Nitro's staging directory.
-// The Cloudflare preset copies `.output/public` into `dist`, so a stale staging
-// directory re-publishes old crawler files even when `dist` was just emptied.
-const targets = process.argv.slice(2).length ? process.argv.slice(2) : ['dist', '.output'];
+// dist is what Cloudflare publishes; .output is Nitro's staging directory.
+// The Cloudflare preset copies .output/public into dist, so stale staging
+// files can reappear after dist is emptied. Nitro also caches prerendered
+// responses under its generated build directory; clear those too, or changed
+// metadata and crawler feeds can be silently copied from an earlier build.
+const targets = process.argv.slice(2).length
+  ? [...process.argv.slice(2), 'node_modules/.cache/nuxt/.nuxt/cache/nitro']
+  : ['dist', '.output', 'node_modules/.cache/nuxt/.nuxt/cache/nitro'];
 
 for (const target of targets) {
   const resolved = path.resolve(root, target);

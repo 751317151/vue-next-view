@@ -55,7 +55,8 @@ useHead({
     { name: 'twitter:card', content: 'summary_large_image' },
   ],
   link: [
-    { rel: 'preload', as: 'font', type: 'font/woff2', href: '/fonts/lxgw-wenkai.woff2', crossorigin: 'anonymous' },
+    // 101 KB core slice, not the 1.5 MB source font: every page needs these common glyphs.
+    { rel: 'preload', as: 'font', type: 'font/woff2', href: '/fonts/lxgw-wenkai-home.woff2', crossorigin: 'anonymous' },
     { rel: 'alternate', type: 'application/rss+xml', href: '/rss.xml', title: `${siteConfig.name} RSS` },
   ],
   script: [

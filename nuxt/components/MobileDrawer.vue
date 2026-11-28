@@ -29,7 +29,7 @@
                 :key="item.to"
                 :style="{ '--i': index }"
               >
-                <NuxtLink :to="item.to" class="drawer__link" @click="navigate">
+                <NuxtLink :to="item.to" class="drawer__link" :class="{ 'is-navigating': navigatingTo === item.to }" :aria-busy="navigatingTo === item.to || undefined" @click="navigate(item.to, $event)">
                   <span class="drawer__emoji" aria-hidden="true">{{ item.emoji }}</span>
                   <span class="drawer__text">
                     <strong>{{ item.label }}</strong>
@@ -81,16 +81,52 @@ const items = [
 ];
 
 const restoreFocus = ref(true);
-const close = () => emit('update:modelValue', false);
+const navigatingTo = ref('');
+const route = useRoute();
+const router = useRouter();
+const close = () => {
+  navigatingTo.value = '';
+  emit('update:modelValue', false);
+};
 const openCompass = () => {
   emit('compass');
   close();
 };
-/** 点链接是"离开这一页"，焦点应交给新页面，而不是弹回菜单按钮。 */
-const navigate = () => {
+
+/**
+ * Keep the drawer mounted until the next route is actually ready.
+ *
+ * On a slow connection, give the visitor feedback while route data is loading.
+ * The route watcher closes the panel once navigation lands; a same-route tap
+ * closes immediately. Modified clicks keep the current panel untouched.
+ */
+const navigate = (to: string, event: MouseEvent) => {
+  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   restoreFocus.value = false;
-  close();
+  if (route.fullPath === to) {
+    close();
+    return;
+  }
+  navigatingTo.value = to;
 };
+
+watch(() => route.fullPath, () => {
+  if (props.modelValue) close();
+});
+
+// A cancelled navigation or failed chunk load must leave the link retryable.
+const resetNavigation = () => {
+  navigatingTo.value = '';
+  restoreFocus.value = true;
+};
+const stopAfterEach = router.afterEach((_to, _from, failure) => {
+  if (failure) resetNavigation();
+});
+const stopOnError = router.onError(resetNavigation);
+onBeforeUnmount(() => {
+  stopAfterEach();
+  stopOnError();
+});
 
 const isOpen = computed(() => props.modelValue);
 useFocusTrap(isOpen, drawerEl, {
@@ -134,6 +170,10 @@ watch(() => props.modelValue, (open) => {
 .drawer__text small { color: var(--bs-ink-soft); font-size: .74rem; }
 .drawer__arrow { color: var(--bs-lilac); opacity: 0; transform: translateX(-4px); transition: var(--bs-dur-quick) ease; }
 .drawer__link:hover .drawer__arrow { opacity: 1; transform: translateX(0); }
+.drawer__link.is-navigating { background: var(--bs-tint-yellow); pointer-events: none; }
+.drawer__link.is-navigating .drawer__arrow { opacity: 1; transform: none; animation: drawer-arrow-spin .9s linear infinite; }
+@keyframes drawer-arrow-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .drawer__link.is-navigating .drawer__arrow { animation: none; } }
 
 .drawer__foot { margin-top: auto; padding-top: 1.4rem; }
 .drawer__compass { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; width: 100%; margin-bottom: .5rem; padding: .65rem 1rem; border: 1.5px solid var(--bs-ink-line); border-radius: 999px; background: linear-gradient(135deg, var(--bs-yellow), var(--bs-pink)); color: var(--bs-ink-on-accent); font-family: inherit; font-size: .86rem; font-weight: 700; cursor: pointer; box-shadow: var(--bs-sticker-shadow); transition: transform var(--bs-dur-quick) var(--bs-ease-pop); }

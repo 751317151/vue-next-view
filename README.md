@@ -20,12 +20,14 @@ npm run preview    # 预览 Nuxt 产物
 ```bash
 npm run dev:vite
 npm run build:vite
+npm run preview:vite
 ```
 
 ### 两个 Pages 项目的构建分流
 
-仓库同时连接两个 Cloudflare Pages 项目。二者都会执行 `npm run build`，因此
-`scripts/pages-build.mjs` 会根据 Pages 自动注入的 `CF_PAGES_URL` 判断部署目标：
+仓库同时连接两个 Cloudflare Pages 项目。主站使用明确的 Nuxt 构建命令；
+`npm run build` 仍保留兼容分流，会根据 Pages 自动注入的 `CF_PAGES_URL`
+选择 Nuxt 主站或历史 SPA，分别对应下列构建入口：
 
 | Pages 项目 | 构建命令 | 产物 |
 | --- | --- | --- |
@@ -98,6 +100,14 @@ emoji: 🌇                       # 选填，默认 ✦
 右侧提供该主题真实出现的标签、相邻分类/标签与时光档案入口；两页数据仍由
 各自的 canonical API 与 301 路由提供。
 
+`/search` 是「寻星事务所」：长文与微光以邮票纸笺呈现，支持按内容类型筛选、
+按相关度或日期排序，标题和命中摘要里的关键词会用荧光笔标出来。筛选与排序
+保存在 URL 中，刷新、分享、浏览器前进后退以及关闭 JavaScript 后都能使用。
+多个关键词采用 AND 匹配，可以分别命中标题、标签、分类、摘要与正文；搜索
+接口只返回至多 150 字的命中上下文，不把完整长文传给搜索页或星海罗盘。
+搜索页保持 `noindex, follow` 与 `/search` canonical，内容链接指向各自的永久地址。
+运行 `npm run test:search` 可验证排序、跨字段匹配、Unicode 摘要和安全高亮。
+
 ## Nuxt public content boundary
 
 - `content/articles/`：真实的 Markdown 内容源。
@@ -107,6 +117,22 @@ emoji: 🌇                       # 选填，默认 ✦
 - `server/routes/`：robots、Sitemap、RSS、llms.txt。
 - `src/seo/metadata.ts`：框架无关的文章 SEO 和 JSON-LD 契约。
 - `nuxt/pages/`：SSR 页面和内部链接结构。
+- `src/types/search.ts`、`src/utils/search.ts`：服务端与界面共用的搜索契约和关键词处理。
+
+`/api/articles` 返回 `PublicArticleListItem[]`：文章身份、日期、分类与标签，
+以及有界 `summary` / `excerpt`、`wordCount`、`readingMinutes`。它使用显式字段
+白名单，不返回 Markdown 正文、HTML、推荐、相邻文章或修订历史；完整内容由
+`/api/articles/:slug` 获取。首页、归档、分类/标签书架、星图和关于页共用这个
+集合契约，文章变长不会让每个列表页面都下载整篇正文。
+
+字数延续原有阅读估算：去掉空白后的 Markdown UTF-16 长度，阅读分钟数为
+`Math.max(1, Math.round(wordCount / 400))`。首页与关于页使用相同口径。
+运行 `npm run test:articles` 验证投影、预览边界、指标与修订/推荐契约；
+`npm run smoke:worker` 会用真实 Worker 对照集合与详情。
+
+Nuxt 运行时和类型生成会从 Nuxt 自己的依赖目录解析 `vue-router`，避免
+历史 Vite 应用的 Vue Router 4 被用于 Nuxt 服务端。项目不使用 `<route>` 单文件
+路由块，因此不需要对应的 Volar 路由块插件。两个构建入口各自使用对应版本。
 
 ## Before switching production to Nuxt
 
@@ -122,11 +148,46 @@ so canonical URLs and `og:url` can never quietly point at `localhost`.
 
 Then inspect the public pages by hand: initial HTML, canonical, JSON-LD,
 sitemap, RSS, robots, a JavaScript-disabled visit, and Lighthouse scores.
+Local Worker performance and responsive-interaction results are recorded in
+`docs/qa/2026-11-28-collection-performance.md`. Repeat the measurements against
+the actual deployment before treating them as production performance.
+
+After the build, run the isolated comment storage check too:
+
+~~~bash
+npm run smoke:comments
+~~~
+
+This starts its own loopback Pages Worker and temporary local D1 database,
+checks 125 comment fixtures across cursor pages, and exercises real comment,
+reply and message publishing/retraction. It also checks article-scoped deletion
+and malformed JSON. It stops its own Worker and removes its temporary database
+after success; failed runs keep diagnostics. It never connects to a remote D1
+database. Run browser tests and crawler smoke checks separately to avoid
+competing for local Worker resources.
 
 ## Cloudflare Pages deployment
 
+### 日常发布：GitHub → Cloudflare Pages
+
+主站 `vue-next-view` 已连接 GitHub 仓库 `751317151/vue-next-view`，
+生产分支为 `master`，推送后由 Pages 自动构建和部署。常规发布顺序：
+
+1. 运行 `npm run release:check`；涉及交互或存储时，另外运行对应浏览器测试及
+   `npm run smoke:comments`，它们使用本地隔离数据库。
+2. 检查并提交完整源码、锁文件和必要资产，推送到 `origin/master`。
+3. 等待该提交 SHA 对应的 `Cloudflare Pages: vue-next-view` 检查成功，
+   并确认 Pages 的新部署来自 Git 推送。
+4. 对正式域名执行 `PAGES_URL=https://blog.blackstar.cc.cd npm run smoke:worker`
+   （PowerShell 使用 `$env:PAGES_URL='https://blog.blackstar.cc.cd'` 后再运行命令），
+   并检查留言及文章评论 API 返回 `shared: true`。线上验收仅查询，不发送测试留言。
+
+`wrangler pages deploy` 只用于临时排障或紧急恢复；它不会替代 Git 提交与推送。
+发布结果以新提交的自动构建、部署状态和正式域名验收共同确认。
+
 The repository pins the runtime with `.node-version` (22.23.4), `engines.node`
-(>=22.12.0) and `wrangler.toml` (`NODE_VERSION = "24.15.0"`). Set
+(`^22.22.3 || ^24.15.0 || >=26.0.0`, matching the locked Nuxt requirement) and
+`wrangler.toml` (`NODE_VERSION = "24.15.0"`). Set
 `NODE_VERSION` in the Pages project environment variables to match
 `wrangler.toml` so the build image cannot fall back to an unsupported Node.
 
@@ -147,11 +208,38 @@ needed, and anything set in the Cloudflare dashboard or the shell still wins.
 `wrangler.toml [vars]` is kept in sync, but note it is a **runtime** binding for
 Functions and does not satisfy the build-time check on its own.
 
+### Production article content (optional D1 database)
+
+The default source is `content/articles/*.md`, bundled with the Worker. To serve
+articles from D1, create a separate `blackstar-content` database and enable the
+`BLOG_CONTENT_DB` binding shown in `wrangler.toml`. Set
+`NUXT_CONTENT_SOURCE=d1` in the Cloudflare Pages **build environment** as well;
+that keeps the homepage, article collections and crawler feeds on request-time
+rendering so their content does not get frozen into a build artifact.
+
+Initialize the database and import the repository's current Markdown records:
+
+```bash
+npx wrangler d1 create blackstar-content
+npx wrangler d1 execute blackstar-content --remote --file server/database/content-schema.sql
+npm run content:export-sql -- content-export.sql
+npx wrangler d1 execute blackstar-content --remote --file content-export.sql
+```
+
+Use `--local` instead of `--remote` while developing. The exporter validates
+frontmatter and creates repeatable upserts; it leaves unrelated database rows
+alone. Keep a published article's numeric ID and slug stable after import so old
+links continue to resolve. When the binding is absent, the application reads its
+bundled Markdown; when the binding exists but its query fails, the request reports
+the data error instead of silently showing stale seed content. Glints remain
+Markdown-backed in this migration slice.
+
 ### Shared message board (optional D1 database)
 
-The default configuration leaves the D1 binding commented out. The site can be
-deployed without a database, and the message board stores messages only in each
-visitor's browser. To enable messages shared by all visitors:
+This checkout binds `MESSAGE_DB` to the initialized `blackstar-messages` database
+in `wrangler.toml`. Both the message board and article comments use this binding.
+Redeploy after changing it, then verify the APIs return `shared: true`. If deploying
+under another Cloudflare account, configure a database owned by that account:
 
 1. Log in to Cloudflare and create the database:
 
@@ -163,7 +251,7 @@ visitor's browser. To enable messages shared by all visitors:
    If the database already exists, run `npx wrangler d1 list` to find its UUID
    instead of creating another one.
 
-2. Uncomment the four-line `[[d1_databases]]` block in `wrangler.toml`. Keep
+2. Update the active `[[d1_databases]]` block in `wrangler.toml`. Keep
    `binding = "MESSAGE_DB"`, set `database_name` to the database's actual name,
    and replace `<D1_DATABASE_UUID>` with the real database UUID. An active binding
    with an empty or placeholder `database_id` causes Function publishing to fail
@@ -182,6 +270,30 @@ visitor's browser. To enable messages shared by all visitors:
 4. Redeploy the Pages project, then request `/api/messages`. A working database
    returns `shared: true`; `shared: false` means the message board is using its
    local fallback because the binding is missing or the database query failed.
+
+The same optional `MESSAGE_DB` binding also powers article comments. The schema
+command above creates both `messages` and `article_comments`; no second
+database is needed. Comments are anonymous by default, support one level of
+replies, and return a one-time delete token to the browser. Only a SHA-256 hash
+of that token is stored in D1, so losing the browser's local storage also means
+losing the ability to retract that comment. The article comment API returns
+`shared: false` when the binding is absent and keeps the article page readable
+while the shared service is being prepared. If a root comment is retracted, its
+replies remain visible and are promoted into the article's top-level comment list.
+
+Comment reads open the newest 20 records and include any required visible root
+comments. The response contains a nullable `nextCursor`; send it as the `before`
+query parameter to fetch older records. `limit` is capped at 50, with at most 50
+extra root records for context. Context records can repeat across pages and
+must be merged by ID; they do not advance the cursor. The UI preserves drafts
+and existing papers when a page fails. Deletion requires the article slug,
+comment ID and browser-held token to agree.
+
+Existing shared-message databases should reapply the idempotent
+`server/database/schema.sql` before rollout: it now includes the compound
+`idx_article_comments_page` index for timestamp/ID cursor reads. Reapplying the
+schema creates the missing index without replacing existing messages or
+comments. The local smoke command above initializes only its own temporary DB.
 
 ### Environment file convention
 
@@ -203,6 +315,25 @@ Legacy Vite app without SSR:
 
 This generates the crawler files from `SITE_URL`, copies them into `dist`, and
 validates the copy.
+
+### Article revision notes
+
+Articles may publish a short, author-approved history in frontmatter:
+
+```yaml
+updatedAt: 2026-11-27
+revisions: '[{"date":"2026-11-27","note":"补充 D1 迁移说明"},{"date":"2026-10-02","note":"更新截图"}]'
+```
+
+The newest revision becomes `dateModified` in JSON-LD and the sitemap `lastmod`;
+the article page renders the same date and notes, with a stable
+`#revision-YYYY-MM-DD` anchor on each note. Each date links to its own note;
+older permalinks stay valid when new revisions are added. JSON-LD uses the
+same URL and identity for each revision. Run `npm run fonts:build` after adding substantial
+UI copy. Existing D1 databases stay readable while the additive
+`revisions_json` migration in `server/database/content-schema.sql` is applied.
+The SQL exporter writes the same field, so a fresh import and an existing
+database converge on one content contract.
 
 ### One build owns dist
 

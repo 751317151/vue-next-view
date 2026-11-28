@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { siteConfig } from '../../src/config/site';
-import type { PublicArticle, PublicCategory, PublicTag } from '../types/public';
+import { articleArt, excerptOf, formatDate } from '../utils/article-art';
+import type { PublicArticleListItem, PublicCategory, PublicTag } from '../types/public';
+import { prefersReducedMotion } from '../utils/motion';
 
 const [{ data: articles }, { data: categories }, { data: tags }] = await Promise.all([
-  useAsyncData<PublicArticle[]>('explore-articles', () => $fetch<PublicArticle[]>('/api/articles')),
+  useAsyncData<PublicArticleListItem[]>('explore-articles', () => $fetch<PublicArticleListItem[]>('/api/articles')),
   useAsyncData<PublicCategory[]>('explore-categories', () => $fetch<PublicCategory[]>('/api/categories')),
   useAsyncData<PublicTag[]>('explore-tags', () => $fetch<PublicTag[]>('/api/tags')),
 ]);
@@ -24,7 +26,7 @@ useCollectionSeo({
  * 推导。这样换设备、刷新和 SSR 首屏都是同一张图，不会随机跳动。
  */
 interface ConstellationPoint {
-  article: PublicArticle;
+  article: PublicArticleListItem;
   x: number;
   y: number;
   size: number;
@@ -148,14 +150,14 @@ const mood = ref<Mood>('all');
 const activeCategory = ref('');
 const selectedSlug = ref('');
 const pickedSlug = ref('');
-const drawnCard = ref<PublicArticle | null>(null);
+const drawnCard = ref<PublicArticleListItem | null>(null);
 const drawState = ref<'idle' | 'drawing'>('idle');
 let drawTimer: ReturnType<typeof setTimeout> | null = null;
 
 const allArticles = computed(() => articles.value || []);
 
 /** 用真实文章字段做柔和的兴趣分流，不编造标签，也不把空分类说成有内容。 */
-const moodMatches = (article: PublicArticle, value: Mood) => {
+const moodMatches = (article: PublicArticleListItem, value: Mood) => {
   if (value === 'all') return true;
   const haystack = [article.articleTitle, article.category, ...(article.tags || [])].filter(Boolean).join(' ').toLowerCase();
   if (value === 'quiet') return /生活|随笔|记录|心情|慢|日常|生活倒影/.test(haystack);
@@ -175,18 +177,26 @@ const selectPoint = (slug: string) => {
   selectedSlug.value = selectedSlug.value === slug ? '' : slug;
 };
 
+const cancelDraw = () => {
+  if (drawTimer !== null) clearTimeout(drawTimer);
+  drawTimer = null;
+  drawState.value = 'idle';
+};
+
 const randomDraw = () => {
-  if (!filtered.value.length || drawState.value === 'drawing') return;
+  if (!yearFiltered.value.length || drawState.value === 'drawing') return;
   drawState.value = 'drawing';
-  if (drawTimer) clearTimeout(drawTimer);
-  // 抽签的停顿是节拍，不是加载：200ms 后从当前筛选里公平抽一篇。
-  drawTimer = setTimeout(() => {
-    const pool = filtered.value;
+  const reveal = () => {
+    drawTimer = null;
+    const pool = yearFiltered.value;
     const index = Math.floor(Math.random() * pool.length);
     drawnCard.value = pool[index] || null;
     pickedSlug.value = drawnCard.value?.slug || '';
     drawState.value = 'idle';
-  }, 260);
+  };
+  // 摇签是动效节拍，不是网络加载；柔和模式直接拆开小笺。
+  if (prefersReducedMotion()) reveal();
+  else drawTimer = setTimeout(reveal, 260);
 };
 
 const clearFilters = () => {
@@ -207,14 +217,13 @@ const selectedYear = ref('');
 const yearFiltered = computed(() => filtered.value.filter((article) => !selectedYear.value || article.createTime.startsWith(selectedYear.value)));
 
 watch([mood, activeCategory, selectedYear], () => {
+  cancelDraw();
   selectedSlug.value = '';
   drawnCard.value = null;
   pickedSlug.value = '';
 });
 
-onBeforeUnmount(() => {
-  if (drawTimer) clearTimeout(drawTimer);
-});
+onBeforeUnmount(cancelDraw);
 
 /* --------------------------- 深链接 / 键盘可达 --------------------------- */
 
@@ -243,7 +252,7 @@ const selectedTags = computed(() => {
       </span>
       <h1>灵感星图</h1>
       <div class="explore__quick">
-        <button type="button" class="explore__draw" :disabled="!yearFiltered.length" @click="randomDraw">
+        <button type="button" class="explore__draw" :class="{ 'is-drawing': drawState === 'drawing' }" :disabled="!yearFiltered.length || drawState === 'drawing'" :aria-busy="drawState === 'drawing'" @click="randomDraw">
           <span aria-hidden="true">{{ drawState === 'drawing' ? '✦' : '🎐' }}</span>
           {{ drawState === 'drawing' ? '正在摇一摇…' : '替我抽一篇' }}
         </button>
@@ -307,7 +316,7 @@ const selectedTags = computed(() => {
           <p class="explore__kicker">今日拾到</p>
           <p class="explore__postcard-cat">{{ selected.category || '随笔' }} · {{ formatDate(selected.createTime) }}</p>
           <h2>{{ selected.articleTitle }}</h2>
-          <p class="explore__postcard-blurb">{{ selected.summary || excerptOf(selected.articleContent, 110) }}</p>
+          <p class="explore__postcard-blurb">{{ selected.summary || excerptOf(selected.excerpt, 110) }}</p>
           <div class="explore__postcard-tags">
             <NuxtLink v-for="tag in selectedTags" :key="tag.name" :to="tag.slug ? `/tags/${tag.slug}` : '/tags'">#{{ tag.name }}</NuxtLink>
           </div>
@@ -330,11 +339,11 @@ const selectedTags = computed(() => {
         <div class="explore__letter-seal" aria-hidden="true">✦</div>
         <p class="explore__kicker">今日小笺</p>
         <h2 id="letter-title">{{ picked.articleTitle }}</h2>
-        <p class="explore__letter-meta">{{ picked.category || '随笔' }} · {{ formatDate(picked.createTime) }} · 约 {{ readingMinutes(picked.articleContent) }} 分钟</p>
-        <p class="explore__letter-text">{{ picked.summary || excerptOf(picked.articleContent, 180) }}</p>
+        <p class="explore__letter-meta">{{ picked.category || '随笔' }} · {{ formatDate(picked.createTime) }} · 约 {{ picked.readingMinutes }} 分钟</p>
+        <p class="explore__letter-text">{{ picked.summary || excerptOf(picked.excerpt, 180) }}</p>
         <div class="explore__letter-actions">
           <NuxtLink :to="`/article/${picked.slug}`" class="explore__read">拆开这封信 <span aria-hidden="true">→</span></NuxtLink>
-          <button type="button" class="explore__shuffle" @click="randomDraw">再抽一封 🎐</button>
+          <button type="button" class="explore__shuffle" :disabled="!yearFiltered.length || drawState === 'drawing'" :aria-busy="drawState === 'drawing'" @click="randomDraw">再抽一封 🎐</button>
         </div>
       </section>
     </Transition>
@@ -364,26 +373,28 @@ const selectedTags = computed(() => {
       </div>
 
       <div class="explore__chips" role="group" aria-label="按分类和年份筛选">
-        <button type="button" class="explore__chip" :class="{ 'is-active': !activeCategory }" @click="activeCategory = ''">全部分类</button>
+        <button type="button" class="explore__chip" :class="{ 'is-active': !activeCategory }" :aria-pressed="!activeCategory" @click="activeCategory = ''">全部分类</button>
         <button
           v-for="category in categories || []"
           :key="category.id"
           type="button"
           class="explore__chip"
           :class="{ 'is-active': activeCategory === category.categoryName }"
+          :aria-pressed="activeCategory === category.categoryName"
           @click="activeCategory = activeCategory === category.categoryName ? '' : category.categoryName"
         >
           {{ category.categoryName }} <small>{{ category.articleCount || 0 }}</small>
         </button>
       </div>
       <div v-if="years.length" class="explore__chips explore__chips--years" role="group" aria-label="按年份筛选">
-        <button type="button" class="explore__chip explore__chip--year" :class="{ 'is-active': !selectedYear }" @click="selectedYear = ''">所有年份</button>
+        <button type="button" class="explore__chip explore__chip--year" :class="{ 'is-active': !selectedYear }" :aria-pressed="!selectedYear" @click="selectedYear = ''">所有年份</button>
         <button
           v-for="year in years"
           :key="year"
           type="button"
           class="explore__chip explore__chip--year"
           :class="{ 'is-active': selectedYear === year }"
+          :aria-pressed="selectedYear === year"
           @click="selectedYear = selectedYear === year ? '' : year"
         >
           {{ year }}
@@ -431,6 +442,8 @@ const selectedTags = computed(() => {
 .explore__draw:hover:not(:disabled) { transform: translate(-2px, -3px) rotate(-1deg); box-shadow: 5px 6px 0 var(--bs-ink-line); }
 .explore__draw:disabled { cursor: not-allowed; opacity: .55; }
 .explore__draw span { font-size: 1.1rem; }
+.explore__draw.is-drawing { cursor: progress; opacity: 1; }
+.explore__draw.is-drawing span { animation: explore-chime 260ms var(--bs-ease-soft); }
 .explore__count { color: var(--bs-ink-muted); font-size: .82rem; }
 
 .explore__layout { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(17rem, .8fr); gap: 1rem; margin-top: 1rem; }
@@ -487,6 +500,7 @@ const selectedTags = computed(() => {
 .explore__read:hover { transform: translate(-1px, -2px); box-shadow: 4px 4px 0 var(--bs-ink-line); }
 .explore__shuffle { min-height: 2.75rem; padding: .45rem .75rem; border: 1px dashed var(--bs-hairline); border-radius: 999px; background: transparent; color: var(--bs-ink-soft); font-family: inherit; font-size: .82rem; cursor: pointer; transition: var(--bs-dur-quick) ease; }
 .explore__shuffle:hover { border-color: var(--bs-pink); color: var(--bs-ink); background: var(--bs-tint-pink); }
+.explore__shuffle:disabled { cursor: progress; opacity: .55; }
 
 .explore__letter { position: relative; margin-top: 1rem; padding: 1.5rem 1.6rem; border: 1.5px solid rgba(255, 143, 179, .35); border-radius: 1.6rem; background: radial-gradient(circle at 92% 8%, rgba(255, 228, 138, .32), transparent 30%), var(--bs-paper-strong); box-shadow: var(--bs-shadow); }
 .explore__letter-seal { position: absolute; top: -.85rem; left: 1.6rem; display: grid; place-items: center; width: 2.1rem; height: 2.1rem; border-radius: 50%; background: linear-gradient(135deg, var(--bs-pink), var(--bs-lilac)); color: #fffaf5; box-shadow: 0 6px 16px rgba(255, 143, 179, .4); }
@@ -528,6 +542,7 @@ const selectedTags = computed(() => {
 .explore__result:hover .explore__result-arrow { opacity: 1; transform: none; }
 
 @keyframes explore-orbit { to { transform: rotate(360deg); } }
+@keyframes explore-chime { 0%, 100% { transform: rotate(0); } 30% { transform: rotate(-18deg); } 65% { transform: rotate(14deg); } }
 @keyframes explore-twinkle { 0%, 100% { opacity: .62; transform: scale(.85) rotate(-6deg); } 50% { opacity: 1; transform: scale(1.12) rotate(8deg); } }
 @keyframes explore-pulse { 0%, 100% { filter: drop-shadow(0 0 8px var(--star-glow)) brightness(1); } 50% { filter: drop-shadow(0 0 18px var(--star-glow)) brightness(1.4); } }
 

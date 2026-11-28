@@ -102,6 +102,19 @@ const allowsRoot = (rules) => {
   return decision;
 };
 
+const blocksPath = (rules, pathname) => {
+  let decision = false;
+  let bestLength = -1;
+  for (const rule of rules) {
+    if (!rule.path || !pathname.startsWith(rule.path)) continue;
+    if (rule.path.length > bestLength) {
+      bestLength = rule.path.length;
+      decision = rule.type === 'disallow';
+    }
+  }
+  return decision;
+};
+
 const sitemapDirectives = [...robots.matchAll(/^Sitemap:\s*(\S+)\s*$/gim)].map((match) => match[1]);
 if (!sitemapDirectives.length) {
   errors.push('robots.txt must contain a Sitemap directive');
@@ -117,6 +130,12 @@ for (const bot of ['OAI-SearchBot', 'GPTBot']) {
   }
   if (!allowsRoot(rulesForBot(robotsGroups, bot))) {
     errors.push(`robots.txt must not block ${bot} from crawling the site`);
+  }
+  const botRules = rulesForBot(robotsGroups, bot);
+  for (const pathname of ['/api/', '/admin/']) {
+    if (!blocksPath(botRules, pathname)) {
+      errors.push(`robots.txt must block ${bot} from ${pathname}`);
+    }
   }
 }
 

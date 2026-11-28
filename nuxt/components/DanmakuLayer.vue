@@ -1,7 +1,7 @@
 <template>
   <ClientOnly>
     <div v-if="preferred && messages.length" class="danmaku-layer" aria-hidden="true">
-      <div class="danmaku-layer__stage" :class="{ 'is-paused': paused }">
+      <div class="danmaku-layer__stage">
         <div
           v-for="flight in flights"
           :key="flight.key"
@@ -39,14 +39,20 @@
 
 <script setup lang="ts">
 import type { GuestMessage } from '../composables/useMessageBoard';
-import { prefersReducedMotion } from '../utils/motion';
+import { onReducedMotionChange, prefersReducedMotion } from '../utils/motion';
 
 const props = withDefaults(defineProps<{ messages: GuestMessage[]; maxItems?: number }>(), {
   maxItems: 40,
 });
 
 const { danmakuEnabled } = useAppearance();
-const preferred = computed(() => danmakuEnabled.value && !prefersReducedMotion());
+const mounted = ref(false);
+const reducedMotion = ref(true);
+const wideViewport = ref(false);
+const pageVisible = ref(false);
+const preferred = computed(() => mounted.value && danmakuEnabled.value
+  && !reducedMotion.value && wideViewport.value && pageVisible.value);
+let stopWatchingMotion: (() => void) | undefined;
 
 /**
  * 旧版是一条从右边缘完整滑入、再完整滑出的轨道。
@@ -92,7 +98,6 @@ interface Flight {
 }
 
 const flights = ref<Flight[]>([]);
-const paused = ref(false);
 /** 只暂停指针下的这一条，不让整面弹幕墙停下。 */
 const pausedFlight = ref<number | null>(null);
 /**
@@ -190,7 +195,7 @@ const topFor = (lane: number) => {
 };
 
 const launch = () => {
-  if (!preferred.value || paused.value || !pool.value.length) return;
+  if (!preferred.value || !pool.value.length) return;
   // 留言少时不要靠循环把同几句话刷满屏；同屏最多保留与留言数相同的条数。
   if (flights.value.length >= Math.min(pool.value.length, 6)) return;
   const now = performance.now();
@@ -290,59 +295,73 @@ const applyHoveredFlight = (key: number | null) => {
   if (flight) holdPause(flight);
 };
 
-const syncFlights = () => {
-  const key = pool.value.map((item) => item.id).join('|');
-  if (key === lastMessagesKey) return;
-  lastMessagesKey = key;
+const resetFlights = () => {
+  window.clearTimeout(resumeTimer);
+  resumeTimer = 0;
+  flights.value = [];
+  pausedFlight.value = null;
+  hoveredFlight.value = null;
+  pausedLane = -1;
+  pausedLaneRemaining = 0;
   cursor = 0;
   recentTexts = [];
-  if (!key) {
-    flights.value = [];
-    if (pausedLane >= 0) laneFreeAt[pausedLane] = performance.now();
-    pausedFlight.value = null;
-    pausedLane = -1;
-    pausedLaneRemaining = 0;
-    hoveredFlight.value = null;
+  buildLanes();
+};
+
+const stopPlayback = () => {
+  window.clearInterval(timer);
+  timer = 0;
+  lastMessagesKey = '';
+  resetFlights();
+};
+
+const syncPlayback = () => {
+  if (!preferred.value || !pool.value.length) {
+    stopPlayback();
     return;
   }
-  // 新留言出现时先放一条，不必等下一个节拍。
-  launch();
+  const key = JSON.stringify(pool.value);
+  if (key !== lastMessagesKey) {
+    resetFlights();
+    lastMessagesKey = key;
+    // 恢复时从视口外重新出发，不补发隐藏期间错过的节拍。
+    launch();
+  }
+  if (!timer) timer = window.setInterval(launch, 1450);
 };
 
 const onVisibility = () => {
-  if (document.hidden) {
-    paused.value = true;
-  } else {
-    paused.value = false;
-  }
+  pageVisible.value = !document.hidden;
 };
 
 const onResize = () => {
   viewportHeight.value = window.innerHeight;
-  buildLanes();
-  flights.value = flights.value.filter((flight) => flight.top < window.innerHeight - BOTTOM_INSET);
+  wideViewport.value = window.innerWidth > 700;
+  // 尺寸变化会改变飞行距离与轨道位置，重新出发避免旧轨道相撞。
+  lastMessagesKey = '';
+  syncPlayback();
 };
 
 onMounted(() => {
   viewportHeight.value = window.innerHeight;
-  buildLanes();
-  syncFlights();
-  timer = window.setInterval(() => {
-    launch();
-    syncFlights();
-  }, 1450);
+  wideViewport.value = window.innerWidth > 700;
+  pageVisible.value = !document.hidden;
+  reducedMotion.value = prefersReducedMotion();
+  stopWatchingMotion = onReducedMotionChange((reduced) => { reducedMotion.value = reduced; });
+  mounted.value = true;
+  syncPlayback();
   document.addEventListener('visibilitychange', onVisibility);
   window.addEventListener('resize', onResize, { passive: true });
 });
 
 onBeforeUnmount(() => {
-  window.clearInterval(timer);
-  window.clearTimeout(resumeTimer);
+  stopWatchingMotion?.();
+  stopPlayback();
   document.removeEventListener('visibilitychange', onVisibility);
   window.removeEventListener('resize', onResize);
 });
 
-watch(pool, syncFlights);
+watch([preferred, pool], syncPlayback);
 </script>
 
 <style scoped>
@@ -386,10 +405,6 @@ watch(pool, syncFlights);
   animation: danmaku-fly var(--flight-duration) linear forwards;
   will-change: transform;
   pointer-events: auto;
-}
-
-.danmaku-layer__stage.is-paused .danmaku-fly {
-  animation-play-state: paused;
 }
 
 /* 悬停只停住指针下的这一条，其它弹幕照常飘过。 */
@@ -485,4 +500,6 @@ watch(pool, syncFlights);
 @media (prefers-reduced-motion: reduce) {
   .danmaku-layer { display: none; }
 }
+
+html.bs-reduced-motion .danmaku-layer { display: none; }
 </style>

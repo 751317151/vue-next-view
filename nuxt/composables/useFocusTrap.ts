@@ -174,10 +174,10 @@ export const useFocusTrap = (
 
     // The element that opened us may have been removed meanwhile (for example
     // the drawer's own "主题与设置" button). Only reuse it while still mounted.
-    const target = previouslyFocused?.isConnected
+    const target = previouslyFocused?.isConnected && isVisible(previouslyFocused)
       ? previouslyFocused
       : options.returnFocus?.();
-    target?.focus({ preventScroll: true });
+    if (target?.isConnected && isVisible(target)) target.focus({ preventScroll: true });
     previouslyFocused = null;
   }, { immediate: true });
 

@@ -1,5 +1,5 @@
 <template>
-  <div class="site-shell" :class="{ 'site-shell--home': isHome }">
+  <div class="site-shell" :class="{ 'site-shell--home': isHome, 'site-shell--tools-ready': toolsReady }">
     <a class="site-shell__skip" href="#main-content">跳到正文</a>
     <ClientOnly>
       <AmbientConstellation />
@@ -33,6 +33,11 @@
         <ThemeToggle />
       </nav>
       <div class="site-shell__actions">
+        <div id="mobile-companion-slot" class="site-shell__companion-slot"></div>
+        <button type="button" class="site-shell__icon-btn reading-pocket-trigger" :class="{ 'is-bump': pocketBumping }" :disabled="!toolsReady" :aria-label="`随身口袋：${stars.length} 颗星星，${excerpts.length} 句摘抄`" aria-haspopup="dialog" :aria-expanded="pocketOpen" @click="openPocket">
+          <span class="reading-pocket-trigger__bag" aria-hidden="true"><i></i><b>✦</b></span>
+          <span v-if="stars.length + excerpts.length" class="reading-pocket-trigger__count" aria-hidden="true">{{ stars.length + excerpts.length }}</span>
+        </button>
         <!-- The buttons render on the server so a phone on a slow connection
              still has a way to open the menu before hydration finishes. Only
              the overlays themselves need ClientOnly. -->
@@ -70,6 +75,7 @@
         </button>
       </div>
     </header>
+    <ReadingPocket @compass="openCompass('pocket')" />
     <!-- 星愿瓶刻意放在 ClientOnly 之外：瓶子本身在 SSR 就能画出来（初始为空瓶），
          水合后只是把本地收藏填进去，不会造成布局跳动或首屏空白。 -->
     <StarJar />
@@ -80,8 +86,8 @@
       <SettingsSheet :open="settingsOpen" @close="settingsOpen = false" />
       <StarCompass :open="compassOpen" :source="compassSource" @close="compassOpen = false" @settings="openSettingsFromCompass" />
       <ExcerptShelf />
-      <!-- 团子现在有 Nuxt 版实现了，走统一停靠区，叠在回到顶部上方。 -->
-      <MochiCompanion />
+      <!-- 同一只团子：桌面停靠，手机借住导航栏，避免挡住正文底部按钮。 -->
+      <MochiCompanion ref="companion" @expanded-change="companionOpen = $event" />
     </ClientOnly>
     <footer class="site-shell__footer">
       <div class="site-shell__footer-inner">
@@ -117,16 +123,54 @@ import PointerGlow from '../../src/components/common/PointerGlow.vue';
 // of the legacy path was shadowing it.
 import MochiCompanion from '../components/MochiCompanion.vue';
 import { siteConfig } from '../../src/config/site';
+import { COMPACT_READING_QUERY, useReadingPocket } from '../composables/useReadingPocket';
+import { announceDockPanel } from '../utils/dock-panels';
+import { onReducedMotionChange, prefersReducedMotion } from '../utils/motion';
 
 const drawerOpen = ref(false);
 const settingsOpen = ref(false);
 const compassOpen = ref(false);
-const compassSource = ref<'menu' | 'drawer'>('menu');
+const companionOpen = ref(false);
+const companion = ref<InstanceType<typeof MochiCompanion> | null>(null);
+const compassSource = ref<'menu' | 'drawer' | 'pocket'>('menu');
+const { compact: compactTools, open: pocketOpen, restoreFocus: pocketRestoreFocus } = useReadingPocket();
+const { stars } = useStarJar();
+const { items: excerpts } = useExcerpts();
+const pocketBumping = ref(false);
+const toolsReady = ref(false);
+let pocketTimer = 0;
+let toolsViewport: MediaQueryList | null = null;
+let stopPocketMotion: (() => void) | undefined;
+const openPocket = () => { pocketRestoreFocus.value = true; pocketOpen.value = true; };
+const stopPocketBump = () => { window.clearTimeout(pocketTimer); pocketBumping.value = false; };
+const bumpPocket = () => {
+  if (!compactTools.value || prefersReducedMotion()) return;
+  stopPocketBump();
+  pocketBumping.value = true;
+  pocketTimer = window.setTimeout(() => { pocketBumping.value = false; }, 480);
+};
+const moveReadingTools = async (matches: boolean) => {
+  const focused = document.activeElement;
+  const jarFocused = focused instanceof Element && Boolean(focused.closest('.star-jar'));
+  const excerptFocused = focused instanceof Element && Boolean(focused.closest('.excerpt-shelf'));
+  const jumpFocused = focused instanceof Element && Boolean(focused.closest('.to-top'));
+  const pocketFocused = focused instanceof Element && Boolean(focused.closest('.reading-pocket, .reading-pocket-trigger'));
+  pocketRestoreFocus.value = false;
+  pocketOpen.value = false;
+  announceDockPanel('navigation');
+  compactTools.value = matches;
+  await nextTick();
+  toolsReady.value = true;
+  if (!(jarFocused || excerptFocused || jumpFocused || pocketFocused)) return;
+  const selector = matches ? '.reading-pocket-trigger' : excerptFocused ? '.excerpt-shelf__book' : jumpFocused ? '.to-top' : '.star-jar__jar';
+  document.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true });
+};
+const onToolsViewportChange = (event: MediaQueryListEvent) => { void moveReadingTools(event.matches); };
 const route = useRoute();
 const isHome = computed(() => route.path === '/');
 
 /** 打开罗盘时收起其它弹层，保证同一时间只有一个 aria-modal 接管焦点。 */
-const openCompass = (source: 'menu' | 'drawer' = 'menu') => {
+const openCompass = (source: 'menu' | 'drawer' | 'pocket' = 'menu') => {
   drawerOpen.value = false;
   settingsOpen.value = false;
   compassSource.value = source;
@@ -191,7 +235,7 @@ const onScroll = () => {
     }
     if (y <= 16 || upTravel >= 4) headerTucked.value = false;
     else if (downTravel >= 4) headerTucked.value = true;
-    if (drawerOpen.value || settingsOpen.value) headerTucked.value = false;
+    if (drawerOpen.value || settingsOpen.value || compassOpen.value || companionOpen.value || pocketOpen.value) headerTucked.value = false;
     lastY = y;
     frame = 0;
   });
@@ -202,17 +246,34 @@ onMounted(() => {
   onScroll();
   window.addEventListener('scroll', onScroll, { passive: true });
   window.addEventListener('keydown', onCompassShortcut);
+  toolsViewport = window.matchMedia(COMPACT_READING_QUERY);
+  void moveReadingTools(toolsViewport.matches);
+  toolsViewport.addEventListener('change', onToolsViewportChange);
+  window.addEventListener('star-jar:fly', bumpPocket);
+  window.addEventListener('excerpt-shelf:bump', bumpPocket);
+  stopPocketMotion = onReducedMotionChange((reduced) => { if (reduced) stopPocketBump(); });
 });
 
 onBeforeUnmount(() => {
   window.removeEventListener('scroll', onScroll);
   window.removeEventListener('keydown', onCompassShortcut);
   if (frame) window.cancelAnimationFrame(frame);
+  toolsViewport?.removeEventListener('change', onToolsViewportChange);
+  window.removeEventListener('star-jar:fly', bumpPocket);
+  window.removeEventListener('excerpt-shelf:bump', bumpPocket);
+  stopPocketMotion?.();
+  stopPocketBump();
 });
 
 // Opening a panel must always reveal the header underneath it.
-watch([drawerOpen, settingsOpen], ([drawer, sheet]) => {
-  if (drawer || sheet) headerTucked.value = false;
+watch([drawerOpen, settingsOpen, compassOpen, companionOpen, pocketOpen], (panels) => {
+  if (panels.some(Boolean)) headerTucked.value = false;
+  if (panels.slice(0, 3).some(Boolean)) {
+    pocketOpen.value = false;
+    announceDockPanel('navigation');
+  }
+  if (pocketOpen.value) announceDockPanel('reading-pocket');
+  if (panels.slice(0, 3).some(Boolean) || pocketOpen.value) companion.value?.collapse();
 });
 </script>
 
@@ -317,6 +378,9 @@ watch([drawerOpen, settingsOpen], ([drawer, sheet]) => {
 .site-shell__header nav .site-shell__glints.router-link-active::after { opacity: 1; }
 
 .site-shell__actions { display: flex; align-items: center; gap: .4rem; }
+/* Keep teleported content visible until the media-query handler moves it.
+   display:none would blur a focused card before that handler can capture it. */
+.site-shell__companion-slot { display:contents; }
 .site-shell__icon-btn { display: grid; place-items: center; width: 2.35rem; height: 2.35rem; padding: 0; border: 1px solid var(--bs-hairline); border-radius: 50%; background: var(--bs-surface-soft); color: var(--bs-ink); font-size: 1rem; line-height: 1; cursor: pointer; transition: var(--bs-dur-quick) var(--bs-ease-pop); }
 .site-shell__icon-btn:hover { background: rgba(255, 143, 179, .18); transform: translateY(-2px) rotate(-6deg); }
 .site-shell__icon-btn:focus-visible { outline: 3px solid rgba(185, 167, 255, .72); outline-offset: 3px; }
@@ -351,6 +415,10 @@ watch([drawerOpen, settingsOpen], ([drawer, sheet]) => {
   .site-shell__header { padding: .45rem .55rem .45rem .85rem; }
   .site-shell__icon-btn { width: 2rem; height: 2rem; font-size: .92rem; }
 }
+@media (max-width: 768px) {
+  .site-shell__companion-slot { display:flex; flex:none; width:2.75rem; height:2.75rem; }
+  .site-shell__brand { white-space:nowrap; }
+}
 
 /* Keep the artwork flush with the viewport on every breakpoint while the
    navigation keeps its own floating inset. */
@@ -360,4 +428,21 @@ watch([drawerOpen, settingsOpen], ([drawer, sheet]) => {
   .site-shell__header { transition: none; }
 }
 .site-shell__header.is-tucked { pointer-events: none; }
+.site-shell__header:focus-within { transform:translateX(-50%); pointer-events:auto; }
+.reading-pocket-trigger { position:relative; display:none; }
+.reading-pocket-trigger__bag { position:relative; display:block; width:1.5rem; height:1.4rem; margin-top:.25rem; border:1.5px solid var(--bs-ink-line); border-radius:.35rem .35rem .5rem .5rem; background:linear-gradient(145deg,var(--bs-yellow),var(--bs-peach)); box-shadow:1px 2px 0 var(--bs-ink-line); }
+.reading-pocket-trigger__bag::before { position:absolute; left:.35rem; right:.35rem; top:-.4rem; height:.4rem; border:1.5px solid var(--bs-ink-line); border-bottom:0; border-radius:.4rem .4rem 0 0; content:''; }
+.reading-pocket-trigger__bag i { position:absolute; inset:-1px -1px auto; height:.55rem; border-bottom:1px dashed var(--bs-ink-line); border-radius:.3rem .3rem .2rem .2rem; background:var(--bs-mint); transform-origin:50% 0; transition:transform var(--bs-dur-base) var(--bs-ease-pop); }
+.reading-pocket-trigger__bag b { position:absolute; inset:.4rem 0 0; display:grid; place-items:center; color:var(--bs-ink-on-accent); font-size:.7rem; }
+.reading-pocket-trigger:hover .reading-pocket-trigger__bag i, .reading-pocket-trigger[aria-expanded="true"] .reading-pocket-trigger__bag i { transform:rotate(-9deg) translateY(-2px); }
+.reading-pocket-trigger__count { position:absolute; top:-.1rem; right:-.1rem; min-width:1rem; padding:.05rem .15rem; border-radius:999px; background:var(--bs-pink); color:var(--bs-ink-on-accent); font-size:.58rem; font-weight:700; line-height:1.1; pointer-events:none; }
+.reading-pocket-trigger.is-bump .reading-pocket-trigger__bag { animation:pocket-fed .48s var(--bs-ease-pop); }
+@keyframes pocket-fed { 40% { transform:translateY(-3px) rotate(-10deg); } 75% { transform:rotate(6deg); } }
+@media (max-width:1180px), (max-height:600px) {
+  .site-shell__actions .reading-pocket-trigger { display:grid; width:2.75rem; height:2.75rem; flex:none; }
+  .site-shell__actions .site-shell__compass-btn { display:none; }
+}
+@media (prefers-reduced-motion:reduce) { .reading-pocket-trigger__bag i { transition:none; } .reading-pocket-trigger.is-bump .reading-pocket-trigger__bag { animation:none; } }
+html.bs-reduced-motion .reading-pocket-trigger__bag i { transition:none; }
+html.bs-reduced-motion .reading-pocket-trigger.is-bump .reading-pocket-trigger__bag { animation:none; }
 </style>

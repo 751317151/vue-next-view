@@ -42,7 +42,9 @@
   --bs-shadow-hover: 0 24px 70px rgba(95, 66, 118, 0.2);
   --bs-radius-lg: 28px;
   --bs-radius-md: 18px;
-  --bs-font-hand: "LXGW WenKai", "LXGW WenKai GB", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+  --bs-font-hand: "LXGW WenKai Home", "LXGW WenKai GB", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+  /* Reading pages get the extra editorial slice only when they need its rarer glyphs. */
+  --bs-font-hand-rich: "LXGW WenKai Home", "LXGW WenKai Site", "LXGW WenKai GB", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
   /* 远程新增：随主题翻转的表面与描边变量，组件统一引用这些而非硬编码白色。 */
   --bs-surface-soft: rgba(255, 255, 255, 0.42);
   --bs-hairline: rgba(255, 255, 255, 0.72);
@@ -182,14 +184,7 @@ html.theme-switching::after {
   html.theme-switching::after { animation: none; opacity: 0; }
 }
 
-/* Hand-written warm font for the whole site; text stays readable while it swaps in. */
-@font-face {
-  font-family: "LXGW WenKai";
-  src: url("/fonts/lxgw-wenkai.woff2") format("woff2");
-  font-weight: normal;
-  font-style: normal;
-  font-display: swap;
-}
+/* Segmented font faces live in font-subsets.css. */
 
 code,
 pre,
@@ -298,6 +293,12 @@ body {
   background: var(--bs-page-bg);
   background-attachment: fixed;
   transition: color var(--bs-dur-mid) ease, background-color var(--bs-dur-mid) ease;
+}
+
+/* The homepage stays on the compact first-screen slice; every other page may
+   request the editorial slice for text the homepage never renders. */
+body:not(.bs-home) {
+  font-family: var(--bs-font-hand-rich);
 }
 
 /*

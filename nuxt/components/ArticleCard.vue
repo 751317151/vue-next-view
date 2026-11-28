@@ -1,9 +1,12 @@
 <script setup lang="ts">
+import { articleArt, excerptOf, formatDate } from '../utils/article-art';
+
 interface CardArticle {
   id: number;
   slug: string;
   articleTitle: string;
-  articleContent: string;
+  excerpt: string;
+  readingMinutes: number;
   category?: string;
   createTime: string;
   /** 由仓库层统一生成的摘要；有值时优先于正文截取。 */
@@ -16,7 +19,7 @@ interface CardArticle {
 const props = defineProps<{ article: CardArticle }>();
 
 // 作者写了摘要就用它，保证列表、详情页和 llms.txt 看到的是同一句话。
-const blurb = computed(() => props.article.summary?.trim() || excerptOf(props.article.articleContent));
+const blurb = computed(() => props.article.summary?.trim() || excerptOf(props.article.excerpt));
 </script>
 
 <template>
@@ -33,7 +36,7 @@ const blurb = computed(() => props.article.summary?.trim() || excerptOf(props.ar
         <p>{{ blurb }}</p>
         <small>
           <time :datetime="article.createTime">{{ formatDate(article.createTime) }}</time>
-          · 约 {{ readingMinutes(article.articleContent) }} 分钟
+          · 约 {{ article.readingMinutes }} 分钟
         </small>
       </span>
     </NuxtLink>

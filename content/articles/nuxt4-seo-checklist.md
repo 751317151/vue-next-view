@@ -4,6 +4,7 @@ category: 前端架构
 tags: [Nuxt, SEO, GEO]
 date: 2024-05-20
 updatedAt: 2024-06-11
+revisions: '[{"date":"2024-06-11","note":"补充 AI 搜索抓取、站内搜索预渲染和上线后提交清单。"}]'
 id: 1
 summary: 从服务端首屏 HTML、canonical 和结构化数据，到 sitemap、RSS 与爬虫策略，一份可以直接照着勾的 Nuxt 4 上线清单。
 ---

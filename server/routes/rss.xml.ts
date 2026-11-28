@@ -21,7 +21,7 @@ const rfc822 = (value: string) => {
 
 export default defineEventHandler(async (event) => {
   const siteUrl = resolvePublicSiteUrl(event);
-  const articles = await articleRepository.list();
+  const articles = await articleRepository.list(event);
   const glints = await listGlints();
   const latest = [
     ...articles.map((article) => article.updateTime || article.createTime),

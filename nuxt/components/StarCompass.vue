@@ -130,7 +130,7 @@
 
 <script setup lang="ts">
 import { nextTick } from 'vue';
-import type { PublicArticle, PublicSearchResult } from '../types/public';
+import type { PublicArticleListItem, PublicSearchResult } from '../types/public';
 import { useFocusTrap } from '../composables/useFocusTrap';
 import { useReadingTrail, type ReadingTrailItem } from '../composables/useReadingTrail';
 import { recentSiteSignals, signalLabel, trackSiteSignal, type SiteSignal } from '../composables/useSiteSignals';
@@ -152,7 +152,7 @@ interface CompassGroup {
   items: CompassCommand[];
 }
 
-const props = defineProps<{ open: boolean; source?: 'menu' | 'drawer' }>();
+const props = defineProps<{ open: boolean; source?: 'menu' | 'drawer' | 'pocket' }>();
 const emit = defineEmits<{ close: []; settings: [] }>();
 
 const PAGES = [
@@ -185,7 +185,7 @@ const resultsEl = ref<HTMLElement | null>(null);
 
 let searchTimer = 0;
 let searchAbort: AbortController | null = null;
-let articleCache: PublicArticle[] | null = null;
+let articleCache: PublicArticleListItem[] | null = null;
 let skipReturnFocus = false;
 
 const normalizedQuery = computed(() => query.value.trim());
@@ -209,7 +209,7 @@ const articleCommands = computed<CompassCommand[]>(() => searchResults.value.map
   id: `${article.kind || 'article'}-${article.id}`,
   kind: article.kind === 'glint' ? 'glint' : 'article',
   label: article.articleTitle,
-  hint: [article.kind === 'glint' ? '微光' : article.category || '随笔', formatDate(article.createTime), excerptOf(article.articleContent, 38)]
+  hint: [article.kind === 'glint' ? '微光' : article.category || '随笔', formatDate(article.createTime), article.articleContent.slice(0, 38)]
     .filter(Boolean)
     .join(' · '),
   emoji: article.kind === 'glint' ? '🕯️' : '📖',
@@ -344,7 +344,7 @@ const drawRandom = async () => {
   trackSiteSignal('compass:random');
   randomLoading.value = true;
   try {
-    if (!articleCache) articleCache = await $fetch<PublicArticle[]>('/api/articles');
+    if (!articleCache) articleCache = await $fetch<PublicArticleListItem[]>('/api/articles');
     if (!articleCache.length) {
       skipReturnFocus = true;
       close();
@@ -462,9 +462,11 @@ useFocusTrap(isOpen, panelEl, {
   onEscape: close,
   initialFocus: () => inputEl.value,
   // 从抽屉进来时，罗盘关闭后应回到汉堡按钮；从顶栏进来则回到罗盘按钮。
-  returnFocus: () => document.querySelector<HTMLElement>(
-    props.source === 'drawer' ? '.site-shell__menu-btn' : '.site-shell__compass-btn',
-  ),
+  returnFocus: () => {
+    if (props.source === 'drawer') return document.querySelector<HTMLElement>('.site-shell__menu-btn');
+    const pocket = document.querySelector<HTMLElement>('.reading-pocket-trigger');
+    return pocket?.getClientRects().length ? pocket : document.querySelector<HTMLElement>('.site-shell__compass-btn');
+  },
   // 只有导航离开时才跳过归还；Escape 关闭需要把焦点交回罗盘入口。
   shouldReturnFocus: () => !skipReturnFocus || props.open,
 });

@@ -21,7 +21,7 @@
         :key="image"
         class="home-hero__bg-layer"
         :class="`home-hero__bg-layer--${index + 1}`"
-        :style="{ backgroundImage: `url('${image}')` }"
+        :style="{ '--hero-image': `url('${image}')` }"
       ></span>
       <span class="home-hero__bg-tint" aria-hidden="true"></span>
       <span class="home-hero__veil"></span>
@@ -71,7 +71,7 @@ interface Quote {
 }
 
 // Swap or extend the hero backgrounds here (public/ paths, in mouse-zone order: left / middle / right).
-const HERO_IMAGES = ['/bg2.jpg', '/bg1.jpg', '/bg3.jpg'];
+const HERO_IMAGES = ['/bg2.webp', '/bg1.webp', '/bg3.webp'];
 const FALLBACK_HITOKOTO = [
   { text: '星星发亮是为了让每一个人，有一天都能找到属于自己的星星。', from: '小王子' },
   { text: '慢慢来，比较快。', from: '生活倒影' },
@@ -81,14 +81,15 @@ const FALLBACK_HITOKOTO = [
 ];
 
 const heroEl = ref<HTMLElement | null>(null);
-const hitokotoShown = ref(false);
+const initialQuote = FALLBACK_HITOKOTO[0]!;
+const hitokotoShown = ref(true);
 const hitokotoLoading = ref(false);
-const typedHitokoto = ref('');
-const hitokotoFrom = ref('');
+const typedHitokoto = ref(initialQuote.text);
+const hitokotoFrom = ref(initialQuote.from);
 let stopWatchingMotion: (() => void) | undefined;
 let quoteAnimation: AbortController | undefined;
 let quoteRequest: AbortController | undefined;
-let currentQuote: Quote | undefined;
+let currentQuote: Quote | undefined = initialQuote;
 
 const wait = (ms: number, signal: AbortSignal) => {
   if (signal.aborted) return Promise.resolve(false);
@@ -188,6 +189,8 @@ const progress = ref(0.5);
 const heroShift = ref(0);
 const pointerTracking = ref(false);
 const MOVE_THRESHOLD = 4;
+const POINTER_REVEAL_QUERY = '(any-hover: hover) and (any-pointer: fine)';
+let pointerMedia: MediaQueryList | undefined;
 let pointerEntryX = 0;
 let pointerEntryY = 0;
 let pointerArmed = false;
@@ -205,7 +208,7 @@ const applyShift = (shift: number) => {
 };
 
 const onPointerEnter = (event: PointerEvent) => {
-  if (event.pointerType === 'touch' || prefersReducedMotion()) return;
+  if (event.pointerType === 'touch' || !pointerMedia?.matches || prefersReducedMotion()) return;
   // 从页面外/导航栏进入时，以进入点为本次手势原点；此时绝不按绝对横坐标换图。
   pointerEntryX = event.clientX;
   pointerEntryY = event.clientY;
@@ -215,7 +218,7 @@ const onPointerEnter = (event: PointerEvent) => {
 };
 
 const onPointerMove = (event: PointerEvent) => {
-  if (event.pointerType === 'touch' || prefersReducedMotion()) return;
+  if (event.pointerType === 'touch' || !pointerMedia?.matches || prefersReducedMotion()) return;
   const distanceX = event.clientX - pointerEntryX;
   const distanceY = event.clientY - pointerEntryY;
   if (!pointerArmed) {
@@ -251,6 +254,10 @@ const onPointerLeave = () => {
   applyShift(0);
 };
 
+const onPointerCapabilityChange = () => {
+  if (!pointerMedia?.matches) onPointerLeave();
+};
+
 const scrollToContent = () => {
   document.getElementById('home-body')?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
 };
@@ -264,12 +271,17 @@ const applyMotionPreference = (reduced: boolean) => {
 };
 
 onMounted(() => {
+  pointerMedia = window.matchMedia(POINTER_REVEAL_QUERY);
+  pointerMedia.addEventListener('change', onPointerCapabilityChange);
   stopWatchingMotion = onReducedMotionChange(applyMotionPreference);
   applyMotionPreference(prefersReducedMotion());
-  void refreshHitokoto();
+  // The first quote is complete in SSR. Fetching the remote service here made
+  // the hero wait for a slow API and typed text grow into a late LCP candidate.
+  // Remote quotes now load only after the visitor explicitly asks for another.
 });
 
 onBeforeUnmount(() => {
+  pointerMedia?.removeEventListener('change', onPointerCapabilityChange);
   stopWatchingMotion?.();
   quoteAnimation?.abort();
   quoteRequest?.abort();
@@ -328,6 +340,7 @@ onBeforeUnmount(() => {
 }
 
 .home-hero__bg-layer--2 {
+  background-image: var(--hero-image);
   z-index: 0;
   opacity: 1;
   /* 中间图也吃同一份位移：向左偏时向左轻移，向右偏时向右轻移。 */
@@ -337,6 +350,17 @@ onBeforeUnmount(() => {
 .home-hero__bg-layer--3 {
   opacity: var(--right-reveal);
   transform: translateX(calc((1 - var(--right-reveal)) * var(--hero-travel)));
+}
+
+/* A URL stored in a custom property is fetched only when a background uses
+   it. Touch and reduced-motion visits keep the centre artwork without
+   downloading two side illustrations they cannot reveal. Match the pointer
+   handlers above so a hybrid device can still use its connected mouse. */
+@media (any-hover: hover) and (any-pointer: fine) and (prefers-reduced-motion: no-preference) {
+  html:not(.bs-reduced-motion) .home-hero__bg-layer--1,
+  html:not(.bs-reduced-motion) .home-hero__bg-layer--3 {
+    background-image: var(--hero-image);
+  }
 }
 
 .home-hero__bg-tint,
@@ -453,9 +477,9 @@ onBeforeUnmount(() => {
   to { background-position: 260% 50%; }
 }
 
-.home-hero__hitokoto { display: flex; align-items: center; gap: .55rem; max-width: 44rem; min-height: 2.6rem; margin: .8rem 0 0; padding: .5rem .6rem .5rem 1.1rem; border: 1px solid rgba(255, 250, 245, .38); border-radius: 1.1rem; background: rgba(43, 32, 62, .62); line-height: 1.75; text-shadow: 0 2px 10px rgba(37, 28, 54, .55); opacity: 0; transform: translateY(6px); transition: opacity var(--bs-dur-mid) ease, transform var(--bs-dur-mid) ease; }
+.home-hero__hitokoto { display: flex; align-items: center; gap: .55rem; max-width: 44rem; min-height: 4.8rem; margin: .8rem 0 0; padding: .5rem .6rem .5rem 1.1rem; border: 1px solid rgba(255, 250, 245, .38); border-radius: 1.1rem; background: rgba(43, 32, 62, .62); line-height: 1.75; text-shadow: 0 2px 10px rgba(37, 28, 54, .55); opacity: 0; transform: translateY(6px); transition: opacity var(--bs-dur-mid) ease, transform var(--bs-dur-mid) ease; }
 .home-hero__hitokoto.is-ready { opacity: 1; transform: none; }
-.home-hero__hitokoto-text { margin: 0; font-size: .92rem; }
+.home-hero__hitokoto-text { flex: 1; min-width: 0; min-height: 3.5em; margin: 0; display: flex; align-items: center; justify-content: center; font-size: .92rem; }
 .home-hero__hitokoto-from { opacity: .85; }
 
 .home-hero__hitokoto-refresh { flex: 0 0 auto; display: grid; place-items: center; width: 2rem; height: 2rem; padding: 0; border: 1px solid rgba(255, 250, 245, .3); border-radius: 50%; background: rgba(255, 250, 245, .12); color: #fffaf5; font-size: .95rem; line-height: 1; cursor: pointer; transition: var(--bs-dur-quick) ease; }
@@ -475,8 +499,8 @@ onBeforeUnmount(() => {
 @keyframes hero-arrow-bounce { 0%, 100% { transform: translateY(-2px); } 50% { transform: translateY(3px); } }
 
 @media (max-width: 640px) {
-  .home-hero__hitokoto { flex-wrap: wrap; justify-content: center; padding: .5rem .9rem; }
-  .home-hero__hitokoto-text { font-size: .85rem; }
+  .home-hero__hitokoto { min-height: 6.6rem; flex-wrap: wrap; align-content: center; justify-content: center; padding: .5rem .9rem; }
+  .home-hero__hitokoto-text { min-height: 7em; font-size: .85rem; }
 }
 
 html.bs-reduced-motion .home-hero__bg-layer,

@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { siteConfig } from '../../src/config/site';
-import type { PublicArticle, PublicGlint } from '../types/public';
+import type { PublicArticleListItem, PublicGlint } from '../types/public';
+import { prefersReducedMotion } from '../utils/motion';
 
 const [{ data: articles }, { data: glints }] = await Promise.all([
-  useAsyncData<PublicArticle[]>('archive-articles', () => $fetch<PublicArticle[]>('/api/articles')),
+  useAsyncData<PublicArticleListItem[]>('archive-articles', () => $fetch<PublicArticleListItem[]>('/api/articles')),
   useAsyncData<PublicGlint[]>('archive-glints', () => $fetch<PublicGlint[]>('/api/glints')),
 ]);
 
@@ -29,12 +30,12 @@ const entries = computed<ArchiveEntry[]>(() => [
     kind: 'article' as const,
     date: article.createTime,
     title: article.articleTitle,
-    summary: article.summary || excerptOf(article.articleContent, 88),
+    summary: article.summary || excerptOf(article.excerpt, 88),
     to: `/article/${article.slug.split('/').map((part) => encodeURIComponent(part)).join('/')}`,
     emoji: articleArt(article).emoji,
     artStyle: articleArt(article).style as Record<string, string>,
     category: article.category || '随笔',
-    minutes: readingMinutes(article.articleContent),
+    minutes: article.readingMinutes,
   })),
   ...(glints.value || []).map((glint) => ({
     key: `g-${glint.id}`,
@@ -92,8 +93,7 @@ const monthLabel = (value?: string) => {
 const jumpToYear = (year: string) => {
   const target = document.getElementById(`archive-year-${year}`);
   if (!target) return;
-  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  target.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+  target.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
 };
 </script>
 

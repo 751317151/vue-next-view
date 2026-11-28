@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { siteConfig, getSiteUrl } from '../../../src/config/site';
+import { articleArt, formatDate, readingMinutes } from '../../utils/article-art';
 import type { PublicArticle } from '../../types/public';
+import { prefersReducedMotion } from '../../utils/motion';
 
 const route = useRoute();
 const slug = String(route.params.slug || '');
@@ -55,6 +57,12 @@ const articleNeighbours = computed(() => {
   return pair && (pair.previous || pair.next) ? pair : null;
 });
 
+/** Only show a revision badge when the author actually recorded a change. */
+const articleRevisions = computed(() => articleData.revisions || []);
+const latestRevision = computed(() => articleRevisions.value[0] || null);
+const wasRevised = computed(() => Boolean(latestRevision.value));
+const revisionAnchorId = computed(() => latestRevision.value ? 'revision-' + latestRevision.value.date : 'article-revisions');
+
 const articleSeo = {
   title: articleData.articleTitle,
   // 优先用后端统一算好的摘要；没有才退回正文，交给下游截断。
@@ -63,6 +71,7 @@ const articleSeo = {
   image: articleData.articleCover,
   publishedAt: articleData.createTime,
   updatedAt: articleData.updateTime,
+  revisions: articleData.revisions,
   category: articleData.category,
   categoryUrl: categoryHref.value ? `${siteUrl || ''}${categoryHref.value}` : undefined,
   tags: articleData.tags,
@@ -135,7 +144,8 @@ const onReadingScroll = () => {
 };
 
 // Re-create the page per article path so switching between stories never shows stale content.
-definePageMeta({ key: (route) => route.fullPath });
+// Hash/query changes stay in this instance so anchor jumps keep comment drafts and native :target.
+definePageMeta({ key: (route) => route.path });
 
 const tocItems = computed(() => {
   const items: Array<{ id: string; text: string; level: number }> = [];
@@ -340,14 +350,24 @@ const enhanceCodeBlocks = () => {
 const jumpToHeading = (id: string) => {
   const target = document.getElementById(id);
   if (!target) return;
-  target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  target.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
   window.history.replaceState(null, '', `#${id}`);
 };
 
-const backToTop = () => window.scrollTo({ top: 0, behavior: 'smooth' });
+const backToTop = () => window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
 
 /** 摘抄本跳回原文时，把"要找的那句话"暂存一次，避免把长句塞进 URL。 */
 const PENDING_EXCERPT_KEY = 'blackstar-excerpt-jump';
+let excerptJumpTimer = 0;
+let excerptGlanceTimer = 0;
+let removeExcerptGlance: (() => void) | undefined;
+
+const clearExcerptGlance = () => {
+  window.clearTimeout(excerptGlanceTimer);
+  excerptGlanceTimer = 0;
+  removeExcerptGlance?.();
+  removeExcerptGlance = undefined;
+};
 
 /**
  * 从摘抄本跳回来时，把原文里那句话轻轻点亮一次。
@@ -356,6 +376,7 @@ const PENDING_EXCERPT_KEY = 'blackstar-excerpt-jump';
  * 查找比按 HTML 结构更稳。找不到就只停在对应小节，不影响阅读。
  */
 const flashExcerptTarget = (text: string) => {
+  clearExcerptGlance();
   const body = bodyEl.value;
   if (!body || !text) return;
   const probe = text.slice(0, 40);
@@ -381,8 +402,13 @@ const flashExcerptTarget = (text: string) => {
   const highlights = (CSS as unknown as { highlights?: Map<string, unknown> }).highlights;
   if (highlightCtor && highlights) {
     const name = 'excerpt-jump';
-    highlights.set(name, new highlightCtor(range));
-    window.setTimeout(() => highlights.delete(name), 2600);
+    const highlight = new highlightCtor(range);
+    highlights.set(name, highlight);
+    removeExcerptGlance = () => {
+      // 页面切换时只移除自己的高亮，不能擦掉新文章刚点亮的句子。
+      if (highlights.get(name) === highlight) highlights.delete(name);
+    };
+    excerptGlanceTimer = window.setTimeout(clearExcerptGlance, 2600);
     return;
   }
   // 老浏览器退化为给所在段落加一层淡黄底，同样两秒多后撤掉。
@@ -390,7 +416,8 @@ const flashExcerptTarget = (text: string) => {
     ?.closest<HTMLElement>('p, li, blockquote, td');
   if (!block) return;
   block.classList.add('is-excerpt-glance');
-  window.setTimeout(() => block.classList.remove('is-excerpt-glance'), 2600);
+  removeExcerptGlance = () => block.classList.remove('is-excerpt-glance');
+  excerptGlanceTimer = window.setTimeout(clearExcerptGlance, 2600);
 };
 
 /**
@@ -507,7 +534,7 @@ const resumeReading = () => {
   const mark = resume.value;
   if (!mark) return;
   resumeDismissed.value = true;
-  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduce = prefersReducedMotion();
   const target = mark.headingId ? document.getElementById(mark.headingId) : null;
   if (target) {
     target.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
@@ -527,7 +554,7 @@ onMounted(() => {
     const pending = window.sessionStorage.getItem(PENDING_EXCERPT_KEY);
     if (pending) {
       window.sessionStorage.removeItem(PENDING_EXCERPT_KEY);
-      window.setTimeout(() => flashExcerptTarget(pending), 700);
+      excerptJumpTimer = window.setTimeout(() => flashExcerptTarget(pending), 700);
     }
   } catch {
     // 存储不可用时跳过高亮，跳转本身仍然有效。
@@ -568,6 +595,8 @@ onBeforeUnmount(() => {
   window.removeEventListener('scroll', onReadingScroll);
   window.clearTimeout(readingTrailTimer);
   window.clearTimeout(excerptToastTimer);
+  window.clearTimeout(excerptJumpTimer);
+  clearExcerptGlance();
   if (selectionFrame) window.cancelAnimationFrame(selectionFrame);
   if (spyFrame) window.cancelAnimationFrame(spyFrame);
 });
@@ -625,6 +654,7 @@ onBeforeUnmount(() => {
     <h1>{{ articleData.articleTitle }}</h1>
     <div class="reading__meta">
       <span><time :datetime="articleData.createTime">{{ formatDate(articleData.createTime) }}</time></span>
+      <a v-if="wasRevised" class="reading__revision-jump" :href="'#' + revisionAnchorId">{{ formatDate(latestRevision!.date) }} 有修订 <span aria-hidden="true">✦</span></a>
       <span>约 {{ readingMinutes(articleData.articleContent) }} 分钟</span>
       <span v-if="articleData.category">{{ articleData.category }}</span>
       <StarToggle
@@ -637,6 +667,23 @@ onBeforeUnmount(() => {
         }"
       />
     </div>
+
+    <details v-if="tocItems.length >= 2" class="reading__toc-compact">
+      <summary>
+        <span class="reading__toc-compact-label">章节星图 <span aria-hidden="true">✦</span></span>
+        <small>{{ tocItems.length }} 个章节</small>
+        <span class="reading__toc-compact-caret" aria-hidden="true" />
+      </summary>
+      <ul class="reading__toc-compact-list">
+        <li
+          v-for="item in tocItems"
+          :key="`compact-${item.id}`"
+          :class="[`reading__toc-item--h${item.level}`, { 'is-active': item.id === activeHeadingId }]"
+        >
+          <a :href="`#${item.id}`" @click.prevent="jumpToHeading(item.id)">{{ item.text }}</a>
+        </li>
+      </ul>
+    </details>
 
     <!-- 回访提示：只在读到一半时出现，读完或刚打开都不打扰。 -->
     <div v-if="resume && !resumeDismissed" class="reading__resume">
@@ -660,6 +707,26 @@ onBeforeUnmount(() => {
       loading="lazy"
       decoding="async"
     />
+
+    <aside v-if="wasRevised" id="article-revisions" class="reading__revisions" aria-labelledby="article-revisions-title">
+      <div class="reading__revisions-head">
+        <span class="reading__revisions-spark" aria-hidden="true">✎</span>
+        <div>
+          <p class="reading__revisions-kicker">修订星签</p>
+          <h2 id="article-revisions-title">这篇文章最近这样长大</h2>
+        </div>
+        <span class="reading__revisions-count">{{ articleRevisions.length }} 次记录</span>
+      </div>
+      <ol class="reading__revisions-list">
+        <li v-for="(revision, index) in articleRevisions" :id="'revision-' + revision.date" :key="revision.date" :class="{ 'is-latest': index === 0 }">
+          <a class="reading__revision-permalink" :href="'#revision-' + revision.date" :aria-label="revision.date + ' 的修订记录'">
+            <time :datetime="revision.date">{{ revision.date }}</time>
+            <span aria-hidden="true">↗</span>
+          </a>
+          <p>{{ revision.note }}</p>
+        </li>
+      </ol>
+    </aside>
 
     <div
       ref="bodyEl"
@@ -737,6 +804,14 @@ onBeforeUnmount(() => {
       </div>
     </section>
 
+    <!-- 评论是客户端小岛，正文与文章元数据仍然保持 SSR。 -->
+    <ClientOnly>
+      <ArticleComments :slug="articleData.slug || slug" />
+      <template #fallback>
+        <section class="reading__comments-fallback" aria-label="评论角落">评论角落正在醒来…</section>
+      </template>
+    </ClientOnly>
+
     <section v-if="articleData.recommendations?.length" class="reading__next" aria-labelledby="recommendations-title">
       <h2 id="recommendations-title">继续探索 ✦</h2>
       <div class="reading__next-grid">
@@ -754,6 +829,7 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .reading { max-width: 820px; margin: 0 auto; padding: 1.5rem 0 5rem; }
+.reading__comments-fallback { margin-top: 3.5rem; padding-top: 2rem; border-top: 1px dashed rgba(185,167,255,.45); color: var(--bs-ink-muted); text-align: center; }
 .reading__crumbs { display: flex; flex-wrap: wrap; gap: .45rem; align-items: center; color: var(--bs-ink-muted); font-size: .84rem; }
 .reading__crumbs a { color: var(--bs-link); text-decoration: none; }
 .reading__crumbs a:hover { color: var(--bs-accent-strong); }
@@ -764,6 +840,32 @@ onBeforeUnmount(() => {
 .reading__meta { display: flex; flex-wrap: wrap; gap: .55rem; }
 .reading__meta span { padding: .35rem .7rem; border-radius: 999px; background: rgba(185,167,255,.16); color: var(--bs-ink-body); font-size: .82rem; }
 .reading__star { align-self: center; margin-left: .1rem; }
+.reading__revision-jump { display: inline-flex; align-items: center; gap: .25rem; padding: .35rem .7rem; border: 1px dashed rgba(255,143,179,.55); border-radius: 999px; background: rgba(255,228,138,.2); color: var(--bs-accent-ink); font-size: .82rem; text-decoration: none; transition: background var(--bs-dur-quick) ease, transform var(--bs-dur-quick) var(--bs-ease-pop); }
+.reading__revision-jump:hover { background: rgba(255,228,138,.4); transform: translateY(-1px) rotate(-.6deg); }
+.reading__revision-jump:focus-visible { outline: 3px solid rgba(185,167,255,.7); outline-offset: 3px; }
+
+/* 修订记录像夹在正文前的星签：读者先知道“哪里变了”，再进入正文。 */
+.reading__revisions { margin: 1.1rem 0 1.5rem; padding: .95rem 1rem 1rem; border: 1px dashed rgba(255,143,179,.5); border-radius: 1.2rem; background: radial-gradient(circle at 100% 0, var(--bs-tint-yellow), transparent 38%), var(--bs-paper-strong); box-shadow: 0 10px 28px rgba(95,66,118,.08); }
+.reading__revisions-head { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; }
+.reading__revisions-spark { display: grid; place-items: center; width: 2.1rem; height: 2.1rem; flex: 0 0 auto; border: 1.5px solid var(--bs-ink-line); border-radius: 50%; background: linear-gradient(135deg, var(--bs-yellow), var(--bs-pink)); color: var(--bs-ink-on-accent); box-shadow: var(--bs-sticker-shadow); font-size: .9rem; transform: rotate(-7deg); }
+.reading__revisions-kicker { margin: 0; color: var(--bs-ink-soft); font-size: .68rem; letter-spacing: .12em; }
+.reading__revisions-head h2 { margin: .1rem 0 0; color: var(--bs-ink); font-size: 1rem; }
+.reading__revisions-count { margin-left: auto; color: var(--bs-ink-soft); font-size: .72rem; }
+.reading__revisions-list { display: grid; gap: .45rem; margin: .8rem 0 0; padding: 0; list-style: none; }
+.reading__revisions-list li { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .7rem; padding: .45rem .55rem; border-radius: .7rem; color: var(--bs-ink-soft); font-size: .8rem; line-height: 1.65; scroll-margin-top: 6rem; }
+.reading__revisions-list li.is-latest { background: var(--bs-tint-yellow); color: var(--bs-ink); }
+.reading__revisions-list li:target { outline: 2px dashed var(--bs-pink); outline-offset: 2px; animation: revision-note-arrive var(--bs-dur-mid) var(--bs-ease-pop); }
+.reading__revision-permalink { display: inline-flex; align-items: baseline; gap: .2rem; align-self: start; color: var(--bs-ink-body); text-decoration: underline dotted; text-decoration-color: var(--bs-accent-ink); text-underline-offset: .22em; white-space: nowrap; }
+.reading__revision-permalink span { font-size: .65rem; opacity: .55; transition: transform var(--bs-dur-quick) var(--bs-ease-pop); }
+.reading__revision-permalink:hover span { opacity: 1; transform: translate(1px, -2px); }
+.reading__revision-permalink:focus-visible { outline: 2px solid var(--bs-pink); outline-offset: 3px; border-radius: .2rem; }
+@keyframes revision-note-arrive { from { transform: translateY(4px) rotate(-.4deg); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .reading__revisions-list li:target { animation: none; } .reading__revision-permalink span { transition: none; } }
+.reading__revisions-list time { font-variant-numeric: tabular-nums; }
+.reading__revisions-list p { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 560px) { .reading__revisions { padding: .8rem; } .reading__revisions-count { margin-left: 0; } }
+@media (prefers-reduced-motion: reduce) { .reading__revision-jump { transition: none; } .reading__revision-jump:hover { transform: none; } }
+html.bs-reduced-motion .reading__revision-jump { transition: none; }
 
 /* 划词工具栏：像一张从书页里抽出来的小票，阴影把动作和选区连在一起。 */
 .reading__excerpt-bar {
@@ -868,10 +970,33 @@ onBeforeUnmount(() => {
 .reading__next-card strong { color: var(--bs-ink); line-height: 1.45; }
 .reading__next-card small { color: var(--bs-ink-muted); }
 
-/* Floating table of contents on wide screens. */
-.reading__toc { position: fixed; top: 50%; right: max(1rem, calc(50vw - 604px)); z-index: 5; display: none; width: 11.5rem; max-height: 62vh; overflow: auto; padding: .9rem .8rem .7rem; border: 1px solid var(--bs-border); border-radius: 1.1rem; background: rgba(255,250,245,.8); box-shadow: 0 14px 38px rgba(95,66,118,.14); backdrop-filter: blur(14px); transform: translateY(-50%); }
+/* 目录：宽屏才配得上一条真正的侧栏。正文宽 820px，加目录 211.6px，
+   再留 24px 呼吸位；旧版 1240px 断点会让目录压住标题约 18px。 */
+.reading__toc { position: fixed; top: 50%; right: max(1rem, calc(50vw - 645px)); z-index: 5; display: none; width: 11.5rem; max-height: 62vh; overflow: auto; padding: .9rem .8rem .7rem; border: 1px solid var(--bs-border); border-radius: 1.1rem; background: rgba(255,250,245,.8); box-shadow: 0 14px 38px rgba(95,66,118,.14); backdrop-filter: blur(14px); transform: translateY(-50%); }
 :root.bs-dark .reading__toc { background: rgba(33, 26, 54, .86); box-shadow: 0 14px 38px rgba(0, 0, 0, .4); }
-@media (min-width: 1240px) { .reading__toc { display: block; } }
+@media (min-width: 1360px) { .reading__toc { display: block; } }
+
+/* 空间不够放侧栏时，目录折成一枚可以展开的“章节星图”。 */
+.reading__toc-compact { margin: 1.35rem 0 0; padding: 0; border: 1.5px dashed rgba(185, 167, 255, .5); border-radius: 1.15rem; background: linear-gradient(135deg, rgba(255, 228, 138, .16), rgba(185, 167, 255, .12)); }
+.reading__toc-compact summary { display: flex; align-items: center; gap: .45rem; min-height: 3rem; padding: .5rem .7rem .5rem .95rem; border-radius: 1.15rem; color: var(--bs-accent-ink); font-size: .88rem; font-weight: 700; cursor: pointer; list-style: none; }
+.reading__toc-compact summary::-webkit-details-marker { display: none; }
+.reading__toc-compact-label { display: inline-flex; align-items: center; gap: .25rem; }
+.reading__toc-compact summary small { margin-left: auto; color: var(--bs-ink-muted); font-size: .72rem; font-weight: 500; letter-spacing: .04em; }
+.reading__toc-compact-caret { display: grid; flex: 0 0 auto; place-items: center; width: 1.55rem; height: 1.55rem; border: 1px solid rgba(255, 143, 179, .42); border-radius: 50%; background: rgba(255, 143, 179, .12); transition: background-color var(--bs-dur-quick) ease; }
+.reading__toc-compact-caret::before { content: ''; width: .38rem; height: .38rem; border-right: 2px solid var(--bs-pink); border-bottom: 2px solid var(--bs-pink); transform: translateY(-.1rem) rotate(45deg); transition: transform var(--bs-dur-base) var(--bs-ease-pop); }
+.reading__toc-compact[open] .reading__toc-compact-caret::before { transform: translateY(.1rem) rotate(225deg); }
+.reading__toc-compact summary:hover .reading__toc-compact-caret { background: rgba(255, 143, 179, .2); }
+.reading__toc-compact summary:focus-visible { outline: 3px solid rgba(185, 167, 255, .72); outline-offset: 2px; }
+.reading__toc-compact-list { margin: 0; padding: .1rem .6rem .75rem; list-style: none; animation: toc-unfold var(--bs-dur-mid) var(--bs-ease-pop); }
+.reading__toc-compact-list li { margin: .08rem 0; }
+.reading__toc-compact-list a { display: flex; gap: .55rem; padding: .45rem .6rem; border-radius: .7rem; color: var(--bs-ink-soft); font-size: .85rem; line-height: 1.55; text-decoration: none; transition: background-color var(--bs-dur-quick) ease, color var(--bs-dur-quick) ease; }
+.reading__toc-compact-list a::before { content: '✧'; flex: 0 0 auto; color: var(--bs-pink); }
+.reading__toc-compact-list li.reading__toc-item--h3 a { padding-left: 1.55rem; }
+.reading__toc-compact-list a:hover { background: rgba(255, 143, 179, .14); color: var(--bs-ink); }
+.reading__toc-compact-list li.is-active a { background: rgba(255, 228, 138, .26); color: var(--bs-accent-ink); }
+.reading__toc-compact-list li.is-active a::before { content: '✦'; }
+@keyframes toc-unfold { from { opacity: 0; transform: translateY(-.35rem); } to { opacity: 1; transform: none; } }
+@media (min-width: 1360px) { .reading__toc-compact { display: none; } }
 .reading__toc-title { margin: 0 0 .45rem; color: var(--bs-accent-ink); font-size: .76rem; letter-spacing: .12em; }
 .reading__toc ul { margin: 0; padding: 0; list-style: none; }
 .reading__toc li { margin: .08rem 0; }

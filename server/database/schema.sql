@@ -19,3 +19,30 @@ CREATE TABLE IF NOT EXISTS messages (
 
 CREATE INDEX IF NOT EXISTS idx_messages_created_at ON messages (created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_messages_ip_created ON messages (ip_hash, created_at DESC);
+
+-- Article comments share the same optional MESSAGE_DB binding. Comments keep
+-- the article slug rather than a numeric content id so the feature works for
+-- both Markdown and D1-backed articles during the Nuxt migration.
+CREATE TABLE IF NOT EXISTS article_comments (
+  id TEXT PRIMARY KEY,
+  article_slug TEXT NOT NULL,
+  parent_id TEXT,
+  name TEXT NOT NULL,
+  text TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  delete_hash TEXT NOT NULL,
+  ip_hash TEXT,
+  status TEXT NOT NULL DEFAULT 'visible',
+  like_count INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE INDEX IF NOT EXISTS idx_article_comments_article
+  ON article_comments (article_slug, status, created_at DESC);
+-- Include the id tie-breaker so cursor pages with equal timestamps use an
+-- indexed tuple range without sorting every comment in a busy article.
+CREATE INDEX IF NOT EXISTS idx_article_comments_page
+  ON article_comments (article_slug, status, created_at DESC, id DESC);
+CREATE INDEX IF NOT EXISTS idx_article_comments_parent
+  ON article_comments (parent_id, created_at ASC);
+CREATE INDEX IF NOT EXISTS idx_article_comments_ip_created
+  ON article_comments (ip_hash, created_at DESC);

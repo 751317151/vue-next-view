@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import type { PublicArticle, PublicGlint } from '../types/public';
+import type { PublicArticleListItem, PublicGlint } from '../types/public';
 
 const props = defineProps<{
-  articles: PublicArticle[];
+  articles: PublicArticleListItem[];
   glints: PublicGlint[];
 }>();
 
@@ -12,7 +12,7 @@ const YEAR_TONES = ['var(--bs-peach)', 'var(--bs-mint)', 'var(--bs-lilac)', 'var
 interface MonthBucket {
   key: string;
   label: string;
-  articles: PublicArticle[];
+  articles: PublicArticleListItem[];
   glints: PublicGlint[];
   total: number;
 }
@@ -22,12 +22,10 @@ const parseDate = (value?: string) => {
   return match ? { year: Number(match[1]), month: Number(match[2]) } : null;
 };
 
-const wordsOf = (article: PublicArticle) => (article.articleContent || '').replace(/\s+/g, '').length;
-
 const totals = computed(() => ({
   articles: props.articles.length,
   glints: props.glints.length,
-  words: props.articles.reduce((sum, article) => sum + wordsOf(article), 0),
+  words: props.articles.reduce((sum, article) => sum + article.wordCount, 0),
   categories: new Set(props.articles.map((article) => article.category).filter(Boolean)).size,
 }));
 

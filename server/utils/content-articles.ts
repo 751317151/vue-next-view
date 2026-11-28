@@ -1,6 +1,12 @@
 import type { PublicArticleRecord } from './public-articles';
 import { renderMarkdown } from './markdown';
 import { toSlug } from '../../src/utils/slug';
+import {
+  ArticleRevisionError,
+  parseArticleRevisions,
+  reconcileArticleRevisionDate,
+  type ArticleRevision,
+} from '../../src/utils/article-revisions';
 
 interface Frontmatter {
   title?: string;
@@ -14,6 +20,8 @@ interface Frontmatter {
   /** 一句话摘要。`summary` 优先于 `description`，用于 SEO/GEO 与 llms.txt。 */
   summary?: string;
   description?: string;
+  /** 可选的更新记录，格式为 JSON 数组；没有记录时文章保持原样。 */
+  revisions?: string;
 }
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -40,7 +48,7 @@ const parseFrontmatter = (raw: string): { meta: Frontmatter; body: string } => {
     const value = match[2]!.trim().replace(/^["']|["']$/g, '');
     if (key === 'tags') {
       meta.tags = value.replace(/^\[|\]$/g, '').split(',').map((tag) => tag.trim()).filter(Boolean);
-    } else if (key === 'title' || key === 'category' || key === 'date' || key === 'updatedAt' || key === 'slug' || key === 'id' || key === 'draft') {
+    } else if (key === 'title' || key === 'category' || key === 'date' || key === 'updatedAt' || key === 'slug' || key === 'id' || key === 'draft' || key === 'revisions') {
       meta[key] = value;
     } else if (key === 'description' || key === 'summary') {
       // 两个键都接受，但 `summary` 的优先级更高，所以先各存一份。
@@ -80,6 +88,7 @@ interface DraftArticle {
   id?: number;
   meta: Frontmatter & { title: string; date: string };
   body: string;
+  revisions: ArticleRevision[];
 }
 
 const loadArticles = async (): Promise<PublicArticleRecord[]> => {
@@ -108,6 +117,21 @@ const loadArticles = async (): Promise<PublicArticleRecord[]> => {
       fail(fileName, 'updatedAt 不能早于 date');
     }
 
+    let revisions: ArticleRevision[] = [];
+    if (meta.revisions) {
+      try {
+        revisions = parseArticleRevisions(meta.revisions, `content/articles/${fileName}`);
+      } catch (error) {
+        const message = error instanceof ArticleRevisionError
+          ? error.message.replace(/^\[content\] content\/articles\/[^:]+: /, '')
+          : 'revisions 格式不正确';
+        fail(fileName, message);
+      }
+    }
+    if (revisions.length && revisions[0]!.date < date) {
+      fail(fileName, '最新修订日期不能早于发布日期');
+    }
+
     const slug = toSlug(meta.slug || fileName.replace(/\.md$/, ''), 'article');
     if (meta.slug && meta.slug !== slug) {
       fail(fileName, `slug "${meta.slug}" 不是规范形式，请改成 "${slug}"`);
@@ -128,7 +152,7 @@ const loadArticles = async (): Promise<PublicArticleRecord[]> => {
       id = parsed;
     }
 
-    entries.push({ fileName, slug, id, meta: { ...meta, title, date }, body });
+    entries.push({ fileName, slug, id, meta: { ...meta, title, date }, body, revisions });
   }
 
   const published = entries.filter((entry) => entry.meta.draft !== 'true' && entry.meta.date <= today);
@@ -148,10 +172,16 @@ const loadArticles = async (): Promise<PublicArticleRecord[]> => {
       articleContent: entry.body,
       articleCover: '',
       createTime: entry.meta.date,
-      updateTime: entry.meta.updatedAt || entry.meta.date,
+      updateTime: reconcileArticleRevisionDate({
+        publishedAt: entry.meta.date,
+        updatedAt: entry.meta.updatedAt,
+        revisions: entry.revisions,
+        label: `content/articles/${entry.fileName}`,
+      }),
       category: entry.meta.category || '随笔',
       tags: entry.meta.tags || [],
       summary: entry.meta.summary || entry.meta.description || '',
+      ...(entry.revisions.length ? { revisions: entry.revisions } : {}),
     } satisfies PublicArticleRecord;
   });
 

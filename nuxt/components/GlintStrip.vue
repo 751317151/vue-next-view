@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { PublicGlint } from '../types/public';
+import { prefersReducedMotion } from '../utils/motion';
 
 const props = withDefaults(defineProps<{
   glints: PublicGlint[];
@@ -35,8 +36,7 @@ const openFromHash = () => {
 
   openedSlug.value = slug;
   nextTick(() => {
-    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    document.getElementById(slug)?.scrollIntoView({ block: 'center', behavior: reduceMotion ? 'auto' : 'smooth' });
+    document.getElementById(slug)?.scrollIntoView({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
   });
 };
 
@@ -73,7 +73,6 @@ const dayLabel = (value: string) => {
           class="glint__toggle-hit"
           :aria-expanded="openedSlug === glint.slug"
           :aria-controls="`glint-body-${glint.id}`"
-          :aria-label="openedSlug === glint.slug ? `收起${glint.title}` : `展开${glint.title}`"
           @click="toggle(glint.slug)"
         >
           <span class="glint__stamp" aria-hidden="true">{{ glint.emoji }}</span>

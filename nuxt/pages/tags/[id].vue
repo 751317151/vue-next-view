@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { siteConfig } from '../../../src/config/site';
-import type { PublicArticle, PublicTag } from '../../types/public';
+import type { PublicArticleListItem, PublicTag } from '../../types/public';
 const route = useRoute();
 const id = String(route.params.id || '');
 const [{ data: tag, error: tagError }, { data: articles }, { data: allTags }] = await Promise.all([
   useAsyncData<PublicTag>(`tag-${id}`, () => $fetch<PublicTag>(`/api/tags/${encodeURIComponent(id)}`)),
-  useAsyncData<PublicArticle[]>(`tag-articles-${id}`, () => $fetch<PublicArticle[]>('/api/articles')),
+  useAsyncData<PublicArticleListItem[]>(`tag-articles-${id}`, () => $fetch<PublicArticleListItem[]>('/api/articles')),
   useAsyncData<PublicTag[]>('public-tags', () => $fetch<PublicTag[]>('/api/tags')),
 ]);
 if (tagError.value || !tag.value) throw createError({ statusCode: 404, statusMessage: '标签不存在' });
@@ -30,7 +30,7 @@ const siblingTags = computed(() => (allTags.value || [])
 useCollectionSeo({
   path: `/tags/${currentTag.slug}`,
   title: `#${currentTag.tagName} | ${siteConfig.name}`,
-  description: `浏览带有 #${currentTag.tagName} 标签的文章。`,
+  description: `在生活倒影中浏览带有 #${currentTag.tagName} 标签的文章与灵感记录。`,
   items: relatedArticles,
 });
 
@@ -38,6 +38,7 @@ const runtimeConfig = useRuntimeConfig();
 const siteUrl = String(runtimeConfig.public.siteUrl || useRequestURL().origin).replace(/\/$/, '');
 useHead({
   script: [{
+    key: 'tag-breadcrumb-ld',
     type: 'application/ld+json' as 'application/json',
     innerHTML: JSON.stringify({
       '@context': 'https://schema.org',

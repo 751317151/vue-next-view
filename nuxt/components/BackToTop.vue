@@ -1,10 +1,12 @@
 <template>
+  <Teleport to="#reading-pocket-jump" :disabled="!compact">
   <Transition name="to-top">
     <button
       v-if="shown"
       type="button"
       class="to-top"
-      :class="{ 'is-down': heading === 'down' }"
+      ref="jumpButton"
+      :class="{ 'is-down': heading === 'down', 'to-top--pocket': compact }"
       :aria-label="heading === 'down' ? '继续向下浏览' : '回到顶部'"
       :style="{ '--progress': progress }"
       @click="onClick"
@@ -15,11 +17,19 @@
              ascending, so the arrow always matches what a click will do. -->
         <b>{{ heading === 'down' ? '↓' : '↑' }}</b>
       </span>
+      <span v-if="compact">{{ heading === 'down' ? '继续向下浏览' : '回到顶部' }}</span>
     </button>
   </Transition>
+  </Teleport>
 </template>
 
 <script setup lang="ts">
+import { prefersReducedMotion } from '../utils/motion';
+import { useReadingPocket } from '../composables/useReadingPocket';
+
+const { compact, open: pocketOpen, restoreFocus } = useReadingPocket();
+const jumpButton = ref<HTMLButtonElement | null>(null);
+
 const shown = ref(false);
 const progress = ref(0);
 /** Direction the page is heading, which the arrow mirrors. */
@@ -51,20 +61,35 @@ const onScroll = () => {
 };
 
 const scrollTop = () => {
-  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+  window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
 };
 
 const scrollToBottom = () => {
-  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  window.scrollTo({ top: document.documentElement.scrollHeight, behavior: reduce ? 'auto' : 'smooth' });
+  window.scrollTo({
+    top: document.documentElement.scrollHeight,
+    behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+  });
 };
 
 /** The button acts on the direction it currently shows. */
-const onClick = () => {
-  if (heading.value === 'down') scrollToBottom();
+const onClick = async () => {
+  const direction = heading.value;
+  const ownedFocus = document.activeElement === jumpButton.value;
+  if (compact.value) {
+    restoreFocus.value = false;
+    pocketOpen.value = false;
+    await nextTick();
+  }
+  if (ownedFocus && (compact.value || direction === 'up')) {
+    const target = direction === 'up' ? '#main-content' : '.site-shell__footer-links a';
+    document.querySelector<HTMLElement>(target)?.focus({ preventScroll: true });
+  }
+  if (direction === 'down') scrollToBottom();
   else scrollTop();
 };
+watch(shown, (visible) => {
+  if (!visible && document.activeElement === jumpButton.value) document.querySelector<HTMLElement>('#main-content')?.focus({ preventScroll: true });
+});
 
 onMounted(() => {
   lastY = window.scrollY;
@@ -129,6 +154,11 @@ onBeforeUnmount(() => {
 }
 
 .to-top:hover .to-top__orb b { animation: to-top-hop var(--bs-dur-slow) ease; }
+.to-top--pocket { position:static; display:flex; gap:.4rem; width:auto; min-width:0; min-height:2.75rem; height:auto; padding:.3rem .5rem; border-radius:.8rem; background:var(--bs-surface-strong); color:var(--bs-link); box-shadow:none; backdrop-filter:none; font:inherit; font-size:.78rem; }
+.to-top--pocket .to-top__orb { width:1.6rem; height:1.6rem; flex:none; font-size:.8rem; }
+.to-top--pocket .to-top__ring { display:none; }
+.to-top--pocket:hover, .to-top--pocket:active { transform:none; box-shadow:none; }
+.to-top:focus-visible { outline:3px solid var(--bs-lilac); outline-offset:3px; }
 @keyframes to-top-hop {
   0% { transform: translateY(0); }
   45% { transform: translateY(-4px) scale(1.08); }

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { siteConfig } from '../../src/config/site';
-import type { PublicArticle, PublicCategory, PublicGlint, PublicTag } from '../types/public';
+import type { PublicArticleListItem, PublicCategory, PublicGlint, PublicTag } from '../types/public';
 usePageSeo({
   path: '/',
   title: siteConfig.name,
@@ -8,19 +8,24 @@ usePageSeo({
 });
 
 // The resting middle image is bg1 after swapping the left and middle artwork.
-useHead({ link: [{ rel: 'preload', as: 'image', href: '/bg1.jpg', fetchpriority: 'high' }] });
+useHead({
+  link: [
+    { rel: 'preload', as: 'image', href: '/bg1.webp', fetchpriority: 'high', type: 'image/webp' },
+  ],
+});
 // 首页的 100svh 大图会盖住 body 的固定渐变，切到纯色底能省掉一层全屏合成。
 useHead({ bodyAttrs: { class: 'bs-home' } });
 
 const [{ data: articles }, { data: categories }, { data: tags }, { data: glints }] = await Promise.all([
-  useAsyncData<PublicArticle[]>('public-articles', () => $fetch<PublicArticle[]>('/api/articles')),
+  useAsyncData<PublicArticleListItem[]>('public-articles', () => $fetch<PublicArticleListItem[]>('/api/articles')),
   useAsyncData<PublicCategory[]>('public-categories', () => $fetch<PublicCategory[]>('/api/categories')),
   useAsyncData<PublicTag[]>('public-tags', () => $fetch<PublicTag[]>('/api/tags')),
   useAsyncData<PublicGlint[]>('public-glints', () => $fetch<PublicGlint[]>('/api/glints')),
 ]);
 
 const latest = computed(() => (articles.value || []).slice(0, 6));
-const totalWords = computed(() => (articles.value || []).reduce((sum, article) => sum + (article.articleContent || '').length, 0));
+// All collection views use the same non-whitespace count supplied by the API.
+const totalWords = computed(() => (articles.value || []).reduce((sum, article) => sum + article.wordCount, 0));
 
 /**
  * 「接着读」只在客户端出现：localStorage 里没有记录时整块不渲染，

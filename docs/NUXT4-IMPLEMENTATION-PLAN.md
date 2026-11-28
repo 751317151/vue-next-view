@@ -9,17 +9,44 @@ Set both `VITE_SITE_URL` and `NUXT_PUBLIC_SITE_URL` to the same HTTPS origin dur
 - Public shell and animated brand layout.
 - SSR homepage, archive, category, tag, search, and article routes.
 - Nitro APIs for articles, categories, tags, search, and health checks.
+- Explicit metadata-only article collections with bounded previews and shared word-count/reading-time metrics; full Markdown and HTML stay in article details.
 - Server routes for robots, sitemap, RSS, and llms.txt.
 - Shared SEO metadata and JSON-LD generation.
 - Numeric article ID compatibility redirects to slug URLs.
+- Complete server-side Markdown rendering for articles and glints, with stable Unicode heading IDs and an explicit HTML/URL allowlist before SSR or RSS output.
+- Optional Cloudflare D1 article source with validated Markdown frontmatter export, request-scoped reads, derived taxonomy, and runtime-rendered article collections/crawler feeds.
+- Optional D1-backed article comments as a client-only interaction island: anonymous names, one-level replies, source rate limiting, and one-time browser-held delete tokens. Retracting a root preserves its replies as top-level comments. The existing `MESSAGE_DB` binding stores both the message board and article comments.
+- Rendered-route release gate that checks the HTML delivered to crawlers for a unique title, description, canonical URL, H1, and meaningful text.
+- Browser coverage for companion toggle, mobile drawer keyboard focus cycling/restoration, search navigation, route focus, reduced-motion navigation, console errors, and homepage overflow from 320–1440px. The companion keeps its animated appearance while the button hit target remains stable.
+- Conditional hero side-art loading: touch and reduced-motion visits download only the resting illustration; fine-pointer visits retain the three-image reveal. Browser network and live-settings regression checks cover both paths.
+- Local Pages Worker Lighthouse baselines and a real JavaScript-disabled crawl, recorded in `docs/qa/2026-11-28-collection-performance.md`.
+- Shared system/site motion preferences across Nuxt and legacy Vue components; live pointer feedback, bounded danmaku lifecycles, consistent reading jumps, and owned excerpt-highlight cleanup. Network and lifecycle coverage is recorded in `docs/qa/2026-11-28-motion-consistency.md`.
+- Interaction-triggered NuxtLink prefetch instead of prefetching every visible destination, with production browser contracts for pointer, focus, touch navigation and preserved route focus.
+- Consistent reader transactions: surprise draws use the visible year/category/mood intersection and cancel stale reveals; message retraction starts immediately, preserves recoverable notes/tokens, guards each pending note, and keeps local ownership after reload. Leave geometry, focus and async visual lifecycles have browser coverage in `docs/qa/2026-11-28-reader-interactions.md`.
+- Article comment transactions now share that contract: an explicit cancellable reply composer sends the selected root, pending requests preserve new drafts, each retraction is guarded, and only confirmed success changes ownership. Atomic reply insertion and unconditional reply promotion protect interleaved root/reply removals. The comment island remains client-only; public article HTML and structured data stay server-rendered.
+- A single responsive companion moves into a reserved header slot at 768px and below, preserving its mood and focus while freeing its former bottom-edge hit area. Expanded mobile cards keep the header visible and close when navigation/settings panels take over.
+- Comment concurrency, new-draft ownership, paper geometry, mobile hit targets and breakpoint focus have release and visual evidence in `docs/qa/2026-11-28-comments-companion.md`.
+- Article comments open the newest 20 records, with bounded timestamp/ID cursor pages and visible root context. The paper-stack control supports retry, keyboard focus, gentle motion and concurrent publishing/retraction without duplicates or resurrected papers. The compound page index avoids full tie-order sorting.
+- Comment deletion checks the URL article as well as ID/token. A shared retraction-body reader also restores real DELETE JSON handling for comments and the message wall on the current Pages adapter. `npm run smoke:comments` verifies a temporary local Worker+D1, including 125 fixtures, pagination, root promotion and actual writes; it owns and cleans up its processes/storage.
+- Pagination, real Worker DELETE compatibility, 57 browser regressions and the isolated storage gate are documented in `docs/qa/2026-11-28-comment-pagination.md`. The declared Node range matches the locked Nuxt runtime requirement.
 
 ## Next slices
 
-1. Replace `server/utils/public-articles.ts` and `server/utils/public-taxonomy.ts` with the production data client.
-2. Add authentication and comments as client-interactive islands.
-3. Add real article Markdown rendering with an explicit HTML sanitization policy.
-4. Run `npm run validate:nuxt`, `npm run build:nuxt`, `npm run typecheck`, Lighthouse, and JavaScript-disabled crawl checks before switching the default deployment.
+1. Extend narrow-screen collision checks to the remaining star-jar/excerpt controls and content near the viewport edge. The companion's former hit area is covered; this does not establish that every other fixed dock avoids all underlying content.
+2. Plan the minimum moderation and recovery tools needed for ongoing operation. Add authentication only if moderation, author profiles or private reading features require it; public comments remain anonymous and token-based.
+3. Repeat Lighthouse, the JavaScript-disabled crawl, and crawler checks against the deployed Pages preview before switching production. Local Worker checks pass; deployed CDN, WAF, database bindings and device performance still need their own evidence. `npm run smoke:worker` and `npm run test:browser:worker` cover the crawler and browser halves of that check. Apply the idempotent shared-message schema to add the comment page index before enabling it on an existing D1 deployment.
+
+## Font maintenance
+
+The warm LXGW WenKai webfont is split into two generated WOFF2 slices:
+
+- `public/fonts/lxgw-wenkai-home.woff2` — glyphs used by the rendered homepage; this is the only font preloaded site-wide (about 101 KB).
+- `public/fonts/lxgw-wenkai-site.woff2` — every other character currently used by the site; loaded only when a page needs one of those glyphs.
+
+`src/assets/css/font-subsets.css` contains matching `unicode-range` declarations and is generated too. The original `public/fonts/lxgw-wenkai.woff2` remains the build source and is never linked from CSS.
+
+After publishing articles or changing substantial UI copy, run `npm run fonts:build` and commit the regenerated WOFF2 files plus `src/assets/css/font-subsets.css`. The script reads `dist/index.html` when present, otherwise fetches `FONT_HOME_URL` (default `http://127.0.0.1:8794/`). It uses `subset-font` + `fontkit`, so it needs no Python or native tooling. Glyphs outside both slices fall back to the system font, which keeps future content functional before the slices are refreshed.
 
 ## Dependency note
 
-The Nuxt dependency is declared in `package.json` as part of the parallel scaffold. Run `npm install` once before using the Nuxt scripts so the lockfile reflects the new dependency; keep the existing Vite scripts as the current production entry until the Nuxt build gate passes.
+Nuxt and its server-rendered content dependencies are declared in `package.json` and locked in `package-lock.json`. Keep Vite scripts available for the legacy deployment while the Nuxt build remains the primary Pages target. The legacy Vite configuration lives in `vite.legacy.config.ts`; its scripts opt into that file explicitly so Nuxt does not treat it as project configuration.

@@ -5,7 +5,7 @@
  *
  * 新加底部挂件时，只要接入这套约定，就不会再出现两个面板互相遮挡。
  */
-export type DockPanelName = 'star-jar' | 'excerpt-shelf' | 'companion';
+export type DockPanelName = 'star-jar' | 'excerpt-shelf' | 'companion' | 'reading-pocket' | 'navigation';
 
 export const DOCK_PANEL_EVENT = 'bs-dock-panel';
 
