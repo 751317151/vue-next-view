@@ -12,6 +12,7 @@ import { sha256Hex } from '../server/utils/d1.ts';
 
 const eventWithoutDatabase = {};
 const schema = readFileSync(new URL('../server/database/schema.sql', import.meta.url), 'utf8');
+const publicFields = ['id', 'articleSlug', 'parentId', 'canReply', 'name', 'text', 'createdAt', 'likeCount'].sort();
 
 const makeRow = (id, overrides = {}) => ({
   id, article_slug: 'a-story', parent_id: null, name: '旅人', text: '一条测试评论',
@@ -200,11 +201,103 @@ for (const state of ['missing', 'hidden', 'another-article', 'nested']) {
       makeRow('reply-001', { parent_id: root.id, text: '仍然可读的回复', created_at: '2026-11-26T00:01:00.000Z' }),
     ] });
     const result = await readComments(eventWithDatabase(database), 'a-story', 1);
-    assert.deepEqual(result.comments.map(({ id, parentId, text }) => ({ id, parentId, text })), [
-      { id: 'reply-001', parentId: null, text: '仍然可读的回复' },
+    assert.deepEqual(result.comments.map(({ id, parentId, canReply, text }) => ({ id, parentId, canReply, text })), [
+      { id: 'reply-001', parentId: null, canReply: false, text: '仍然可读的回复' },
     ]);
   });
 }
+
+test('hiding and restoring a root preserves stored reply links and reconnects fresh pages', async (t) => {
+  const root = makeRow('parent-01', { text: '暂时隐藏的原评论', ip_hash: 'root-source-hash' });
+  const reply = makeRow('reply-001', { parent_id: root.id, created_at: '2026-11-26T00:01:00.000Z' });
+  const database = makeDatabase(t, { rows: [root, reply] });
+  const event = eventWithDatabase(database);
+  const originalRoot = { ...database.getRow(root.id) };
+  const originalReply = { ...database.getRow(reply.id) };
+  const setStatus = database.sqlite.prepare('UPDATE article_comments SET status = ? WHERE id = ?');
+
+  const visible = await readComments(event, 'a-story', 1);
+  assert.deepEqual(visible.comments.map(({ id, parentId, canReply }) => ({ id, parentId, canReply })), [
+    { id: root.id, parentId: null, canReply: true },
+    { id: reply.id, parentId: root.id, canReply: false },
+  ]);
+  setStatus.run('hidden', root.id);
+  const hidden = await readComments(event, 'a-story', 1);
+  assert.deepEqual(hidden.comments.map(({ id, parentId, canReply }) => ({ id, parentId, canReply })), [
+    { id: reply.id, parentId: null, canReply: false },
+  ]);
+  assert.deepEqual({ ...database.getRow(reply.id) }, originalReply, 'display promotion never rewrites parent_id');
+  assert.deepEqual({ ...database.getRow(root.id) }, { ...originalRoot, status: 'hidden' });
+  await assert.rejects(createComment(event, { articleSlug: 'a-story', text: '不能回复隐藏的原评论', parentId: root.id }), CommentValidationError);
+  await assert.rejects(createComment(event, { articleSlug: 'a-story', text: '不能回复临时独立的纸条', parentId: reply.id }), CommentValidationError);
+
+  setStatus.run('visible', root.id);
+  const restored = await readComments(event, 'a-story', 1);
+  assert.deepEqual(restored, visible, 'a new GET recovers root context without moving the page cursor');
+  assert.deepEqual({ ...database.getRow(root.id) }, originalRoot);
+  assert.deepEqual({ ...database.getRow(reply.id) }, originalReply);
+});
+
+test('root restoration leaves independently hidden replies hidden until they are restored', async (t) => {
+  const root = makeRow('parent-01');
+  const hiddenReply = makeRow('reply-001', { parent_id: root.id, status: 'hidden', created_at: '2026-11-26T00:01:00.000Z' });
+  const visibleReply = makeRow('reply-002', { parent_id: root.id, created_at: '2026-11-26T00:02:00.000Z' });
+  const database = makeDatabase(t, { rows: [root, hiddenReply, visibleReply] });
+  const event = eventWithDatabase(database);
+  const setStatus = database.sqlite.prepare('UPDATE article_comments SET status = ? WHERE id = ?');
+  setStatus.run('hidden', root.id);
+  assert.deepEqual((await readComments(event, 'a-story')).comments.map(({ id }) => id), [visibleReply.id]);
+  setStatus.run('visible', root.id);
+  assert.deepEqual((await readComments(event, 'a-story')).comments.map(({ id }) => id), [root.id, visibleReply.id]);
+  assert.equal(database.getRow(hiddenReply.id).status, 'hidden');
+  assert.equal(database.getRow(hiddenReply.id).parent_id, root.id);
+  setStatus.run('visible', hiddenReply.id);
+  const restored = await readComments(event, 'a-story');
+  assert.deepEqual(restored.comments.map(({ id }) => id), [root.id, hiddenReply.id, visibleReply.id]);
+  assert.ok(restored.comments.filter(({ parentId }) => parentId).every((comment) => comment.parentId === root.id && comment.canReply === false));
+});
+
+test('public reads and new posts expose reply permission without status or ownership hashes', async (t) => {
+  const database = makeDatabase(t);
+  const event = eventWithDatabase(database, { 'cf-connecting-ip': '192.0.2.1' });
+  const root = await createComment(event, { articleSlug: 'a-story', text: '新原评论' });
+  const reply = await createComment(event, { articleSlug: 'a-story', text: '新回复', parentId: root.comment.id });
+  assert.equal(root.comment.canReply, true);
+  assert.equal(reply.comment.canReply, false);
+  for (const comment of [root.comment, reply.comment, ...(await readComments(event, 'a-story')).comments]) {
+    assert.deepEqual(Object.keys(comment).sort(), publicFields);
+    assert.equal(typeof comment.canReply, 'boolean');
+  }
+  assert.ok(database.getRow(root.comment.id).ip_hash);
+  assert.ok(database.getRow(root.comment.id).delete_hash);
+  database.sqlite.prepare("UPDATE article_comments SET status = 'hidden' WHERE id = ?").run(root.comment.id);
+  const hidden = await readComments(event, 'a-story');
+  assert.equal(hidden.comments.length, 1);
+  assert.deepEqual(Object.keys(hidden.comments[0]).sort(), publicFields);
+  assert.equal(hidden.comments[0].canReply, false);
+});
+
+test('an author can retract a hidden root and permanently promote visible and hidden replies', async (t) => {
+  const token = 'hidden-root-delete-token-123456';
+  const database = makeDatabase(t, { rows: [
+    makeRow('parent-01', { status: 'hidden', delete_hash: await sha256Hex(token) }),
+    makeRow('reply-001', { parent_id: 'parent-01', created_at: '2026-11-26T00:01:00.000Z' }),
+    makeRow('reply-002', { parent_id: 'parent-01', status: 'hidden', created_at: '2026-11-26T00:02:00.000Z' }),
+  ] });
+  const event = eventWithDatabase(database);
+  assert.equal(await deleteComment(event, 'a-story', 'parent-01', 'wrong-delete-token-123456'), false);
+  assert.equal(database.getRow('reply-001').parent_id, 'parent-01');
+  assert.equal(await deleteComment(event, 'a-story', 'parent-01', token), true);
+  assert.equal(database.getRow('parent-01'), undefined);
+  assert.equal(database.getRow('reply-001').parent_id, null);
+  assert.equal(database.getRow('reply-002').parent_id, null);
+  assert.equal(database.getRow('reply-002').status, 'hidden');
+  const visible = await readComments(event, 'a-story');
+  assert.deepEqual(visible.comments.map(({ id, canReply }) => ({ id, canReply })), [{ id: 'reply-001', canReply: true }]);
+  assert.equal(database.sqlite.prepare("UPDATE article_comments SET status = 'visible' WHERE id = ?").run('parent-01').changes, 0, 'a deleted root cannot be restored');
+  database.sqlite.prepare("UPDATE article_comments SET status = 'visible' WHERE id = ?").run('reply-002');
+  assert.ok((await readComments(event, 'a-story')).comments.every((comment) => comment.parentId === null && comment.canReply === true));
+});
 
 test('rejects malformed, version-mismatched and cross-article cursors before touching D1', async (t) => {
   const database = makeDatabase(t);

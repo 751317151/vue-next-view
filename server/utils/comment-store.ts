@@ -4,6 +4,8 @@ export interface PublicComment {
   id: string;
   articleSlug: string;
   parentId: string | null;
+  /** Whether this record is a real root that can receive one-level replies. */
+  canReply: boolean;
   name: string;
   text: string;
   createdAt: string;
@@ -49,6 +51,7 @@ const normalizeParentId = (value: unknown) => {
 const rowToPublic = (row: Record<string, unknown>): PublicComment => ({
   id: String(row.id ?? ''), articleSlug: String(row.article_slug ?? ''),
   parentId: row.parent_id == null ? null : String(row.parent_id), name: String(row.name ?? ANONYMOUS_NAME),
+  canReply: row.parent_id == null,
   text: String(row.text ?? ''), createdAt: String(row.created_at ?? new Date().toISOString()),
   likeCount: Math.max(0, Number(row.like_count ?? 0)),
 });
@@ -148,7 +151,7 @@ export const createComment = async (event: Parameters<typeof getMessageDb>[0] & 
   const ipHash = await clientFingerprint(event); await assertWithinRateLimit(db, ipHash);
   const deleteToken = createDeleteToken(); const createdAt = new Date().toISOString();
   const id = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 9);
-  const comment: PublicComment = { id, articleSlug, parentId, name, text, createdAt, likeCount: 0 };
+  const comment: PublicComment = { id, articleSlug, parentId, canReply: parentId === null, name, text, createdAt, likeCount: 0 };
   // The parent can be retracted after the friendly validation above. Keep the
   // final parent check and insertion atomic so that no orphan reply is stored.
   const inserted = await db.prepare('INSERT INTO article_comments (id, article_slug, parent_id, name, text, created_at, delete_hash, ip_hash, status, like_count) SELECT ?, ?, ?, ?, ?, ?, ?, ?, \'visible\', 0 WHERE ? IS NULL OR EXISTS (SELECT 1 FROM article_comments WHERE id = ? AND article_slug = ? AND status = \'visible\' AND parent_id IS NULL)')

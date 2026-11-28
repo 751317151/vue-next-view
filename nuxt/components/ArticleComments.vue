@@ -31,7 +31,7 @@ const showNotice = (message: string) => {
   noticeTimer = window.setTimeout(() => { notice.value = ''; }, 2600);
 };
 const selectReply = async (comment: PublicComment) => {
-  if (removingIds.value.includes(comment.id)) return;
+  if (comment.canReply === false || removingIds.value.includes(comment.id)) return;
   replyTo.value = comment;
   await nextTick();
   if (disposed) return;
@@ -150,7 +150,7 @@ onBeforeUnmount(() => { disposed = true; window.clearTimeout(noticeTimer); });
           <header><strong>{{ comment.name }}</strong><time :datetime="comment.createdAt">{{ dateLabel(comment.createdAt) }}</time></header>
           <p>{{ comment.text }}</p>
           <footer>
-            <button type="button" :disabled="removingIds.includes(comment.id)" @click="selectReply(comment)">回复</button>
+            <button v-if="comment.canReply !== false" type="button" :disabled="removingIds.includes(comment.id)" @click="selectReply(comment)">回复</button>
             <button v-if="owns(comment.id)" type="button" :disabled="removingIds.includes(comment.id)" :aria-busy="removingIds.includes(comment.id)" @click="askRemove(comment, $event)">{{ removingIds.includes(comment.id) ? '正在收回…' : '收回' }}</button>
           </footer>
           <TransitionGroup name="comment-thread" tag="ol" class="comment-note__replies" @before-leave="prepareLeave">

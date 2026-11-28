@@ -102,11 +102,13 @@ test('a late page cannot restore a retracted root or hide its newly arrived repl
   await deletes[0].fulfill({ json: { ok: true } });
   await expect(roots(page).filter({ hasText: context.text })).toHaveCount(0);
   const arrivingReply = paper('paper-arriving-reply', 11, context.id);
-  await gets[0].fulfill({ json: { comments: [context, older, arrivingReply, reply], shared: true, nextCursor: null } });
+  await gets[0].fulfill({ json: { comments: [context, older, { ...arrivingReply, canReply: false }, { ...reply, canReply: false }], shared: true, nextCursor: null } });
   await expect(roots(page)).toHaveCount(4);
   await expect(roots(page).filter({ hasText: context.text })).toHaveCount(0);
   await expect(roots(page).locator('.comment-note__body > p')).toHaveText([older.text, arrivingReply.text, recent.text, reply.text]);
   await expect(corner(page).locator('.comment-note__replies > li')).toHaveCount(0);
+  await expect(roots(page).filter({ hasText: arrivingReply.text }).getByRole('button', { name: '回复', exact: true })).toBeEnabled();
+  await expect(roots(page).filter({ hasText: reply.text }).getByRole('button', { name: '回复', exact: true })).toBeEnabled();
   expect(await page.evaluate((key) => localStorage.getItem(key), tokenKey(context.id))).toBeNull();
 });
 

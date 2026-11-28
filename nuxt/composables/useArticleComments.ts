@@ -23,7 +23,7 @@ export const useArticleComments = (slug: string) => {
     for (const comment of incoming) {
       if (retractedIds.has(comment.id)) continue;
       byId.set(comment.id, comment.parentId && retractedIds.has(comment.parentId)
-        ? { ...comment, parentId: null } : comment);
+        ? { ...comment, parentId: null, canReply: true } : comment);
     }
     comments.value = [...byId.values()].sort((a, b) =>
       a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
@@ -62,7 +62,7 @@ export const useArticleComments = (slug: string) => {
 
   const submit = async (name: string, text: string, parentId: string | null = null) => {
     if (submitting.value || loading.value || !shared.value || !text.trim()) return null;
-    if (parentId && (!comments.value.some((comment) => comment.id === parentId && !comment.parentId) || removingIds.value.includes(parentId))) {
+    if (parentId && (!comments.value.some((comment) => comment.id === parentId && !comment.parentId && comment.canReply !== false) || removingIds.value.includes(parentId))) {
       error.value = '这张原评论正在收回，请先取消回复再试。';
       return null;
     }
@@ -74,7 +74,7 @@ export const useArticleComments = (slug: string) => {
       // The reply may have been promoted by a root deletion while its POST
       // response was travelling back. Keep it visible in the same place as D1.
       const comment = result.comment.parentId && !comments.value.some((candidate) => candidate.id === result.comment.parentId && !candidate.parentId)
-        ? { ...result.comment, parentId: null }
+        ? { ...result.comment, parentId: null, canReply: retractedIds.has(result.comment.parentId) }
         : result.comment;
       merge([comment]);
       try { localStorage.setItem(tokenKey(slug) + ':' + result.comment.id, result.deleteToken); } catch { /* storage may be blocked */ }
@@ -102,7 +102,7 @@ export const useArticleComments = (slug: string) => {
       retractedIds.add(id);
       comments.value = comments.value
         .filter((comment) => comment.id !== id)
-        .map((comment) => comment.parentId === id ? { ...comment, parentId: null } : comment);
+        .map((comment) => comment.parentId === id ? { ...comment, parentId: null, canReply: true } : comment);
       try { localStorage.removeItem(tokenKey(slug) + ':' + id); } catch { /* storage may be blocked */ }
       return true;
     } catch (cause: unknown) {

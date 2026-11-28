@@ -90,6 +90,26 @@ test('reply composer sends its root, focuses the draft and can cancel without lo
   await publish(posts[1], { id: 'comment-new-root' });
 });
 
+test('display-promoted replies cannot receive replies and a fresh page reconnects restored roots', async ({ page }) => {
+  const { gets } = await openComments(page, { holdGet: true });
+  await gets[0].fulfill({ json: { comments: [
+    { ...comments[1], canReply: true },
+    { ...comments[2], parentId: null, canReply: false },
+  ], shared: true } });
+  const independentReply = corner(page).locator('.article-comments__list > .comment-note').filter({ hasText: comments[2].text });
+  await expect(independentReply).toBeVisible();
+  await expect(independentReply.getByRole('button', { name: '回复', exact: true })).toHaveCount(0);
+  await expect(independentReply.getByRole('button', { name: '收回', exact: true })).toBeVisible();
+  await expect(note(page, 1).getByRole('button', { name: '回复', exact: true })).toBeEnabled();
+  await page.reload();
+  await corner(page).waitFor({ state: 'visible' });
+  await expect.poll(() => gets.length).toBe(2);
+  await gets[1].fulfill({ json: { comments: comments.map((comment) => ({ ...comment, canReply: comment.parentId === null })), shared: true } });
+  await expect(note(page, 0).locator('.comment-note__replies')).toContainText(comments[2].text);
+  await expect(note(page, 0).getByRole('button', { name: '回复', exact: true })).toBeEnabled();
+  await expect(corner(page).locator('.article-comments__list > .comment-note')).toHaveCount(2);
+});
+
 test('initial loading and retry protect the list from an early publish', async ({ page }) => {
   const { gets, posts } = await openComments(page, { holdGet: true });
   await draft(page).fill('评论连上以后再递出');
@@ -152,7 +172,9 @@ test('publish failures stay visible after an earlier success and preserve the re
 });
 
 test('root retraction starts immediately, guards duplicates and preserves every reply', async ({ page }) => {
-  const { deletes } = await openComments(page);
+  const { gets, deletes } = await openComments(page, { holdGet: true });
+  await gets[0].fulfill({ json: { comments: comments.map((comment) => ({ ...comment, canReply: comment.parentId === null })), shared: true } });
+  await expect(note(page, 0)).toBeVisible();
   const button = removeButton(page, 0);
   await button.focus();
   await button.click();
@@ -167,6 +189,7 @@ test('root retraction starts immediately, guards duplicates and preserves every 
   await expect(note(page, 0)).toHaveCount(0);
   await expect(corner(page).locator('.article-comments__list > .comment-note')).toHaveCount(3);
   await expect(corner(page).locator('.comment-note__replies > li')).toHaveCount(0);
+  await expect(corner(page).locator('.article-comments__list > .comment-note').filter({ hasText: comments[2].text }).getByRole('button', { name: '回复', exact: true })).toBeEnabled();
   await expect(feedback(page)).toContainText('大家的回复留在评论角落');
   await expect(corner(page).getByRole('heading', { name: /评论角落/ })).toBeFocused();
   expect(await readToken(page, comments[0].id)).toBeNull();
@@ -264,8 +287,10 @@ test('a delayed reply stays visible when its original root is retracted', async 
   await expect.poll(() => deletes.length).toBe(1);
   await deletes[0].fulfill({ json: { ok: true } });
   await expect(note(page, 0)).toHaveCount(0);
-  await publish(posts[0]);
-  await expect(corner(page).locator('.article-comments__list > .comment-note').filter({ hasText: '已经寄出、稍后抵达的回信' })).toHaveCount(1);
+  await publish(posts[0], { canReply: false });
+  const arrivingReply = corner(page).locator('.article-comments__list > .comment-note').filter({ hasText: '已经寄出、稍后抵达的回信' });
+  await expect(arrivingReply).toHaveCount(1);
+  await expect(arrivingReply.getByRole('button', { name: '回复', exact: true })).toBeEnabled();
   expect(await readToken(page, 'comment-new')).toBe('token-new');
 });
 

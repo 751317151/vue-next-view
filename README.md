@@ -295,6 +295,13 @@ Existing shared-message databases should reapply the idempotent
 schema creates the missing index without replacing existing messages or
 comments. The local smoke command above initializes only its own temporary DB.
 
+### 社区小管家：审核与恢复
+
+站主可用 npm run community -- --help 查看运营命令：默认本地、按记录精确隐藏与恢复，
+支持有界分页和完整私有 SQL 备份。它沿用 Wrangler 授权，不增加公开管理接口。
+完整流程、回复恢复语义和空库恢复演练见 docs/COMMUNITY-OPERATIONS.md。
+运行 npm run test:community 和 npm run smoke:community 可验证 SQL 与真实本地 D1 流程。
+
 ### Environment file convention
 
 `.env`, `.env.development` and `.env.production` are committed, so treat their

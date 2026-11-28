@@ -129,7 +129,7 @@ const request = async (pathname, { method = 'GET', body } = {}, timeout = 15_000
 const expectStatus = (result, status, label) => { assertions++; assert.equal(result.status, status, label); return result.body; };
 const get = (before, article = slug) => request(endpoint(article) + (before ? '?before=' + encodeURIComponent(before) : ''));
 const retract = (article, id, token) => request(endpoint(article), { method: 'DELETE', body: { id, token } });
-const publicCommentFields = ['id', 'articleSlug', 'parentId', 'name', 'text', 'createdAt', 'likeCount'].sort();
+const publicCommentFields = ['id', 'articleSlug', 'parentId', 'canReply', 'name', 'text', 'createdAt', 'likeCount'].sort();
 const checkPage = (result) => {
   const page = expectStatus(result, 200, 'Comment page');
   assert.equal(result.headers.get('cache-control'), 'no-store');
@@ -138,6 +138,7 @@ const checkPage = (result) => {
   assert.ok(page.nextCursor === null || typeof page.nextCursor === 'string');
   for (const comment of page.comments) {
     assert.deepEqual(Object.keys(comment).sort(), publicCommentFields, 'Public comments expose no ownership hashes or internal context markers.');
+    assert.equal(typeof comment.canReply, 'boolean');
     if (comment.parentId) assert.ok(page.comments.some((root) => root.id === comment.parentId && !root.parentId), 'Every reply retains visible root context.');
   }
   return page;
@@ -151,6 +152,13 @@ try {
     createdAt: new Date(Date.UTC(2020, 0, 1, 0, Math.floor(index / 3))).toISOString(),
   }));
   const quoted = (value) => value == null ? 'NULL' : "'" + String(value).replaceAll("'", "''") + "'";
+  const setFixtureStatus = async (id, status) => {
+    assert.ok(rows.some((row) => row.id === id), 'Visibility changes are restricted to this check’s fixtures.');
+    assert.ok(status === 'visible' || status === 'hidden');
+    const file = path.join(qa, 'visibility.sql');
+    writeFileSync(file, 'UPDATE article_comments SET status = ' + quoted(status) + ' WHERE id = ' + quoted(id) + ' AND article_slug = ' + quoted(slug) + ';');
+    await waitForExit(start(['d1', 'execute', 'MESSAGE_DB', '--local', '--config', path.join(qa, 'wrangler.toml'), '--persist-to', state, '--file', file], 'visibility.log'), 120_000, 'Isolated local D1 visibility update');
+  };
   const hash = createHash('sha256').update(rootToken).digest('hex');
   const inserts = rows.map((row, index) => 'INSERT INTO article_comments (id, article_slug, parent_id, name, text, created_at, delete_hash, status) VALUES ('
     + [row.id, slug, row.parentId, '本地测试旅人', '独立 QA 纸条 ' + index, row.createdAt, index === 0 ? hash : 'unowned-fixture', 'visible'].map(quoted).join(',') + ');');
@@ -205,19 +213,34 @@ try {
   assert.ok(checkPage(await get()).comments.some(({ id }) => id === rootId), 'Wrong-article request cannot remove the root.');
   expectStatus(await request(endpoint(), { method: 'DELETE', body: '{' }), 400, 'Malformed comment DELETE JSON');
   expectStatus(await request('/api/messages', { method: 'DELETE', body: '{' }), 400, 'Malformed message DELETE JSON');
-  expectStatus(await retract(slug, rootId, rootToken), 200, 'Fixture root retraction');
+  const fixtureReplyId = rows.at(-1).id;
+  await setFixtureStatus(rootId, 'hidden');
+  const hiddenRoot = checkPage(await get());
+  assert.ok(!hiddenRoot.comments.some(({ id }) => id === rootId));
+  assert.ok(hiddenRoot.comments.some(({ id, parentId, canReply }) => id === fixtureReplyId && parentId === null && canReply === false), 'A display-promoted reply cannot receive another level.');
+  await setFixtureStatus(fixtureReplyId, 'hidden');
+  await setFixtureStatus(rootId, 'visible');
+  assert.ok(!checkPage(await get()).comments.some(({ id }) => id === fixtureReplyId), 'Restoring the root does not restore independently hidden replies.');
+  await setFixtureStatus(fixtureReplyId, 'visible');
+  const restoredRoot = checkPage(await get());
+  assert.ok(restoredRoot.comments.some(({ id, canReply }) => id === rootId && canReply === true));
+  assert.ok(restoredRoot.comments.some(({ id, parentId, canReply }) => id === fixtureReplyId && parentId === rootId && canReply === false), 'A fresh GET reconnects the preserved reply link.');
+  assert.equal(restoredRoot.nextCursor, first.nextCursor, 'Restoring visibility preserves timestamp/ID pagination.');
+  await setFixtureStatus(rootId, 'hidden');
+  expectStatus(await retract(slug, rootId, rootToken), 200, 'Hidden fixture root author retraction');
   const promoted = checkPage(await get());
   assert.ok(!promoted.comments.some(({ id }) => id === rootId));
-  assert.ok(promoted.comments.some(({ id, parentId }) => id === rows.at(-1).id && parentId === null), 'Retraction preserves and promotes the reply.');
+  assert.ok(promoted.comments.some(({ id, parentId, canReply }) => id === fixtureReplyId && parentId === null && canReply === true), 'Retraction permanently promotes the reply and enables replies.');
   expectStatus(await retract(slug, rootId, rootToken), 403, 'Repeated retraction');
 
   const created = expectStatus(await request(endpoint(), { method: 'POST', body: { name: '本地 QA', text: '真实 Worker 新评论' } }), 200, 'Comment POST');
-  assert.ok(created.comment?.id && typeof created.deleteToken === 'string' && created.deleteToken.length >= 16, 'POST supplies comment ownership once.');
+  assert.ok(created.comment?.id && created.comment.canReply === true && typeof created.deleteToken === 'string' && created.deleteToken.length >= 16, 'POST supplies comment ownership once.');
   tokens.add(created.deleteToken);
   const reply = expectStatus(await request(endpoint(), { method: 'POST', body: { name: '本地 QA', text: '真实 Worker 新回复', parentId: created.comment.id } }), 200, 'Reply POST');
   assert.ok(reply.comment?.id && typeof reply.deleteToken === 'string' && reply.deleteToken.length >= 16);
   tokens.add(reply.deleteToken);
   assert.equal(reply.comment.parentId, created.comment.id);
+  assert.equal(reply.comment.canReply, false);
   assert.ok(checkPage(await get()).comments.some(({ id }) => id === created.comment.id));
   expectStatus(await retract(slug, created.comment.id, created.deleteToken), 200, 'New root cleanup');
   const afterNewRoot = checkPage(await get());

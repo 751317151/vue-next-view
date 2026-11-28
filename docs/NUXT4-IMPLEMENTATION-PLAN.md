@@ -1,6 +1,6 @@
 # Nuxt 4 implementation plan
 
-The Nuxt application is being migrated in parallel with the current Vite app. Nuxt uses `nuxt/` as its source directory and the official root `public/` directory. During the transition, Nitro server routes are the canonical source for `/robots.txt`, `/sitemap.xml`, `/rss.xml`, and `/llms.txt`; the existing Vite static files remain only for the current deployment.
+The Nuxt 4 application is live on the main Cloudflare Pages project through GitHub automatic deployment. Nuxt uses `nuxt/` as its source directory and the official root `public/` directory. Nitro server routes are the canonical source for `/robots.txt`, `/sitemap.xml`, `/rss.xml`, and `/llms.txt`; the separate legacy Vite deployment retains its static files.
 
 Set both `VITE_SITE_URL` and `NUXT_PUBLIC_SITE_URL` to the same HTTPS origin during the transition so canonical URLs are identical in both applications.
 
@@ -33,8 +33,8 @@ Set both `VITE_SITE_URL` and `NUXT_PUBLIC_SITE_URL` to the same HTTPS origin dur
 ## Next slices
 
 1. Extend narrow-screen collision checks to the remaining star-jar/excerpt controls and content near the viewport edge. The companion's former hit area is covered; this does not establish that every other fixed dock avoids all underlying content.
-2. Plan the minimum moderation and recovery tools needed for ongoing operation. Add authentication only if moderation, author profiles or private reading features require it; public comments remain anonymous and token-based.
-3. Repeat Lighthouse, the JavaScript-disabled crawl, and crawler checks against the deployed Pages preview before switching production. Local Worker checks pass; deployed CDN, WAF, database bindings and device performance still need their own evidence. `npm run smoke:worker` and `npm run test:browser:worker` cover the crawler and browser halves of that check. Apply the idempotent shared-message schema to add the comment page index before enabling it on an existing D1 deployment.
+2. Owner moderation and recovery now have a Wrangler-authenticated terminal workflow (docs/COMMUNITY-OPERATIONS.md): bounded review, scoped reversible hiding/restoration, private full SQL exports, and isolated empty-database recovery drills. Continue with abuse reporting and an explicit moderation policy before introducing public author accounts or a network-accessible admin UI; public comments remain anonymous and token-based.
+3. Keep validating each Git-triggered deployment against the formal domain, including crawler routes and the shared D1 binding. The main Nuxt project is already in production, and the shared-message schema has been initialized. Repeat Lighthouse and the JavaScript-disabled browser crawl against deployed previews when measuring performance; local Worker baselines do not establish deployed device performance. `npm run smoke:worker` and `npm run test:browser:worker` provide the crawler and browser checks.
 
 ## Font maintenance
 
