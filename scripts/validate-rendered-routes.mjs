@@ -22,6 +22,7 @@ const routes = [
   '/friend',
   '/glints',
   '/message',
+  '/subscribe',
   '/tags',
 ];
 

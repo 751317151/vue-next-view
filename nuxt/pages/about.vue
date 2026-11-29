@@ -66,7 +66,7 @@ const values = [
           <div class="about__links">
             <a href="https://github.com/751317151" target="_blank" rel="noopener">GitHub ↗</a>
             <a href="mailto:751317151@qq.com">Email ✉</a>
-            <a href="/rss.xml" target="_blank" rel="noopener">RSS 订阅</a>
+            <NuxtLink to="/subscribe">RSS 订阅 ✉</NuxtLink>
           </div>
         </div>
         <span v-if="grown" class="about__grown" aria-label="站内已写下内容的数量">

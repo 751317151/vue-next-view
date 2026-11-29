@@ -153,6 +153,15 @@ export default defineNuxtConfig({
     // The search page reads ?q= and must never be baked as a static shell.
     '/search': { prerender: false },
     ...crawlerRouteRules,
+    // Pages serves a prerendered .xml as application/xml unless its static
+    // response headers are explicit. Keep static and D1 runtime feeds identical.
+    '/rss.xml': {
+      ...crawlerRouteRules['/rss.xml'],
+      headers: {
+        'content-type': 'application/rss+xml; charset=utf-8',
+        'cache-control': 'public, max-age=300, s-maxage=900, stale-while-revalidate=3600',
+      },
+    },
     '/api/articles': { cache: { maxAge: 300 } },
     '/api/articles/**': { cache: { maxAge: 300 } },
     '/api/articles/**/comments': { cache: false },
@@ -180,6 +189,7 @@ export default defineNuxtConfig({
         '/friend',
         '/message',
         '/community-guidelines',
+        '/subscribe',
         ...(useD1Content ? [] : articleBackedRoutes),
         ...(hasSiteUrl && !useD1Content ? crawlerRoutes : []),
       ],

@@ -49,7 +49,7 @@ export default defineEventHandler(async (event) => {
     const categories = (article.tags || [])
       .map((tag) => `<category>${escapeXml(tag)}</category>`)
       .join('');
-    return [
+    const xml = [
       '<item>',
       `<title>${escapeXml(article.articleTitle)}</title>`,
       `<link>${url}</link>`,
@@ -61,13 +61,14 @@ export default defineEventHandler(async (event) => {
       `<dc:creator>BlackStar</dc:creator>`,
       '</item>',
     ].join('');
-  }).join('\n');
+    return { date: article.createTime, url, xml };
+  });
 
   // 微光也进订阅源：高频更新的短记录不该只有站内读者看得到。
   const glintItems = glints.map((glint) => {
     const url = escapeXml(glintUrl(glint.slug));
     const description = escapeXml(glint.summary || glint.text.slice(0, 200));
-    return [
+    const xml = [
       '<item>',
       `<title>${escapeXml(`微光 · ${glint.title}`)}</title>`,
       `<link>${url}</link>`,
@@ -79,7 +80,18 @@ export default defineEventHandler(async (event) => {
       '<dc:creator>BlackStar</dc:creator>',
       '</item>',
     ].join('');
-  }).join('\n');
+    return { date: glint.date, url, xml };
+  });
+
+  // Both kinds share one publication timeline. A permalink tie-break keeps
+  // same-day items stable even when a repository returns a different order.
+  const orderedItems = [...items, ...glintItems]
+    .sort((left, right) => {
+      if (left.date !== right.date) return left.date > right.date ? -1 : 1;
+      return left.url < right.url ? -1 : left.url > right.url ? 1 : 0;
+    })
+    .map((item) => item.xml)
+    .join('\n');
 
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
@@ -92,7 +104,7 @@ export default defineEventHandler(async (event) => {
     '<language>zh-CN</language>',
     `<pubDate>${channelDate}</pubDate>`,
     `<lastBuildDate>${channelDate}</lastBuildDate>`,
-    [items, glintItems].filter(Boolean).join('\n'),
+    orderedItems,
     '</channel>',
     '</rss>',
   ].join('\n');

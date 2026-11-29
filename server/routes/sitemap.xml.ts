@@ -8,7 +8,7 @@ export default defineEventHandler(async (event) => {
   const siteUrl = resolvePublicSiteUrl(event);
   // `/desk` 内容来自读者本机、且是空态落地页，没有可索引的公共内容；
   // 放进 sitemap 只会让爬虫抓到一张空书桌，所以刻意不列。
-  const routes = ['/', '/explore', '/glints', '/archive', '/categories', '/tags', '/about', '/friend', '/message', '/community-guidelines'];
+  const routes = ['/', '/explore', '/glints', '/archive', '/categories', '/tags', '/about', '/friend', '/message', '/community-guidelines', '/subscribe'];
   const escapeXml = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   // encodeURI leaves `#` and `?` untouched, so a slug like `note#1` would be
   // truncated into a different page. Encode each path segment instead.
@@ -42,7 +42,7 @@ export default defineEventHandler(async (event) => {
   }));
   const pageRoutes = routes.map((route) => ({
     route,
-    lastmod: route === '/community-guidelines' ? '2026-11-29' : route === '/' ? newest : route === '/glints' ? glintNewest : articleNewest,
+    lastmod: route === '/subscribe' ? '2026-11-30' : route === '/community-guidelines' ? '2026-11-29' : route === '/' ? newest : route === '/glints' ? glintNewest : articleNewest,
   }));
   const categoryRoutes = (await publicCategories(event)).map((category) => ({ route: `/categories/${category.slug}`, lastmod: articleNewest }));
   const tagRoutes = (await publicTags(event)).map((tag) => ({ route: `/tags/${tag.slug}`, lastmod: articleNewest }));

@@ -632,6 +632,7 @@ onBeforeUnmount(() => {
         <button type="button" @click="backToTop">回到顶部 ☝</button>
         <NuxtLink to="/desk" class="reading__finale-ghost">回书桌看看 ✦</NuxtLink>
         <NuxtLink to="/archive" class="reading__finale-ghost">再读一篇</NuxtLink>
+        <NuxtLink to="/subscribe" class="reading__finale-ghost">订阅下一束星光 ✉</NuxtLink>
       </div>
 
       <div class="reading__share" aria-label="把这篇小笺带走">
