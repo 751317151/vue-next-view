@@ -83,11 +83,75 @@ const download = async (page: Page, button: Locator) => {
   const text = Buffer.concat(chunks).toString('utf8');
   return { text, value: JSON.parse(text) as { format: string; version: number; exportedAt: string; collections: DeskCollections } };
 };
+const performanceNumbers = new Set(['startTime', 'firstPaint', 'firstContentfulPaint', 'st']);
+const timingNumbers = new Set(['domainLookupStart', 'domainLookupEnd', 'connectStart', 'connectEnd', 'secureConnectionStart', 'redirectStart', 'redirectEnd', 'requestStart', 'responseStart', 'responseEnd', 'domInteractive', 'domComplete', 'loadEventStart', 'loadEventEnd', 'finalResponseHeadersStart', 'firstInterimResponseStart', 'transferSize', 'decodedBodySize']);
+const privateMarkers = [privateToken, 'blackstar-desk', 'local-story', 'local-star', 'local-quote', 'incoming-story', 'incoming-star', 'incoming-quote', 'warm-story', '把今天的小小温暖夹进书页里。'];
+const finiteNumber = (value: unknown) => typeof value === 'number' && Number.isFinite(value) && value >= 0;
+const metadataRecord = (value: unknown, validate: (key: string, value: unknown) => boolean): boolean =>
+  !!value && typeof value === 'object' && !Array.isArray(value) && Object.entries(value).every(([key, item]) => validate(key, item));
+const versionNumber = (value: unknown) => typeof value === 'string' && /^[0-9.]{1,32}$/.test(value);
+const isPerformanceMetadata = (url: string, origin: string, body: string): boolean => {
+  try {
+    const target = new URL(url);
+    if (target.origin !== origin || target.pathname !== '/cdn-cgi/rum' || target.search || target.hash || target.username || target.password) return false;
+    const data = JSON.parse(body);
+    const normalized = JSON.stringify(data);
+    if (privateMarkers.some((marker) => normalized.includes(marker)) || /"(?:collections|trail|stars|excerpts)"\s*:/.test(normalized)) return false;
+    if (!data || data.eventType !== 1 || typeof data.pageloadId !== 'string' || typeof data.siteToken !== 'string' || typeof data.location !== 'string') return false;
+    return metadataRecord(data, (field, value) => {
+      if (performanceNumbers.has(field)) return finiteNumber(value);
+      switch (field) {
+        case 'eventType': return value === 1;
+        case 'pageloadId': return typeof value === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
+        case 'siteToken': return typeof value === 'string' && /^[0-9a-f]{32}$/i.test(value);
+        case 'nt': return typeof value === 'string' && ['navigate', 'reload', 'back_forward'].includes(value);
+        case 'location': {
+          return value === origin + '/desk' || value === origin + '/desk/';
+        }
+        case 'versions': return metadataRecord(value, (key, item) => key === 'timings' ? finiteNumber(item) : ['fl', 'js'].includes(key) && versionNumber(item));
+        case 'bi': return metadataRecord(value, (key, item) => key === 'be' ? typeof item === 'string' && ['Blink', 'WebKit', 'Gecko'].includes(item) : ['bev', 'bv', 'ov'].includes(key) && versionNumber(item));
+        case 'memory': return metadataRecord(value, (key, item) => ['totalJSHeapSize', 'usedJSHeapSize', 'jsHeapSizeLimit'].includes(key) && finiteNumber(item));
+        case 'timingsV2': return metadataRecord(value, (key, item) => key === 'nextHopProtocol' ? typeof item === 'string' && ['', 'h2', 'h3', 'http/1.1'].includes(item) : timingNumbers.has(key) && finiteNumber(item));
+        default: return false;
+      }
+    });
+  } catch { return false; }
+};
 const watchUploads = (page: Page) => {
   const sent: string[] = [];
-  page.on('request', (request) => { if (request.postData()) sent.push(request.url() + '\n' + request.postData()); });
+  page.on('request', (request) => {
+    const body = request.postData();
+    if (!body) return;
+    // Production Cloudflare injects a page-performance beacon. Only known
+    // metadata fields pass; private fixtures and all other POST targets fail.
+    if (request.method() !== 'POST' || !isPerformanceMetadata(request.url(), new URL(page.url()).origin, body)) sent.push(request.url() + '\n' + body);
+  });
   return sent;
 };
+
+test('the network guard permits only clean same-origin performance metadata', () => {
+  const origin = 'https://desk.example';
+  const url = origin + '/cdn-cgi/rum';
+  const metadata = { eventType: 1, pageloadId: '00000000-0000-4000-8000-000000000000', siteToken: '0'.repeat(32), location: origin + '/desk/' };
+  expect(isPerformanceMetadata(url, origin, JSON.stringify(metadata))).toBe(true);
+  expect(isPerformanceMetadata(url, origin, JSON.stringify({ ...metadata, memory: { totalJSHeapSize: 10000000 }, timingsV2: { nextHopProtocol: 'h2', requestStart: 123 } }))).toBe(true);
+  for (const data of [
+    { ...metadata, collections: initial() },
+    { ...metadata, memory: { note: privateToken } },
+    { ...metadata, memory: { slug: 'incoming-story' } },
+    { ...metadata, memory: { note: '任意私有标题' } },
+    { ...metadata, nt: '任意私有标题' },
+    { ...metadata, location: 'https://private-data@desk.example/desk/' },
+    { ...metadata, unknown: 'unexpected payload' },
+  ]) expect(isPerformanceMetadata(url, origin, JSON.stringify(data))).toBe(false);
+  const escaped = JSON.stringify({ ...metadata, memory: { note: privateToken } }).replace('private-', String.fromCharCode(92) + 'u0070rivate-');
+  expect(isPerformanceMetadata(url, origin, escaped)).toBe(false);
+  expect(isPerformanceMetadata(url + '?backup=' + privateToken, origin, JSON.stringify(metadata))).toBe(false);
+  expect(isPerformanceMetadata('https://private-data@desk.example/cdn-cgi/rum', origin, JSON.stringify(metadata))).toBe(false);
+  expect(isPerformanceMetadata(url, origin, 'null')).toBe(false);
+  expect(isPerformanceMetadata('https://elsewhere.example/cdn-cgi/rum', origin, JSON.stringify(metadata))).toBe(false);
+  expect(isPerformanceMetadata(origin + '/api/backup', origin, JSON.stringify(metadata))).toBe(false);
+});
 const expectDocumentFits = async (page: Page) => {
   const dimensions = await page.evaluate(() => {
     const viewport = document.documentElement.clientWidth;
