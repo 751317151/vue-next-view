@@ -161,6 +161,7 @@ onBeforeUnmount(() => {
               <time :datetime="message.createdAt">{{ timeLabel(message.createdAt) }}</time>
               <span v-if="removingIds.includes(message.id)" class="note__status" role="status">正在收回…</span>
             </footer>
+            <div v-if="shared" class="note__actions"><CommunityReport target-kind="message" :target-id="message.id" /></div>
           </div>
           <button
             v-if="message.mine"
@@ -190,6 +191,7 @@ onBeforeUnmount(() => {
         <template v-else>
           共享留言墙还没连上，现在写的内容只会留在这台浏览器里。
         </template>
+        <NuxtLink to="/community-guidelines">看看社区小约定 ✧</NuxtLink>
       </p>
     </div>
     </MigrationPage>
@@ -237,6 +239,8 @@ onBeforeUnmount(() => {
 .note__meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: .55rem; margin-top: .5rem; }
 .note__meta strong { color: var(--bs-ink); font-size: .84rem; }
 .note__meta time { color: var(--bs-ink-subtle); font-size: .76rem; }
+.note__actions { display: flex; align-items: center; justify-content: flex-end; margin-top: .2rem; }
+.note:focus-within { z-index: 2; }
 .note__status { color: var(--bs-accent-ink); font-size: .76rem; }
 .note.is-removing { border-style: dashed; border-color: var(--bs-border-accent); }
 .note.is-removing .note__pin { animation: note-unpin 900ms var(--bs-ease-breathe) infinite; }
@@ -265,6 +269,7 @@ onBeforeUnmount(() => {
 .board__empty { margin: 0; padding: 2rem 1rem; border: 1.5px dashed rgba(185, 167, 255, .5); border-radius: 1.1rem; color: var(--bs-ink-muted); text-align: center; }
 
 .board__hint { display: flex; align-items: center; gap: .45rem; margin: 0; color: var(--bs-ink-subtle); font-size: .8rem; }
+.board__hint a { flex: none; color: var(--bs-link); text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 3px; }
 .board__notice { position: absolute; top: calc(100% + .15rem); left: 0; margin: 0; color: var(--bs-accent-ink); font-size: .84rem; line-height: 1.3; }
 
 .board__error { display: flex; align-items: center; gap: .45rem; margin: 0; padding: .6rem .85rem; border: 1px dashed rgba(255, 143, 179, .5); border-radius: .9rem; background: var(--bs-tint-pink); color: var(--bs-accent-strong); font-size: .84rem; }

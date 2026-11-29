@@ -8,7 +8,7 @@ export default defineEventHandler(async (event) => {
   const siteUrl = resolvePublicSiteUrl(event);
   // `/desk` 内容来自读者本机、且是空态落地页，没有可索引的公共内容；
   // 放进 sitemap 只会让爬虫抓到一张空书桌，所以刻意不列。
-  const routes = ['/', '/explore', '/glints', '/archive', '/categories', '/tags', '/about', '/friend', '/message'];
+  const routes = ['/', '/explore', '/glints', '/archive', '/categories', '/tags', '/about', '/friend', '/message', '/community-guidelines'];
   const escapeXml = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   // encodeURI leaves `#` and `?` untouched, so a slug like `note#1` would be
   // truncated into a different page. Encode each path segment instead.
@@ -42,15 +42,17 @@ export default defineEventHandler(async (event) => {
   }));
   const pageRoutes = routes.map((route) => ({
     route,
-    lastmod: route === '/' ? newest : route === '/glints' ? glintNewest : articleNewest,
+    lastmod: route === '/community-guidelines' ? '2026-11-29' : route === '/' ? newest : route === '/glints' ? glintNewest : articleNewest,
   }));
   const categoryRoutes = (await publicCategories(event)).map((category) => ({ route: `/categories/${category.slug}`, lastmod: articleNewest }));
   const tagRoutes = (await publicTags(event)).map((tag) => ({ route: `/tags/${tag.slug}`, lastmod: articleNewest }));
-  const body = [...pageRoutes, ...articleRoutes, ...glintRoutes, ...categoryRoutes, ...tagRoutes]
+  const allRoutes = [...pageRoutes, ...articleRoutes, ...glintRoutes, ...categoryRoutes, ...tagRoutes];
+  const sitemapNewest = allRoutes.reduce((latest, item) => item.lastmod > latest ? item.lastmod : latest, newest);
+  const body = allRoutes
     .map(({ route, lastmod }) => `  <url><loc>${escapeXml(absoluteUrl(route))}</loc><lastmod>${escapeXml(lastmod)}</lastmod></url>`)
     .join('');
   setResponseHeader(event, 'Content-Type', 'application/xml; charset=utf-8');
   setResponseHeader(event, 'Cache-Control', 'public, max-age=300, s-maxage=900, stale-while-revalidate=3600');
-  setResponseHeader(event, 'Last-Modified', new Date(`${newest}T00:00:00Z`).toUTCString());
+  setResponseHeader(event, 'Last-Modified', new Date(`${sitemapNewest}T00:00:00Z`).toUTCString());
   return `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${body}</urlset>`;
 });

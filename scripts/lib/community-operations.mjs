@@ -14,15 +14,39 @@ export const parseCommunityArgs = (args) => {
   const { values, positionals } = parseArgs({ args, allowPositionals: true, strict: true, options: {
     help: { type: 'boolean', short: 'h' },
     local: { type: 'boolean' }, remote: { type: 'boolean' }, apply: { type: 'boolean' },
-    config: { type: 'string' }, kind: { type: 'string' }, id: { type: 'string' },
+    config: { type: 'string' }, kind: { type: 'string' }, id: { type: 'string' }, outcome: { type: 'string' },
     article: { type: 'string' }, status: { type: 'string' }, limit: { type: 'string' }, before: { type: 'string' },
   } });
   if (values.help || positionals[0] === 'help') return { help: true };
-  const [action] = positionals;
-  if (positionals.length !== 1 || !actions.includes(action)) fail('Choose list, inspect, hide, restore, or backup. Use --help for examples.');
+  const reports = positionals[0] === 'reports';
+  const action = reports ? 'reports-' + (positionals[1] ?? '') : positionals[0];
+  if (reports ? positionals.length !== 2 || !['reports-list', 'reports-inspect', 'reports-resolve'].includes(action)
+    : positionals.length !== 1 || !actions.includes(action)) fail('Choose list, inspect, hide, restore, backup, or reports list|inspect|resolve. Use --help for examples.');
   if (values.local && values.remote) fail('Choose either --local or --remote.');
   if (values.config !== undefined && !values.config.trim()) fail('--config cannot be empty.');
   const allowed = new Set(['config', 'local', 'remote']);
+  if (reports) {
+    if (action === 'reports-list') ['status', 'limit', 'before'].forEach((key) => allowed.add(key));
+    if (['reports-inspect', 'reports-resolve'].includes(action)) allowed.add('id');
+    if (action === 'reports-resolve') { allowed.add('outcome'); allowed.add('apply'); }
+    for (const key of Object.keys(values)) if (!allowed.has(key)) fail('--' + key + ' is not valid for reports ' + action.slice(8) + '.');
+    const options = { action, mode: values.remote ? 'remote' : 'local', config: values.config, apply: values.apply === true };
+    if (action === 'reports-list') {
+      options.status = values.status ?? 'pending';
+      if (!['all', 'pending', 'resolved', 'dismissed'].includes(options.status)) fail('--status must be all, pending, resolved, or dismissed.');
+      if (values.limit !== undefined && !/^[1-9]\d?$|^100$/.test(values.limit)) fail('--limit must be an integer from 1 to 100.');
+      options.limit = Number(values.limit ?? 20);
+      if (values.before !== undefined) options.cursor = decodeReportCursor(values.before, options);
+    } else {
+      if (!idPattern.test(values.id ?? '')) fail('--id must be an exact report ID (6–80 letters, digits or hyphens).');
+      options.id = values.id;
+      if (action === 'reports-resolve') {
+        options.outcome = values.outcome;
+        if (!['resolved', 'dismissed'].includes(options.outcome)) fail('--outcome must be resolved or dismissed.');
+      }
+    }
+    return options;
+  }
   if (action !== 'backup') allowed.add('kind');
   if (action === 'list') ['article', 'status', 'limit', 'before'].forEach((key) => allowed.add(key));
   if (['inspect', 'hide', 'restore'].includes(action)) ['article', 'id'].forEach((key) => allowed.add(key));
@@ -49,6 +73,57 @@ export const parseCommunityArgs = (args) => {
     if (values.before !== undefined) options.cursor = decodeCursor(values.before, options);
   }
   return options;
+};
+
+const reportScope = (options) => [1, 'reports', options.status];
+export const encodeReportCursor = (options, record) => Buffer.from(JSON.stringify([
+  ...reportScope(options), record.createdAt, record.id,
+]), 'utf8').toString('base64url');
+const decodeReportCursor = (input, options) => {
+  try {
+    if (typeof input !== 'string' || !/^[A-Za-z0-9_-]{1,2048}$/.test(input)) throw new Error();
+    const bytes = Buffer.from(input, 'base64url');
+    if (bytes.toString('base64url') !== input) throw new Error();
+    const decoded = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+    if (!Array.isArray(decoded) || decoded.length !== 5 || JSON.stringify(decoded.slice(0, 3)) !== JSON.stringify(reportScope(options))) throw new Error();
+    const [, , , createdAt, id] = decoded;
+    if (typeof createdAt !== 'string' || !isoPattern.test(createdAt) || !Number.isFinite(Date.parse(createdAt))
+      || new Date(createdAt).toISOString() !== createdAt || typeof id !== 'string' || !idPattern.test(id)) throw new Error();
+    return { createdAt, id };
+  } catch { fail('--before is invalid or belongs to a different report status filter.'); }
+};
+
+const reportColumns = 'id, target_kind AS targetKind, target_id AS targetId, article_slug AS articleSlug, reason, created_at AS createdAt, status, resolved_at AS resolvedAt';
+export const reportSelect = (options) => {
+  const filters = [];
+  let columns = reportColumns;
+  if (options.action === 'reports-inspect') columns += ', details';
+  if (options.action !== 'reports-list') filters.push('id = ' + quote(options.id));
+  else {
+    if (options.status !== 'all') filters.push('status = ' + quote(options.status));
+    if (options.cursor) filters.push('(created_at, id) < (' + quote(options.cursor.createdAt) + ', ' + quote(options.cursor.id) + ')');
+  }
+  return 'SELECT ' + columns + ' FROM community_reports' + (filters.length ? ' WHERE ' + filters.join(' AND ') : '')
+    + ' ORDER BY created_at DESC, id DESC LIMIT ' + (options.action === 'reports-list' ? options.limit + 1 : 1) + ';';
+};
+
+export const reportPage = (options, rows) => {
+  const records = rows.slice(0, options.limit);
+  return { records, nextCursor: rows.length > options.limit ? encodeReportCursor(options, records.at(-1)) : null };
+};
+
+/** A pending-only compare-and-set; report details and source hashes are never changed. */
+export const reportResolution = (options, record) => {
+  if (!record || record.id !== options.id) fail('Report was not found in the selected scope.');
+  if (!['pending', 'resolved', 'dismissed'].includes(record.status)) fail('Unknown report status; refusing to replace it.');
+  if (record.status !== 'pending') return { changed: false, nextStatus: record.status, sql: null };
+  const filters = ['id = ' + quote(options.id), "status = 'pending'", 'created_at = ' + quote(record.createdAt),
+    'target_kind = ' + quote(record.targetKind), 'target_id = ' + quote(record.targetId), 'reason = ' + quote(record.reason)];
+  if (record.articleSlug == null) filters.push('article_slug IS NULL');
+  else filters.push('article_slug = ' + quote(record.articleSlug));
+  const sql = 'UPDATE community_reports SET status = ' + quote(options.outcome) + ', resolved_at = ' + quote(new Date().toISOString())
+    + ' WHERE ' + filters.join(' AND ') + ' RETURNING ' + reportColumns + ';';
+  return { changed: true, nextStatus: options.outcome, sql };
 };
 
 const scope = (options) => [1, options.kind, options.status, options.article ?? null];

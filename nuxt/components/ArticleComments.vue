@@ -123,7 +123,7 @@ onBeforeUnmount(() => { disposed = true; window.clearTimeout(noticeTimer); });
       <label class="sr-only" :for="'comment-text-' + slug">评论内容</label>
       <textarea :id="'comment-text-' + slug" ref="textEl" v-model="text" maxlength="800" rows="3" :placeholder="replyTo ? '回复 @' + replyTo.name + '…' : '写一句温柔的回声…'"></textarea>
       <div class="article-comments__form-foot">
-        <span>{{ loading ? '正在接通评论角落…' : shared ? '评论会和路过这里的人相遇。' : '共享评论区还在准备中。' }}</span>
+        <span>{{ loading ? '正在接通评论角落…' : shared ? '评论会和路过这里的人相遇。' : '共享评论区还在准备中。' }} <NuxtLink to="/community-guidelines">社区小约定</NuxtLink></span>
         <button type="submit" :disabled="submitting || loading || !shared" :aria-busy="submitting">{{ submitting ? '正在贴上…' : replyTo ? '递出回复 ✦' : '贴上评论 ✦' }}</button>
       </div>
     </form>
@@ -152,12 +152,13 @@ onBeforeUnmount(() => { disposed = true; window.clearTimeout(noticeTimer); });
           <footer>
             <button v-if="comment.canReply !== false" type="button" :disabled="removingIds.includes(comment.id)" @click="selectReply(comment)">回复</button>
             <button v-if="owns(comment.id)" type="button" :disabled="removingIds.includes(comment.id)" :aria-busy="removingIds.includes(comment.id)" @click="askRemove(comment, $event)">{{ removingIds.includes(comment.id) ? '正在收回…' : '收回' }}</button>
+            <CommunityReport target-kind="comment" :target-id="comment.id" :article-slug="comment.articleSlug" />
           </footer>
           <TransitionGroup name="comment-thread" tag="ol" class="comment-note__replies" @before-leave="prepareLeave">
             <li v-for="reply in replies(comment.id)" :key="reply.id" :class="{ 'is-removing': removingIds.includes(reply.id) }">
               <div><strong>{{ reply.name }}</strong><time :datetime="reply.createdAt">{{ dateLabel(reply.createdAt) }}</time></div>
               <p>{{ reply.text }}</p>
-              <footer><button v-if="owns(reply.id)" type="button" :disabled="removingIds.includes(reply.id)" :aria-busy="removingIds.includes(reply.id)" @click="askRemove(reply, $event)">{{ removingIds.includes(reply.id) ? '正在收回…' : '收回' }}</button></footer>
+              <footer><button v-if="owns(reply.id)" type="button" :disabled="removingIds.includes(reply.id)" :aria-busy="removingIds.includes(reply.id)" @click="askRemove(reply, $event)">{{ removingIds.includes(reply.id) ? '正在收回…' : '收回' }}</button><CommunityReport target-kind="comment" :target-id="reply.id" :article-slug="reply.articleSlug" /></footer>
             </li>
           </TransitionGroup>
         </div>
@@ -188,6 +189,7 @@ onBeforeUnmount(() => { disposed = true; window.clearTimeout(noticeTimer); });
 .article-comments textarea { resize:vertical; line-height:1.65; }
 .article-comments input:focus, .article-comments textarea:focus { border-color:var(--bs-pink); box-shadow:0 0 0 3px rgba(255,143,179,.14); }
 .article-comments__form-foot { display:flex; align-items:center; justify-content:space-between; gap:.8rem; color:var(--bs-ink-muted); font-size:.76rem; }
+.article-comments__form-foot a { color:var(--bs-link); text-decoration:underline; text-decoration-style:dotted; text-underline-offset:3px; }
 .article-comments__form-foot button { border:0; border-radius:999px; padding:.58rem .95rem; background:linear-gradient(135deg,var(--bs-yellow),var(--bs-pink)); color:var(--bs-ink-on-accent); font:inherit; font-weight:600; cursor:pointer; transition:transform var(--bs-dur-quick) ease; }
 .article-comments__form-foot button:hover:not(:disabled) { transform:translateY(-2px) rotate(-1deg); }
 .article-comments__form-foot button:disabled { opacity:.48; cursor:not-allowed; }
@@ -217,6 +219,7 @@ onBeforeUnmount(() => { disposed = true; window.clearTimeout(noticeTimer); });
 .article-comments__list, .comment-note__replies { display:grid; gap:.8rem; margin:0; padding:0; list-style:none; }
 .article-comments__list, .comment-note__replies { position:relative; }
 .comment-note { position:relative; box-sizing:border-box; display:grid; grid-template-columns:auto minmax(0,1fr); gap:.7rem; padding:.9rem; border:1px solid var(--bs-border); border-radius:1rem; background:var(--bs-surface-strong); box-shadow:var(--bs-shadow-soft); transform:rotate(-.2deg); transition:transform var(--bs-dur-quick) ease; }
+.comment-note:focus-within { z-index:2; }
 .comment-note:nth-child(even) { transform:rotate(.2deg); }
 .comment-note:hover { transform:translateY(-2px) rotate(0); }
 .comment-note__pin { display:grid; place-items:center; width:1.75rem; height:1.75rem; border-radius:50%; background:rgba(255,228,138,.48); color:var(--bs-accent-strong); }
@@ -225,6 +228,7 @@ onBeforeUnmount(() => { disposed = true; window.clearTimeout(noticeTimer); });
 .comment-note time { color:var(--bs-ink-subtle); font-size:.74rem; }
 .comment-note p { margin:.4rem 0; color:var(--bs-ink-body); line-height:1.75; white-space:pre-wrap; overflow-wrap:anywhere; }
 .comment-note footer { display:flex; gap:.7rem; }
+.comment-note footer > .community-report { margin-left:auto; }
 .comment-note footer button { min-height:2rem; padding:0 .2rem; border:0; border-radius:.3rem; background:transparent; color:var(--bs-link); font:inherit; font-size:.76rem; cursor:pointer; }
 .comment-note footer button:hover:not(:disabled) { color:var(--bs-accent-strong); }
 .comment-note footer button:disabled { cursor:wait; color:var(--bs-ink-muted); }

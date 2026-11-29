@@ -104,6 +104,7 @@
           <NuxtLink to="/desk">我的书桌</NuxtLink>
           <NuxtLink to="/about">关于</NuxtLink>
           <NuxtLink to="/message">留言板</NuxtLink>
+          <NuxtLink to="/community-guidelines">社区小约定</NuxtLink>
           <a href="/rss.xml" target="_blank" rel="noopener">RSS</a>
           <a href="/sitemap.xml" target="_blank" rel="noopener">站点地图</a>
         </nav>

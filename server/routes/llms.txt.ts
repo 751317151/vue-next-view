@@ -85,6 +85,7 @@ export default defineEventHandler(async (event) => {
     `- [标签](${absoluteUrl('/tags')})`,
     `- [关于](${absoluteUrl('/about')})`,
     `- [留言板](${absoluteUrl('/message')})`,
+    `- [社区小约定](${absoluteUrl('/community-guidelines')}): 友善交流、尊重隐私，以及如何悄悄递交举报`,
     `- [RSS](${absoluteUrl('/rss.xml')}): 全文订阅源`,
     `- [全文语料](${absoluteUrl('/llms-full.txt')}): 全部文章的正文纯文本，供生成式引擎一次读取`,
     `- [站点地图](${absoluteUrl('/sitemap.xml')})`,

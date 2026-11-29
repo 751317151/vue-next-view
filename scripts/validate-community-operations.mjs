@@ -41,6 +41,7 @@ const fixtureCommand = ['--kind', 'comment', '--article', 'a-story', '--id', 'pa
 const snapshot = async (config) => ({
   messages: await query(config, 'SELECT * FROM messages ORDER BY id;'),
   comments: await query(config, 'SELECT * FROM article_comments ORDER BY id;'),
+  reports: await query(config, 'SELECT * FROM community_reports ORDER BY id;'),
 });
 
 try {
@@ -54,6 +55,8 @@ try {
     "INSERT INTO article_comments (id,article_slug,parent_id,name,text,created_at,delete_hash,ip_hash) VALUES ('paper-root','a-story',NULL,'旅人','根纸条','2026-11-28T00:00:00.000Z','private-root-hash','private-source-hash');",
     "INSERT INTO article_comments (id,article_slug,parent_id,name,text,created_at,delete_hash,status) VALUES ('paper-reply','a-story','paper-root','旅人','回信','2026-11-28T00:00:00.000Z','private-reply-hash','visible');",
     "INSERT INTO article_comments (id,article_slug,name,text,created_at,delete_hash,status) VALUES ('paper-hidden','a-story','旅人','已隐藏','2026-11-28T00:00:00.000Z','private-hidden-hash','hidden');",
+    "INSERT INTO community_reports (id,target_kind,target_id,article_slug,reason,details,reporter_hash,created_at) VALUES ('report-0001','comment','paper-root','a-story','spam','private report detail','private-report-hash','2026-11-28T00:00:00.000Z');",
+    "INSERT INTO community_reports (id,target_kind,target_id,article_slug,reason,details,reporter_hash,created_at) VALUES ('report-0002','message','message-0001',NULL,'privacy','another private detail','another-private-report-hash','2026-11-29T00:00:00.000Z');",
   ].join(newline));
   console.log('Seeding an isolated local D1 for the community CLI.');
   await run(wrangler, ['d1', 'execute', 'MESSAGE_DB', '--local', '--config', config, '--file', fixture], source);
@@ -87,6 +90,26 @@ try {
   assert.equal((await operate(config, 'restore', ...messageArgs, '--apply')).record.status, 'visible');
   assert.deepEqual(await snapshot(config), original);
 
+  const reportList = await operate(config, 'reports', 'list', '--limit', '1');
+  assert.equal(reportList.target.mode, 'local');
+  assert.equal(reportList.records.length, 1);
+  assert.ok(reportList.nextCursor);
+  assert.doesNotMatch(JSON.stringify(reportList), /private report detail|reporter_hash|private-report-hash/);
+  const reportSecondPage = await operate(config, 'reports', 'list', '--limit', '1', '--before', reportList.nextCursor);
+  assert.equal(reportSecondPage.records.length, 1);
+  const reportInspect = await operate(config, 'reports', 'inspect', '--id', 'report-0001');
+  assert.equal(reportInspect.record.details, 'private report detail');
+  assert.doesNotMatch(JSON.stringify(reportInspect), /reporter_hash|private-report-hash/);
+  const reportPreview = await operate(config, 'reports', 'resolve', '--id', 'report-0001', '--outcome', 'resolved');
+  assert.equal(reportPreview.outcome, 'preview');
+  assert.deepEqual(await snapshot(config), original, 'Report resolution preview does not update the database.');
+  const reportApplied = await operate(config, 'reports', 'resolve', '--id', 'report-0001', '--outcome', 'resolved', '--apply');
+  assert.equal(reportApplied.outcome, 'applied');
+  assert.equal(reportApplied.record.status, 'resolved');
+  assert.ok(reportApplied.record.resolvedAt);
+  assert.equal((await operate(config, 'reports', 'resolve', '--id', 'report-0001', '--outcome', 'resolved', '--apply')).outcome, 'unchanged');
+  original.reports = await query(config, 'SELECT * FROM community_reports ORDER BY id;');
+
   console.log('Exporting a private SQL backup and restoring it into a second empty local D1.');
   const backup = await operate(config, 'backup');
   assert.equal(backup.target.mode, 'local'); assert.equal(backup.private, true);
@@ -97,7 +120,7 @@ try {
   assert.deepEqual(await snapshot(recoveryConfig), original, 'Backup/import must preserve every row and status.');
   assert.deepEqual(await snapshot(config), original, 'The recovery drill must not change its source.');
   passed = true;
-  console.log('Community CLI passed: local preview, scoped hide/restore, idempotency, pagination, private-field exclusion and full backup/recovery. No remote D1 was accessed.');
+  console.log('Community CLI passed: local preview, scoped hide/restore, report privacy and resolution, pagination, private-field exclusion and full backup/recovery. No remote D1 was accessed.');
 } finally {
   if (passed) {
     const resolvedQa = await realpath(qa);

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
-import { communityMutation, communityPage, communityQueryResults, communitySelect, encodeCommunityCursor, parseCommunityArgs } from '../scripts/lib/community-operations.mjs';
+import { communityMutation, communityPage, communityQueryResults, communitySelect, encodeCommunityCursor, encodeReportCursor, parseCommunityArgs, reportPage, reportResolution, reportSelect } from '../scripts/lib/community-operations.mjs';
 
 const args = (...options) => parseCommunityArgs(options);
 const database = (t) => {
@@ -123,4 +123,44 @@ test('malformed or unsuccessful Wrangler output never becomes an apparent succes
   for (const invalid of ['', 'not-json', '{}', '[]', '[{"success":false,"results":[]}]', '[{"success":true}]']) {
     assert.throws(() => communityQueryResults(invalid), /JSON|confirm/);
   }
+});
+
+test('reports use private scoped pages and pending-only preview resolution', (t) => {
+  const db = database(t);
+  const when = '2026-11-29T00:00:00.000Z';
+  const insert = db.prepare('INSERT INTO community_reports (id, target_kind, target_id, article_slug, reason, details, reporter_hash, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+  for (let i = 1; i <= 4; i++) insert.run('report-' + i, 'comment', 'paper-000' + i, 'a-story', 'spam', 'private detail ' + i, 'private-hash-' + i, when);
+  const firstArgs = ['reports', 'list', '--limit', '2'];
+  let options = parseCommunityArgs(firstArgs);
+  assert.equal(options.mode, 'local');
+  assert.equal(options.status, 'pending');
+  const page = reportPage(options, db.prepare(reportSelect(options)).all());
+  assert.deepEqual(page.records.map((row) => row.id), ['report-4', 'report-3']);
+  assert.equal('details' in page.records[0], false);
+  assert.equal('reporter_hash' in page.records[0], false);
+  const cursorArgs = [...firstArgs, '--before', page.nextCursor];
+  options = parseCommunityArgs(cursorArgs);
+  assert.deepEqual(reportPage(options, db.prepare(reportSelect(options)).all()).records.map((row) => row.id), ['report-2', 'report-1']);
+  assert.throws(() => parseCommunityArgs(['reports', 'list', '--status', 'resolved', '--before', page.nextCursor]), /different/);
+  const inspect = parseCommunityArgs(['reports', 'inspect', '--id', 'report-1']);
+  const record = db.prepare(reportSelect(inspect)).get();
+  assert.equal(record.details, 'private detail 1');
+  assert.equal('reporter_hash' in record, false);
+
+  const resolve = parseCommunityArgs(['reports', 'resolve', '--id', 'report-1', '--outcome', 'resolved']);
+  const planned = reportResolution(resolve, record);
+  assert.equal(resolve.apply, false);
+  assert.equal(planned.changed, true);
+  assert.equal(db.prepare('SELECT status FROM community_reports WHERE id = ?').get('report-1').status, 'pending', 'Preview is read-only.');
+  const updated = db.prepare(planned.sql).all();
+  assert.equal(updated.length, 1);
+  assert.equal(updated[0].status, 'resolved');
+  assert.ok(updated[0].resolvedAt);
+  assert.equal(db.prepare('SELECT details, reporter_hash FROM community_reports WHERE id = ?').get('report-1').details, 'private detail 1');
+  assert.equal(db.prepare(planned.sql).all().length, 0, 'Pending-only compare-and-set does not overwrite a second outcome.');
+  assert.equal(reportResolution(resolve, updated[0]).changed, false);
+  assert.throws(() => parseCommunityArgs(['reports', 'resolve', '--id', 'report-1', '--outcome', 'pending']), /outcome/);
+  assert.throws(() => parseCommunityArgs(['reports', 'list', '--apply']), /not valid/);
+  const alternate = { ...parseCommunityArgs(firstArgs), status: 'all' };
+  assert.throws(() => parseCommunityArgs(['reports', 'list', '--before', encodeReportCursor(alternate, { createdAt: when, id: 'report-1' })]), /different/);
 });

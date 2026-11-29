@@ -4,7 +4,7 @@
  */
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { appendFileSync, existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -27,7 +27,8 @@ const slug = 'nuxt4-seo-checklist';
 const otherSlug = 'css-art';
 const rootId = 'qa-paper-0000';
 const rootToken = randomBytes(24).toString('hex');
-const tokens = new Set([rootToken]);
+const reportSecret = randomBytes(32).toString('hex');
+const tokens = new Set([rootToken, reportSecret]);
 const children = new Set();
 const closedChildren = new WeakSet();
 const interrupted = new AbortController();
@@ -111,14 +112,23 @@ const unusedPort = () => new Promise((resolve, reject) => {
   });
 });
 const endpoint = (article = slug) => '/api/articles/' + encodeURIComponent(article) + '/comments';
-const request = async (pathname, { method = 'GET', body } = {}, timeout = 15_000) => {
+const request = async (pathname, { method = 'GET', body, headers = {}, streamBody = false } = {}, timeout = 15_000) => {
   const url = new URL(pathname, origin);
   assert.equal(url.origin, origin, 'Requests must remain on this check’s own local Worker.');
   assert.equal(url.hostname, '127.0.0.1');
+  const encodedBody = body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body);
+  const payload = streamBody && encodedBody !== undefined ? new ReadableStream({
+    start(controller) {
+      const bytes = new TextEncoder().encode(encodedBody);
+      for (let offset = 0; offset < bytes.length; offset += 1024) controller.enqueue(bytes.subarray(offset, offset + 1024));
+      controller.close();
+    },
+  }) : encodedBody;
   const response = await fetch(url, {
     method, redirect: 'error',
-    headers: { 'content-type': 'application/json', 'user-agent': 'BlackStar-Local-Comment-Smoke/1.0' },
-    ...(body === undefined ? {} : { body: typeof body === 'string' ? body : JSON.stringify(body) }),
+    headers: { 'content-type': 'application/json', 'user-agent': 'BlackStar-Local-Comment-Smoke/1.0', ...headers },
+    ...(payload === undefined ? {} : { body: payload }),
+    ...(streamBody ? { duplex: 'half' } : {}),
     signal: AbortSignal.any([interrupted.signal, AbortSignal.timeout(timeout)]),
   });
   const text = await response.text();
@@ -160,6 +170,15 @@ try {
     await waitForExit(start(['d1', 'execute', 'MESSAGE_DB', '--local', '--config', path.join(qa, 'wrangler.toml'), '--persist-to', state, '--file', file], 'visibility.log'), 120_000, 'Isolated local D1 visibility update');
   };
   const hash = createHash('sha256').update(rootToken).digest('hex');
+  const sqlRows = async (sql, logName) => {
+    const command = start(['d1', 'execute', 'MESSAGE_DB', '--local', '--config', path.join(qa, 'wrangler.toml'), '--persist-to', state, '--json', '--command', sql], logName);
+    let stdout = '';
+    command.stdout.on('data', (chunk) => { stdout += chunk; });
+    await waitForExit(command, 120_000, 'Isolated local D1 readback');
+    const results = JSON.parse(stdout);
+    assert.ok(Array.isArray(results) && results.every((block) => block.success === true && Array.isArray(block.results)));
+    return results.flatMap((block) => block.results);
+  };
   const inserts = rows.map((row, index) => 'INSERT INTO article_comments (id, article_slug, parent_id, name, text, created_at, delete_hash, status) VALUES ('
     + [row.id, slug, row.parentId, '本地测试旅人', '独立 QA 纸条 ' + index, row.createdAt, index === 0 ? hash : 'unowned-fixture', 'visible'].map(quoted).join(',') + ');');
   writeFileSync(path.join(qa, 'fixtures.sql'), readFileSync(path.join(project, 'server/database/schema.sql'), 'utf8') + '\n' + inserts.join('\n'));
@@ -171,13 +190,15 @@ try {
     '[[d1_databases]]', 'binding = "MESSAGE_DB"', 'database_name = "blackstar-comment-worker-qa"',
     'database_id = ' + JSON.stringify(databaseId), '',
   ].join('\n'));
+  writeFileSync(path.join(qa, '.dev.vars'), 'REPORT_HASH_SECRET=' + reportSecret + '\n', { mode: 0o600 });
   console.log('Seeding an isolated local D1 database (125 comments).');
   await waitForExit(start(['d1', 'execute', 'MESSAGE_DB', '--local', '--config', path.join(qa, 'wrangler.toml'), '--persist-to', state, '--file', path.join(qa, 'fixtures.sql')], 'seed.log'), 120_000, 'Local D1 fixture seed');
   const port = await unusedPort();
   origin = 'http://127.0.0.1:' + port;
-  worker = start(['pages', 'dev', dist, '--ip', '127.0.0.1', '--port', String(port), '--inspector-port', '0',
+  const workerArgs = ['pages', 'dev', dist, '--ip', '127.0.0.1', '--port', String(port), '--inspector-port', '0',
     '--persist-to', state, '--d1', 'MESSAGE_DB=' + databaseId, '--compatibility-date', '2025-07-15', '--compatibility-flags', 'nodejs_compat',
-    '--binding', 'NUXT_PUBLIC_SITE_URL=https://blog.blackstar.cc.cd', '--show-interactive-dev-session=false'], 'worker.log');
+    '--binding', 'NUXT_PUBLIC_SITE_URL=https://blog.blackstar.cc.cd', '--show-interactive-dev-session=false'];
+  worker = start(workerArgs, 'worker.log');
   const deadline = Date.now() + 120_000;
   let ready = false;
   while (!ready && Date.now() < deadline) {
@@ -259,7 +280,62 @@ try {
   const afterMessage = expectStatus(await request('/api/messages'), 200, 'Message cleanup GET');
   assert.ok(!afterMessage.messages.some(({ id }) => id === message.message.id));
   expectStatus(await request('/api/messages', { method: 'DELETE', body: { id: message.message.id, token: message.deleteToken } }), 403, 'Repeated message retraction');
-  summary = 'Local Worker+D1 checks passed: ' + pages + ' pages, ' + seen.size + ' unique fixtures, ' + assertions + ' HTTP contracts; comment/reply/message writes and retractions verified.';
+
+  const reportEndpoint = '/api/community/reports';
+  const reportTarget = { targetKind: 'comment', targetId: rows[1].id, articleSlug: slug, reason: 'spam', details: 'Private local QA detail' };
+  const rejectedReport = async (options, status, label) => {
+    const result = await request(reportEndpoint, { method: 'POST', ...options });
+    expectStatus(result, status, label);
+    assert.equal(result.headers.get('cache-control'), 'no-store', label + ' is never cached.');
+  };
+  await rejectedReport({ body: new URLSearchParams(reportTarget).toString(), headers: { 'content-type': 'application/x-www-form-urlencoded' } }, 415, 'HTML form report rejected');
+  await rejectedReport({ body: reportTarget, headers: { origin: 'https://unrelated.invalid' } }, 403, 'Cross-origin report rejected');
+  await rejectedReport({ body: reportTarget, headers: { origin, 'sec-fetch-site': 'cross-site' } }, 403, 'Explicit cross-site report rejected');
+  await rejectedReport({ body: reportTarget, headers: { origin: 'null' } }, 403, 'Opaque-origin report rejected');
+  await rejectedReport({ body: reportTarget, headers: { origin: 'https://unrelated.invalid', 'x-forwarded-host': 'unrelated.invalid', 'x-forwarded-proto': 'https' } }, 403, 'Forwarded headers cannot disguise report origin');
+  await rejectedReport({ body: { ...reportTarget, details: 'x'.repeat(8192) } }, 413, 'Oversized report rejected before JSON decoding');
+  await rejectedReport({ body: { ...reportTarget, details: '纸'.repeat(3000) }, streamBody: true }, 413, 'Oversized UTF-8 chunked report rejected without Content-Length');
+  await rejectedReport({ body: '[]' }, 400, 'Report must be a JSON object');
+  await rejectedReport({ body: '{"' }, 400, 'Malformed report JSON rejected');
+  assert.equal((await sqlRows('SELECT COUNT(*) AS count FROM community_reports;', 'report-count-after-boundary-rejections.log'))[0].count, 0, 'Rejected report requests never write to D1.');
+  expectStatus(await request(reportEndpoint, { method: 'POST', body: { ...reportTarget, reason: 'unknown' } }), 422, 'Invalid report reason');
+  expectStatus(await request(reportEndpoint, { method: 'POST', body: { ...reportTarget, targetId: 'qa-missing-target' } }), 404, 'Missing report target');
+  expectStatus(await request(reportEndpoint, { method: 'POST', body: { ...reportTarget, articleSlug: otherSlug } }), 404, 'Cross-article report target');
+  const submittedReport = await request(reportEndpoint, { method: 'POST', body: reportTarget, headers: { 'content-type': 'application/json; charset=utf-8', origin, 'sec-fetch-site': 'same-origin' } });
+  assert.deepEqual(expectStatus(submittedReport, 200, 'Same-origin report JSON with charset POST'), { ok: true });
+  assert.equal(submittedReport.headers.get('cache-control'), 'no-store');
+  assert.deepEqual(expectStatus(await request(reportEndpoint, { method: 'POST', body: { ...reportTarget, reason: 'abuse' } }), 200, 'Duplicate report POST'), { ok: true });
+  for (let i = 2; i <= 5; i++) {
+    assert.deepEqual(expectStatus(await request(reportEndpoint, { method: 'POST', body: { ...reportTarget, targetId: rows[i].id } }), 200, 'Bounded report submission ' + i), { ok: true });
+  }
+  expectStatus(await request(reportEndpoint, { method: 'POST', body: { ...reportTarget, targetId: rows[6].id } }), 429, 'Report source rate limit');
+  assert.deepEqual(expectStatus(await request(reportEndpoint, { method: 'POST', body: reportTarget }), 200, 'Duplicate remains accepted after rate limit'), { ok: true });
+  const storedReports = await sqlRows('SELECT * FROM community_reports ORDER BY id;', 'report-readback.log');
+  assert.equal(storedReports.length, 5, 'Duplicate and rejected submissions never add rows.');
+  for (const report of storedReports) {
+    assert.equal(report.status, 'pending'); assert.equal(report.resolved_at, null);
+    assert.ok(['127.0.0.1', '::1', '::ffff:127.0.0.1'].some((address) => report.reporter_hash === createHmac('sha256', reportSecret).update(address).digest('hex')), 'D1 source fingerprint is HMAC with this isolated runtime secret.');
+    assert.equal('text' in report || 'name' in report || 'delete_hash' in report || 'ip_hash' in report, false, 'Report does not copy target content or ownership.');
+  }
+  const publicAfterReports = await get();
+  assert.doesNotMatch(JSON.stringify(publicAfterReports.body), /reporter_hash|Private local QA detail|target_kind/);
+
+  // The same built Worker must fail closed when its secret is absent.
+  await stopChild(worker);
+  writeFileSync(path.join(qa, '.dev.vars'), '# Intentionally no report secret for fail-closed QA.\n', { mode: 0o600 });
+  worker = start(workerArgs, 'worker-without-report-secret.log');
+  const restartDeadline = Date.now() + 120_000;
+  let restarted = false;
+  while (!restarted && Date.now() < restartDeadline) {
+    interrupted.signal.throwIfAborted();
+    assert.ok(worker.exitCode === null && worker.signalCode === null);
+    try { restarted = (await request(endpoint() + '?limit=1', {}, 1500)).status === 200; } catch { /* wait for restart */ }
+    if (!restarted) await delay(300, undefined, { signal: interrupted.signal });
+  }
+  assert.ok(restarted, 'Local Worker without report secret restarted.');
+  expectStatus(await request(reportEndpoint, { method: 'POST', body: { ...reportTarget, targetId: rows[7].id } }), 503, 'Missing report secret fails closed');
+  assert.equal((await sqlRows('SELECT COUNT(*) AS count FROM community_reports;', 'report-count-without-secret.log'))[0].count, 5);
+  summary = 'Local Worker+D1 checks passed: ' + pages + ' pages, ' + seen.size + ' unique fixtures, ' + assertions + ' HTTP contracts; comment/reply/message writes, report privacy, HMAC, rate limit/idempotency and secret fail-closed behavior verified.';
   passed = true;
 } catch (error) {
   console.error(redact(error instanceof Error ? error.message : error));

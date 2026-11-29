@@ -5,7 +5,7 @@ import { createReadStream } from 'node:fs';
 import { access, mkdir, open, realpath, unlink } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { communityMutation, communityPage, communityQueryResults, communitySelect, parseCommunityArgs } from './lib/community-operations.mjs';
+import { communityMutation, communityPage, communityQueryResults, communitySelect, parseCommunityArgs, reportPage, reportResolution, reportSelect } from './lib/community-operations.mjs';
 
 const project = fileURLToPath(new URL('../', import.meta.url));
 const wrangler = path.join(project, 'node_modules/wrangler/bin/wrangler.js');
@@ -16,11 +16,16 @@ const help = `BlackStar 社区小管家
   npm run community -- hide --kind comment --article slug --id record-id [--apply]
   npm run community -- restore --kind comment --article slug --id record-id [--apply]
   npm run community -- list --kind message [--limit 20] [--before cursor]
+  npm run community -- reports list [--status pending] [--limit 20]
+  npm run community -- reports inspect --id report-id
+  npm run community -- reports resolve --id report-id --outcome resolved|dismissed [--apply]
   npm run community -- backup
 
 默认仅访问本地 D1；添加 --remote 才访问线上。可用 --config 指定隔离配置。
 隐藏/恢复默认只预览，--apply 才修改所选记录；没有物理删除操作。
 列表最多100条，nextCursor 用于 --before，切换筛选后请从第一页开始。
+举报列表默认仅显示待处理项，不含补充说明；inspect 才会显示举报者填写的私有说明。
+处理举报默认只预览，--apply 才将 pending 改为 resolved 或 dismissed。
 完整 SQL 备份写入配置目录的 .backups/community/，含私有哈希，请妥善保管。
 线上导出期间会阻塞数据库请求，请在低流量时主动执行。
 `;
@@ -80,6 +85,28 @@ try {
       } finally {
         // Only this invocation's newly created incomplete file is removed.
         if (!complete) await unlink(file).catch(() => {});
+      }
+    } else if (options.action.startsWith('reports-')) {
+      const rows = await execute(reportSelect(options));
+      if (options.action === 'reports-list') console.log(JSON.stringify({ target, action: 'reports-list', status: options.status, ...reportPage(options, rows) }, null, 2));
+      else {
+        const record = rows[0];
+        if (!record) throw new Error('Report was not found.');
+        if (options.action === 'reports-inspect') console.log(JSON.stringify({ target, action: 'reports-inspect', record }, null, 2));
+        else {
+          const resolution = reportResolution(options, record);
+          let outcome = !resolution.changed ? 'unchanged' : 'preview';
+          let current = record;
+          if (options.apply && resolution.changed) {
+            const updated = await execute(resolution.sql);
+            if (updated.length !== 1 || updated[0].id !== record.id || updated[0].status !== resolution.nextStatus) {
+              throw new Error('The report changed concurrently. Reinspect it; no success is claimed.');
+            }
+            current = updated[0];
+            outcome = 'applied';
+          }
+          console.log(JSON.stringify({ target, action: 'reports-resolve', outcome, from: record.status, to: resolution.nextStatus, record: current }, null, 2));
+        }
       }
     } else {
       const rows = await execute(communitySelect(options));

@@ -155,6 +155,8 @@ export default defineNuxtConfig({
     // 留言是用户生成内容，任何一层缓存都会让新留言迟迟不出现。
     '/api/messages': { cache: false },
     '/api/messages/**': { cache: false },
+    // 举报属于社区审核请求，不可由浏览器、边缘或 SWR 缓存复用。
+    '/api/community/reports': { cache: false },
   },
   nitro: {
     serverAssets: [
@@ -169,6 +171,7 @@ export default defineNuxtConfig({
         '/about',
         '/friend',
         '/message',
+        '/community-guidelines',
         ...(useD1Content ? [] : articleBackedRoutes),
         ...(hasSiteUrl && !useD1Content ? crawlerRoutes : []),
       ],

@@ -4,6 +4,58 @@
 不把账号凭证或管理员令牌放进前端，也不改变读者的匿名发布方式。
 新克隆先运行锁定依赖安装，再按需要运行已有的 Wrangler 登录流程。
 
+## 举报表首次启用
+
+旧 D1 数据库需要先应用一次加法迁移；新数据库按 server/database/schema.sql 初始化时已包含举报表。
+迁移不复制现有留言或评论：
+
+~~~powershell
+npx wrangler d1 execute blackstar-messages --remote --file server/database/migrations/0002-community-reports.sql
+~~~
+
+举报只接受仍可见的留言或评论，待处理期间同一来源对同一目标重复提交会合并为幂等成功，
+每个来源每小时最多新建5条举报。部署前必须为 Cloudflare Pages 项目配置至少32字符的
+REPORT_HASH_SECRET；生产与 Preview 环境分别配置。下面在进程内生成随机值，并通过标准输入
+交给 Wrangler，不会打印密钥或把它写进仓库、命令行参数、聊天：
+
+~~~powershell
+foreach ($reportEnvironment in @('production', 'preview')) {
+  $reportSecret = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+  $reportSecret | npx wrangler pages secret put REPORT_HASH_SECRET --project-name <pages-project-name> --env $reportEnvironment
+  Remove-Variable reportSecret
+  if ($LASTEXITCODE -ne 0) { throw '举报密钥配置失败，请先核对环境' }
+}
+~~~
+
+来源标识使用该密钥进行 HMAC-SHA-256，不保存原始 IP；轮换密钥会重置举报限流和待处理重复合并窗口。
+系统只信任 Cloudflare 的 cf-connecting-ip 或直接连接地址，不读取访客可伪造的
+x-forwarded-for。目标正文不会复制到举报记录，补充说明最多500字符，并仅在站主私有
+inspect 命令里显示。请提醒访客不要在说明中填写个人敏感信息。没有可用来源地址或密钥时，
+举报接口会返回服务暂不可用，不会降级为无保护写入。
+
+接口只接收 application/json，拒绝显式跨站来源，解析前检查实际请求字节数，上限8 KiB。
+当前 Nitro Pages 适配器可能在调用接口前已缓冲请求，因此这个限制约束接口内解码和 JSON
+解析，不等同于边缘层的请求流量限制。成功和重复举报均只返回 {ok:true}，不公开去重状态。
+
+## 私有举报审核
+
+~~~powershell
+# 只列出待处理举报；结果不含补充说明或来源哈希。
+npm run community -- reports list --remote
+
+# 查看单条举报的私有补充说明。
+npm run community -- reports inspect --id <report-id> --remote
+
+# 默认只预览。确认处理后，显式添加 --apply。
+npm run community -- reports resolve --id <report-id> --outcome resolved --remote
+npm run community -- reports resolve --id <report-id> --outcome resolved --remote --apply
+~~~
+
+--outcome resolved 表示已处理，dismissed 表示不成立或无需处理。处理只允许从
+pending 转入终态，并使用 compare-and-set 防止并发覆盖。举报审核本身不会自动隐藏
+目标内容；如需隐藏，继续使用下方留言/评论审核命令。所有操作默认本地 D1，线上需显式
+带 --remote。
+
 ## 先查看，再处理
 
 所有命令默认只访问本地 D1。下面的线上示例明确带有 --remote；操作的是

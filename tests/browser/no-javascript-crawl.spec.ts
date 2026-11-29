@@ -36,3 +36,49 @@ test('home, search and article content are present without JavaScript', async ({
   );
   expect(structuredData).toContain('BlogPosting');
 });
+
+test('community guidelines are crawlable and native answers open without JavaScript', async ({ page }) => {
+  const homeResponse = await page.goto('/');
+  expect(homeResponse?.status()).toBe(200);
+  const footerEntry = page.locator('footer').getByRole('link', { name: '社区小约定', exact: true });
+  await expect(footerEntry).toHaveAttribute('href', '/community-guidelines');
+  await footerEntry.click();
+  await expect(page).toHaveURL(/\/community-guidelines\/?$/);
+  await expect(page.getByRole('heading', { level: 1, name: '社区小约定', exact: true })).toBeVisible();
+  await expect(page.locator('#main-content')).toContainText('请勿发布广告刷屏、恶意骚扰、仇恨攻击');
+  await expect(page.locator('#main-content')).toContainText('不要公开自己或他人的密码、联系方式、住址');
+  await expect(page.locator('#main-content')).toContainText('补充最多 500 字的说明');
+  await expect(page.locator('.guideline-note')).toHaveCount(4);
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /^https?:\/\/[^/]+\/community-guidelines$/);
+  await expect(page.locator('meta[name="robots"][content*="noindex"]')).toHaveCount(0);
+
+  const answers = [
+    { question: '怎样报告一条评论或留言？', answer: '在对应的评论或留言旁选择“报告这条”，选一个原因即可；补充说明是可选的。' },
+    { question: '举报内容会公开吗？', answer: '不会。举报只供站主查看和处理，不会作为公开留言显示。' },
+    { question: '举报后内容会马上消失吗？', answer: '不会自动消失。站主会根据情况检查并决定是否隐藏内容；举报数量本身不会决定处理结果。' },
+  ];
+  const structuredData = await page.locator('script[type="application/ld+json"]').allTextContents();
+  const entries = structuredData.flatMap((text) => {
+    const parsed = JSON.parse(text);
+    return Array.isArray(parsed) ? parsed : parsed['@graph'] || [parsed];
+  });
+  expect(entries.some((entry) => entry['@type'] === 'WebPage')).toBe(true);
+  const faq = entries.find((entry) => entry['@type'] === 'FAQPage');
+  expect(faq?.mainEntity).toEqual(answers.map(({ question, answer }) => ({
+    '@type': 'Question',
+    name: question,
+    acceptedAnswer: { '@type': 'Answer', text: answer },
+  })));
+
+  for (const { question, answer } of answers) {
+    const detail = page.locator('details').filter({ has: page.locator('summary').filter({ hasText: question }) });
+    await expect(detail).not.toHaveAttribute('open');
+    await expect(detail.locator('p')).toHaveText(answer);
+    await expect(detail.locator('p')).toBeHidden();
+    await detail.locator('summary').click();
+    await expect(detail).toHaveAttribute('open');
+    await expect(detail.locator('p')).toBeVisible();
+    await detail.locator('summary').click();
+    await expect(detail.locator('p')).toBeHidden();
+  }
+});

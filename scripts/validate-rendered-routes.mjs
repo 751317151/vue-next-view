@@ -16,6 +16,7 @@ const routes = [
   '/about',
   '/archive',
   '/categories',
+  '/community-guidelines',
   '/desk',
   '/explore',
   '/friend',
