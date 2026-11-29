@@ -72,6 +72,14 @@ export default defineNuxtConfig({
   // ThemeToggle 也声明进来，与 Nuxt 自动导入的组件打架。这里在生成类型时
   // 把它们排除，让 Nuxt 只认自己 components/ 下的版本。
   hooks: {
+    'nitro:config': (config) => {
+      // Prepend after Nuxt registers its own error handler so all other routes
+      // retain the framework's HTML/JSON error handling.
+      const reportErrorHandler = fileURLToPath(new URL('./server/report-error-handler.ts', import.meta.url)).replaceAll('\\', '/');
+      const handlers = Array.isArray(config.errorHandler) ? config.errorHandler
+        : config.errorHandler ? [config.errorHandler] : [];
+      config.errorHandler = [reportErrorHandler, ...handlers.filter((handler) => handler !== reportErrorHandler)];
+    },
     'prepare:types': ({ tsConfig }) => {
       const excluded = ['../components.d.ts', '../auto-imports.d.ts'];
       tsConfig.exclude = Array.from(new Set([...(tsConfig.exclude ?? []), ...excluded]));

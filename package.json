@@ -28,6 +28,7 @@
     "content:export-sql": "node --experimental-strip-types scripts/export-content-sql.mjs",
     "community": "node scripts/community.mjs",
     "smoke:community": "node scripts/validate-community-operations.mjs",
+    "smoke:community:public": "node scripts/validate-community-public.mjs",
     "test:community": "node --experimental-sqlite --test tests/community-operations.test.mjs && node --experimental-sqlite node_modules/vite-node/dist/cli.mjs tests/report-store.test.mjs",
     "test:content": "vite-node tests/content-store.test.mjs && vite-node tests/content-export.test.mjs",
     "test:comments": "node --experimental-sqlite node_modules/vite-node/dist/cli.mjs tests/comments.test.mjs && vite-node tests/request-body.test.mjs",

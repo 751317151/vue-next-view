@@ -283,10 +283,17 @@ try {
 
   const reportEndpoint = '/api/community/reports';
   const reportTarget = { targetKind: 'comment', targetId: rows[1].id, articleSlug: slug, reason: 'spam', details: 'Private local QA detail' };
-  const rejectedReport = async (options, status, label) => {
-    const result = await request(reportEndpoint, { method: 'POST', ...options });
+  const rejectedReport = async (options, status, label, route = reportEndpoint) => {
+    const result = await request(route, { method: 'POST', ...options });
     expectStatus(result, status, label);
     assert.equal(result.headers.get('cache-control'), 'no-store', label + ' is never cached.');
+    assert.match(result.headers.get('content-type') || '', /application\/json/);
+    assert.equal(result.body.statusCode, status, label + ' retains the framework JSON error.');
+    assert.equal(result.headers.get('x-content-type-options'), 'nosniff');
+    assert.equal(result.headers.get('x-frame-options'), 'DENY');
+    assert.equal(result.headers.get('referrer-policy'), 'no-referrer');
+    assert.match(result.headers.get('content-security-policy') || '', /frame-ancestors 'none'/);
+    assert.equal('stack' in result.body, false, label + ' never exposes a production stack.');
   };
   await rejectedReport({ body: new URLSearchParams(reportTarget).toString(), headers: { 'content-type': 'application/x-www-form-urlencoded' } }, 415, 'HTML form report rejected');
   await rejectedReport({ body: reportTarget, headers: { origin: 'https://unrelated.invalid' } }, 403, 'Cross-origin report rejected');
@@ -298,9 +305,21 @@ try {
   await rejectedReport({ body: '[]' }, 400, 'Report must be a JSON object');
   await rejectedReport({ body: '{"' }, 400, 'Malformed report JSON rejected');
   assert.equal((await sqlRows('SELECT COUNT(*) AS count FROM community_reports;', 'report-count-after-boundary-rejections.log'))[0].count, 0, 'Rejected report requests never write to D1.');
-  expectStatus(await request(reportEndpoint, { method: 'POST', body: { ...reportTarget, reason: 'unknown' } }), 422, 'Invalid report reason');
-  expectStatus(await request(reportEndpoint, { method: 'POST', body: { ...reportTarget, targetId: 'qa-missing-target' } }), 404, 'Missing report target');
-  expectStatus(await request(reportEndpoint, { method: 'POST', body: { ...reportTarget, articleSlug: otherSlug } }), 404, 'Cross-article report target');
+  await rejectedReport({ body: { ...reportTarget, reason: 'unknown' } }, 422, 'Invalid report reason');
+  await rejectedReport({ body: { ...reportTarget, targetId: 'qa-missing-target' } }, 404, 'Missing report target');
+  await rejectedReport({ body: { ...reportTarget, targetId: 'qa-missing-target' }, headers: { accept: 'text/html' } }, 404, 'Report errors remain JSON for HTML clients');
+  await rejectedReport({ body: { ...reportTarget, targetId: 'qa-missing-target' } }, 404, 'Missing report target with query', reportEndpoint + '?source=cache-regression');
+  await rejectedReport({ body: { ...reportTarget, targetId: 'qa-missing-target' } }, 404, 'Missing report target with trailing slash', reportEndpoint + '/');
+  await rejectedReport({ body: { ...reportTarget, articleSlug: otherSlug } }, 404, 'Cross-article report target');
+  const unrelatedApi = await request('/api/community/reports-not-a-route');
+  expectStatus(unrelatedApi, 404, 'Unrelated API keeps default error handling');
+  assert.equal(unrelatedApi.headers.get('cache-control'), 'no-cache');
+  const unrelatedPage = await fetch(new URL('/qa-report-cache-missing', origin), {
+    headers: { accept: 'text/html' }, signal: AbortSignal.timeout(30_000),
+  });
+  assert.equal(unrelatedPage.status, 404, 'Unrelated page keeps the Nuxt error page.');
+  assert.match(unrelatedPage.headers.get('content-type') || '', /text\/html/);
+  assert.match(await unrelatedPage.text(), /<html[\s>]/i);
   const submittedReport = await request(reportEndpoint, { method: 'POST', body: reportTarget, headers: { 'content-type': 'application/json; charset=utf-8', origin, 'sec-fetch-site': 'same-origin' } });
   assert.deepEqual(expectStatus(submittedReport, 200, 'Same-origin report JSON with charset POST'), { ok: true });
   assert.equal(submittedReport.headers.get('cache-control'), 'no-store');
@@ -308,7 +327,7 @@ try {
   for (let i = 2; i <= 5; i++) {
     assert.deepEqual(expectStatus(await request(reportEndpoint, { method: 'POST', body: { ...reportTarget, targetId: rows[i].id } }), 200, 'Bounded report submission ' + i), { ok: true });
   }
-  expectStatus(await request(reportEndpoint, { method: 'POST', body: { ...reportTarget, targetId: rows[6].id } }), 429, 'Report source rate limit');
+  await rejectedReport({ body: { ...reportTarget, targetId: rows[6].id } }, 429, 'Report source rate limit');
   assert.deepEqual(expectStatus(await request(reportEndpoint, { method: 'POST', body: reportTarget }), 200, 'Duplicate remains accepted after rate limit'), { ok: true });
   const storedReports = await sqlRows('SELECT * FROM community_reports ORDER BY id;', 'report-readback.log');
   assert.equal(storedReports.length, 5, 'Duplicate and rejected submissions never add rows.');
@@ -333,7 +352,7 @@ try {
     if (!restarted) await delay(300, undefined, { signal: interrupted.signal });
   }
   assert.ok(restarted, 'Local Worker without report secret restarted.');
-  expectStatus(await request(reportEndpoint, { method: 'POST', body: { ...reportTarget, targetId: rows[7].id } }), 503, 'Missing report secret fails closed');
+  await rejectedReport({ body: { ...reportTarget, targetId: rows[7].id } }, 503, 'Missing report secret fails closed');
   assert.equal((await sqlRows('SELECT COUNT(*) AS count FROM community_reports;', 'report-count-without-secret.log'))[0].count, 5);
   summary = 'Local Worker+D1 checks passed: ' + pages + ' pages, ' + seen.size + ' unique fixtures, ' + assertions + ' HTTP contracts; comment/reply/message writes, report privacy, HMAC, rate limit/idempotency and secret fail-closed behavior verified.';
   passed = true;

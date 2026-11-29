@@ -162,5 +162,19 @@ SQL 引号、精确作用域与并发保护。smoke:community 创建两套一次
 它不接受目标参数，也不访问远端 D1。smoke:comments 则在独立本地 Worker 中
 检查读者实际得到的 API，包括隐藏/恢复后的评论线程和可回复能力。
 
+GitHub push 触发 Pages 自动部署成功后，核对部署提交 SHA，再对正式域名执行：
+
+~~~powershell
+$env:PAGES_URL='https://blog.blackstar.cc.cd'
+npm run smoke:community:public
+npm run smoke:worker
+~~~
+
+smoke:community:public 检查共享 D1 是否启用，并使用带随机前缀的不存在留言 ID，
+验证举报接口的业务404、query/尾斜杠、HTML请求、表单、跨站、JSON格式和体积
+限制。所有探测都应被拒绝，且保留JSON错误、安全头及 no-store；它不会举报真实
+留言，也不会创建测试记录。此项同时要求 REPORT_HASH_SECRET 和举报表已配置。
+真实写入、去重、限流及503关闭行为仍由隔离本地 smoke:comments 验证。
+
 参考：Cloudflare D1 的 Import and export data、Wrangler D1 commands 与
 Time Travel 官方文档。命令参数以本项目安装版本的 help 为准。
