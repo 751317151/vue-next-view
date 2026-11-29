@@ -46,11 +46,13 @@ const readAll = (): ExcerptItem[] => {
 };
 
 const writeAll = (items: ExcerptItem[]) => {
-  if (!isBrowser()) return;
+  if (!isBrowser()) return false;
   try {
     window.localStorage.setItem(KEY, JSON.stringify(items));
+    return true;
   } catch {
     // 隐私模式拒绝写入时，内存里的状态仍然可用。
+    return false;
   }
 };
 
@@ -59,6 +61,7 @@ const makeId = () => `x-${Date.now().toString(36)}-${Math.random().toString(36).
 export const useExcerpts = () => {
   const items = useState<ExcerptItem[]>('excerpts', () => []);
   const ready = useState<boolean>('excerpts-ready', () => false);
+  const persisted = useState<boolean>('excerpts-persisted', () => true);
 
   const hydrate = () => {
     if (ready.value || !isBrowser()) return;
@@ -71,31 +74,34 @@ export const useExcerpts = () => {
     if (!isBrowser()) return null;
     const text = entry.text.replace(/\s+/g, ' ').trim().slice(0, MAX_TEXT);
     if (text.length < 4) return null;
+    hydrate();
     const next: ExcerptItem = { ...entry, text, id: makeId(), at: Date.now() };
-    const merged = [next, ...readAll()].slice(0, MAX_ITEMS);
+    const merged = [next, ...items.value].slice(0, MAX_ITEMS);
     items.value = merged;
-    writeAll(merged);
+    persisted.value = writeAll(merged);
     return next;
   };
 
   const remove = (id: string) => {
-    const next = readAll().filter((item) => item.id !== id);
+    hydrate();
+    const next = items.value.filter((item) => item.id !== id);
     items.value = next;
-    writeAll(next);
+    if (isBrowser()) persisted.value = writeAll(next);
   };
 
   const clear = () => {
+    hydrate();
     items.value = [];
-    writeAll([]);
+    if (isBrowser()) persisted.value = writeAll([]);
   };
 
   /** 某篇文章留下的摘抄；文章页用它渲染"你在本文夹下的句子"。 */
   const forSlug = (slug: string) => items.value.filter((item) => item.slug === slug);
 
-  return { items, ready, hydrate, add, remove, clear, forSlug };
+  return { items, ready, persisted, hydrate, add, remove, clear, forSlug };
 };
 
-/** 夹好一句时让左下角的本子轻轻一跳，和星愿瓶的投喂反馈同一套语言。 */
+/** 夹好一句时让摘抄本或随身口袋轻轻一跳，与星愿瓶共用反馈语言。 */
 export const pingExcerptShelf = () => {
   if (!isBrowser()) return;
   window.dispatchEvent(new CustomEvent('excerpt-shelf:bump'));

@@ -29,6 +29,9 @@
           <button ref="closeButton" class="excerpt-shelf__close" type="button" aria-label="收起摘抄本" @click="closePanel(true)">×</button>
         </header>
 
+        <p v-if="!persisted" class="excerpt-shelf__storage-note" role="status">
+          浏览器暂时没能保存，这些改动只留在本次阅读里。刷新后可能丢失，可先复制喜欢的句子。
+        </p>
         <p v-if="!items.length" class="excerpt-shelf__empty">
           读到喜欢的句子时，用鼠标选中它，会浮出一枚「夹进摘抄本 ✦」。<br />
           以后想找回来，就掀开这页。✧
@@ -72,7 +75,7 @@ import { useReadingPocket } from '../composables/useReadingPocket';
 import { announceDockPanel, DOCK_PANEL_EVENT } from '../utils/dock-panels';
 import { onReducedMotionChange, prefersReducedMotion } from '../utils/motion';
 
-const { items, hydrate, remove, clear } = useExcerpts();
+const { items, persisted, hydrate, remove, clear } = useExcerpts();
 const { compact, open: pocketOpen, restoreFocus: pocketRestoreFocus } = useReadingPocket();
 const route = useRoute();
 const open = ref(false);
@@ -387,6 +390,7 @@ onBeforeUnmount(() => {
 .excerpt-shelf__close:hover { background: var(--bs-tint-pink); color: var(--bs-ink); transform: rotate(90deg); }
 
 .excerpt-shelf__empty { margin: 0; padding: .5rem .2rem .3rem; color: var(--bs-ink-soft); font-size: .84rem; line-height: 1.9; }
+.excerpt-shelf__storage-note { margin: 0 0 .7rem; padding: .6rem .7rem; border: 1px dashed var(--bs-ink-line); border-radius: .7rem; background: var(--bs-tint-yellow); color: var(--bs-ink); font-size: .78rem; line-height: 1.7; }
 
 .excerpt-shelf__list { display: grid; gap: .65rem; margin: 0; padding: 0; list-style: none; }
 .excerpt-shelf__item { padding: .7rem .8rem .6rem; border: 1px solid var(--bs-hairline); border-left: 3px solid var(--bs-mint); border-radius: .35rem .9rem .9rem .35rem; background: var(--bs-surface); }

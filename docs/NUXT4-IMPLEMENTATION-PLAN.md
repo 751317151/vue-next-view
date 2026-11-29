@@ -29,10 +29,12 @@ Set both `VITE_SITE_URL` and `NUXT_PUBLIC_SITE_URL` to the same HTTPS origin dur
 - Article comments open the newest 20 records, with bounded timestamp/ID cursor pages and visible root context. The paper-stack control supports retry, keyboard focus, gentle motion and concurrent publishing/retraction without duplicates or resurrected papers. The compound page index avoids full tie-order sorting.
 - Comment deletion checks the URL article as well as ID/token. A shared retraction-body reader also restores real DELETE JSON handling for comments and the message wall on the current Pages adapter. `npm run smoke:comments` verifies a temporary local Worker+D1, including 125 fixtures, pagination, root promotion and actual writes; it owns and cleans up its processes/storage.
 - Pagination, real Worker DELETE compatibility, 57 browser regressions and the isolated storage gate are documented in `docs/qa/2026-11-28-comment-pagination.md`. The declared Node range matches the locked Nuxt runtime requirement.
+- A responsive ReadingPocket already consolidates the star jar and excerpt shelf on narrow or short screens. Existing browser coverage checks full collections, both themes, motion settings, breakpoint focus transfer, panel handoff and real comment submission at the former bottom-corner hit areas.
+- Article selection actions are isolated in `ExcerptToolbar`: measured viewport/header avoidance, keyboard entry and roving focus, source-focus restoration, honest clipboard errors, and guarded async cleanup. Shared excerpt session state preserves edits when localStorage rejects writes and exposes a persistent temporary-storage notice. Evidence and release scope are recorded in `docs/qa/2026-11-29-excerpt-selection.md`.
 
 ## Next slices
 
-1. Extend narrow-screen collision checks to the remaining star-jar/excerpt controls and content near the viewport edge. The companion's former hit area is covered; this does not establish that every other fixed dock avoids all underlying content.
+1. Continue testing fixed controls against newly added content and real mobile selection behavior. ReadingPocket and the article selection toolbar now have focused collision coverage; this does not establish that every device's native text-selection handles or every future fixed panel avoids all underlying content.
 2. Owner moderation and recovery now have a Wrangler-authenticated terminal workflow (docs/COMMUNITY-OPERATIONS.md): bounded review, scoped reversible hiding/restoration, private full SQL exports, and isolated empty-database recovery drills. Continue with abuse reporting and an explicit moderation policy before introducing public author accounts or a network-accessible admin UI; public comments remain anonymous and token-based.
 3. Keep validating each Git-triggered deployment against the formal domain, including crawler routes and the shared D1 binding. The main Nuxt project is already in production, and the shared-message schema has been initialized. Repeat Lighthouse and the JavaScript-disabled browser crawl against deployed previews when measuring performance; local Worker baselines do not establish deployed device performance. `npm run smoke:worker` and `npm run test:browser:worker` provide the crawler and browser checks.
 
@@ -40,7 +42,7 @@ Set both `VITE_SITE_URL` and `NUXT_PUBLIC_SITE_URL` to the same HTTPS origin dur
 
 The warm LXGW WenKai webfont is split into two generated WOFF2 slices:
 
-- `public/fonts/lxgw-wenkai-home.woff2` — glyphs used by the rendered homepage; this is the only font preloaded site-wide (about 101 KB).
+- `public/fonts/lxgw-wenkai-home.woff2` — glyphs used by the rendered homepage; this is the only font preloaded site-wide (about 106 KB).
 - `public/fonts/lxgw-wenkai-site.woff2` — every other character currently used by the site; loaded only when a page needs one of those glyphs.
 
 `src/assets/css/font-subsets.css` contains matching `unicode-range` declarations and is generated too. The original `public/fonts/lxgw-wenkai.woff2` remains the build source and is never linked from CSS.
