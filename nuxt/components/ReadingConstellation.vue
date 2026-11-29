@@ -221,6 +221,7 @@ const releaseCategory = (event: PointerEvent | FocusEvent) => {
 .constellation__sky {
   position: relative;
   display: block;
+  width: 100%;
   aspect-ratio: 16 / 7.4;
   min-height: 13rem;
   margin: .85rem 0 0;

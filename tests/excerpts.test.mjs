@@ -49,6 +49,7 @@ const mockEnvironment = (t, options = {}) => {
   });
   return {
     get stored() { return stored === null ? [] : JSON.parse(stored); },
+    get raw() { return stored; },
     get reads() { return reads; },
     get writes() { return writes; },
   };
@@ -83,7 +84,7 @@ test('hydrates, shares session state, and persists additions, removals, and clea
   shelf.clear();
   assert.deepEqual(excerpts.items.value, []);
   assert.deepEqual(storage.stored, []);
-  assert.equal(storage.reads, 1, 'a hydrated session must not reload stale storage for later mutations');
+  assert.equal(storage.reads, 4, 'one hydration plus raw write guards must not reload stale records into the session');
 });
 
 test('adding before explicit hydration retains the valid initial cache', (t) => {
@@ -96,7 +97,7 @@ test('adding before explicit hydration retains the valid initial cache', (t) => 
   assert.deepEqual(storage.stored, [added, initial]);
   excerpts.hydrate();
   assert.deepEqual(excerpts.items.value, [added, initial]);
-  assert.equal(storage.reads, 1);
+  assert.equal(storage.reads, 2);
 });
 
 test('removing before explicit hydration retains the other valid cached entries', (t) => {
@@ -110,7 +111,7 @@ test('removing before explicit hydration retains the other valid cached entries'
   assert.deepEqual(storage.stored, [second]);
   excerpts.hydrate();
   assert.deepEqual(excerpts.items.value, [second]);
-  assert.equal(storage.reads, 1);
+  assert.equal(storage.reads, 2);
 });
 
 test('rejected writes retain every new excerpt through consecutive additions and removals', (t) => {
@@ -127,7 +128,7 @@ test('rejected writes retain every new excerpt through consecutive additions and
   useExcerpts().hydrate();
   assert.deepEqual(excerpts.items.value, [third, first]);
   assert.deepEqual(storage.stored, []);
-  assert.equal(storage.reads, 1);
+  assert.equal(storage.reads, 5);
   assert.equal(storage.writes, 4);
 });
 
@@ -142,7 +143,7 @@ test('rejected writes never resurrect removed cached excerpts or discard in-memo
   excerpts.remove(first.id);
   assert.deepEqual(excerpts.items.value, [second]);
   assert.deepEqual(storage.stored, [initial], 'the persisted cache intentionally stays stale while writes fail');
-  assert.equal(storage.reads, 1);
+  assert.equal(storage.reads, 5);
 });
 
 test('clearing before hydration stays empty even when the stale cache cannot be overwritten', (t) => {
@@ -156,7 +157,7 @@ test('clearing before hydration stays empty even when the stale cache cannot be 
   const added = excerpts.add(entry());
   assert.deepEqual(excerpts.items.value, [added]);
   assert.deepEqual(storage.stored, [initial]);
-  assert.equal(storage.reads, 1);
+  assert.equal(storage.reads, 3);
 });
 
 test('a later successful write saves the entire in-memory collection and clears the warning', (t) => {
@@ -178,14 +179,22 @@ test('a later successful write saves the entire in-memory collection and clears 
   assert.equal(excerpts.persisted.value, true);
 });
 
-test('unreadable storage still supports consecutive session mutations and later writes', (t) => {
-  const storage = mockEnvironment(t, { readError: true });
+test('unreadable initial storage supports session mutations without ever overwriting unread old data', (t) => {
+  const initial = cachedExcerpt('unread-old');
+  const options = { readError: true, cached: [initial] };
+  const storage = mockEnvironment(t, options);
   const excerpts = useExcerpts();
   const first = excerpts.add(entry('第一句在读取失败后留下。'));
   const second = excerpts.add(entry('第二句也在会话里留下。'));
   excerpts.remove(first.id);
   assert.deepEqual(excerpts.items.value, [second]);
-  assert.deepEqual(storage.stored, [second]);
+  assert.deepEqual(storage.stored, [initial]);
+  options.readError = false;
+  assert.equal(excerpts.replace(excerpts.items.value), false);
+  assert.deepEqual(excerpts.items.value, [second]);
+  assert.equal(excerpts.storageStatus(), 'unreadable');
+  assert.equal(excerpts.persisted.value, false);
+  assert.equal(storage.writes, 0);
   assert.equal(storage.reads, 1);
 });
 
@@ -230,13 +239,16 @@ test('filters malformed cached entries before preserving the valid ones during m
   assert.deepEqual(excerpts.items.value, [added, initial]);
 });
 
-for (const raw of ['not valid JSON', '{"id":"not-an-array"}', 'null']) {
-  test('invalid stored JSON falls back to a working empty session: ' + raw, (t) => {
+for (const raw of ['not valid JSON', '{"id":"not-an-array"}', 'null', '']) {
+  test('invalid stored JSON supports a working session while protecting the original value: ' + JSON.stringify(raw), (t) => {
     const storage = mockEnvironment(t, { raw });
     const excerpts = useExcerpts();
     const added = excerpts.add(entry());
     assert.deepEqual(excerpts.items.value, [added]);
-    assert.deepEqual(storage.stored, [added]);
+    assert.equal(storage.raw, raw);
+    assert.equal(excerpts.persisted.value, false);
+    assert.equal(excerpts.storageStatus(), 'unreadable');
+    assert.equal(storage.writes, 0);
     assert.equal(storage.reads, 1);
   });
 }

@@ -209,6 +209,8 @@ onBeforeUnmount(() => {
       </dl>
     </header>
 
+    <DeskLuggage />
+
     <div class="desk__tabs" role="tablist" aria-label="书桌抽屉" @keydown="onTabKeydown">
       <button
         id="desk-tab-trail"
@@ -355,7 +357,7 @@ onBeforeUnmount(() => {
     </div>
 
     <footer class="desk__foot">
-      <p>记录只保存在这台设备上；清缓存前记得导出喜欢的句子。</p>
+      <p>记录留在当前浏览器；清缓存或换设备前，用「书桌行李箱」把足迹、星星和摘抄一起带走。</p>
     </footer>
   </section>
 </template>
