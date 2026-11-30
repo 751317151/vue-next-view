@@ -346,6 +346,22 @@ UI copy. Existing D1 databases stay readable while the additive
 The SQL exporter writes the same field, so a fresh import and an existing
 database converge on one content contract.
 
+### Error recovery
+
+Nuxt's error document is a standalone “迷路星星收容所”. Native home, archive,
+glint links and a labelled GET search form remain usable without JavaScript.
+Status-specific titles and fixed copy distinguish missing/retired content,
+access restrictions, rate limiting and upstream failures; error documents use
+noindex. A retry explicitly reloads the original URL, and only a validated
+same-origin router back path becomes a previous-page link.
+
+Article, glint and taxonomy details preserve API HTTP errors instead of
+turning outages into 404s. Missing required taxonomy article lists fail visibly.
+Run npm run test:recovery for the pure status/path contracts and the
+tests/browser/error-recovery.spec.ts suite against the built Pages Worker for
+SSR, JavaScript-disabled exits, client recovery, keyboard and motion coverage.
+Verification scope is recorded in docs/qa/2026-11-30-error-recovery.md.
+
 ### One build owns dist
 
 Both paths publish to `dist/`, and each clears the other's output. Never deploy

@@ -1,9 +1,13 @@
+<script setup lang="ts">
+defineProps<{ cheered?: boolean }>();
+</script>
+
 <template>
   <!-- A small CSS-drawn creature for the 404 page. The technique — stacked
        divs, border-radius blobs and keyframed eyebrows — is carried over from
        the legacy zombie.vue easter egg, rebuilt at page scale instead of the
        full-screen loading splash so it can live inside the layout. -->
-  <div class="lost-sprite" aria-hidden="true">
+  <div class="lost-sprite" :class="{ 'is-cheered': cheered }" aria-hidden="true">
     <div class="lost-sprite__body">
       <div class="lost-sprite__ear lost-sprite__ear--left"></div>
       <div class="lost-sprite__ear lost-sprite__ear--right"></div>
@@ -19,7 +23,7 @@
         <div class="lost-sprite__mouth"></div>
       </div>
     </div>
-    <span class="lost-sprite__question">?</span>
+    <span class="lost-sprite__question">{{ cheered ? '♡' : '?' }}</span>
     <span class="lost-sprite__spark lost-sprite__spark--one">✦</span>
     <span class="lost-sprite__spark lost-sprite__spark--two">✧</span>
   </div>
@@ -61,6 +65,13 @@
 @keyframes sprite-brow-right { 0%, 100% { transform: rotate(0deg); } 45% { transform: rotate(16deg); } }
 @keyframes sprite-question { 0%, 100% { transform: rotate(12deg) scale(1); opacity: .85; } 50% { transform: rotate(20deg) scale(1.12); opacity: 1; } }
 @keyframes sprite-twinkle { 0%, 100% { opacity: .3; transform: scale(.8) rotate(0); } 50% { opacity: 1; transform: scale(1.2) rotate(18deg); } }
+
+.is-cheered .lost-sprite__body { animation: sprite-cheer var(--bs-dur-slow) var(--bs-ease-pop) both; }
+.is-cheered .lost-sprite__brow { animation: none; transform: rotate(-10deg); }
+.is-cheered .lost-sprite__eye--right .lost-sprite__brow { transform: rotate(10deg); }
+.is-cheered .lost-sprite__mouth { height: .8rem; background: var(--bs-ink-line, #392d4f); border-radius: 0 0 50% 50%; }
+@keyframes sprite-cheer { 0%, 100% { transform: translateY(0) rotate(0); } 45% { transform: translateY(-.65rem) rotate(-6deg); } 75% { transform: translateY(-.2rem) rotate(4deg); } }
+:global(.bs-reduced-motion .lost-sprite *), :global(.bs-reduced-motion .lost-sprite) { animation: none !important; transition: none !important; }
 
 @media (prefers-reduced-motion: reduce) {
   .lost-sprite__body, .lost-sprite__eye, .lost-sprite__brow,

@@ -1,14 +1,18 @@
 <script setup lang="ts">
 import { siteConfig } from '../../../src/config/site';
 import type { PublicArticleListItem, PublicTag } from '../../types/public';
+import { getContentPageError } from '../../utils/content-page-error';
 const route = useRoute();
 const id = String(route.params.id || '');
-const [{ data: tag, error: tagError }, { data: articles }, { data: allTags }] = await Promise.all([
+const [{ data: tag, error: tagError }, { data: articles, error: articlesError }, { data: allTags }] = await Promise.all([
   useAsyncData<PublicTag>(`tag-${id}`, () => $fetch<PublicTag>(`/api/tags/${encodeURIComponent(id)}`)),
   useAsyncData<PublicArticleListItem[]>(`tag-articles-${id}`, () => $fetch<PublicArticleListItem[]>('/api/articles')),
   useAsyncData<PublicTag[]>('public-tags', () => $fetch<PublicTag[]>('/api/tags')),
 ]);
-if (tagError.value || !tag.value) throw createError({ statusCode: 404, statusMessage: '标签不存在' });
+if (tagError.value || !tag.value) throw createError(getContentPageError(tagError.value, { resource: 'tag' }));
+if (articlesError.value || !articles.value) {
+  throw createError(getContentPageError(articlesError.value, { resource: 'tag', source: 'dependency' }));
+}
 const currentTag = tag.value;
 
 // Same durable-URL contract as categories: numeric ids redirect to the

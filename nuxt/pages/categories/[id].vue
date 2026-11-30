@@ -1,15 +1,19 @@
 <script setup lang="ts">
 import { siteConfig } from '../../../src/config/site';
 import type { PublicArticleListItem, PublicCategory, PublicTag } from '../../types/public';
+import { getContentPageError } from '../../utils/content-page-error';
 const route = useRoute();
 const id = String(route.params.id || '');
-const [{ data: category, error: categoryError }, { data: articles }, { data: categories }, { data: tags }] = await Promise.all([
+const [{ data: category, error: categoryError }, { data: articles, error: articlesError }, { data: categories }, { data: tags }] = await Promise.all([
   useAsyncData<PublicCategory>(`category-${id}`, () => $fetch<PublicCategory>(`/api/categories/${encodeURIComponent(id)}`)),
   useAsyncData<PublicArticleListItem[]>(`category-articles-${id}`, () => $fetch<PublicArticleListItem[]>('/api/articles')),
   useAsyncData<PublicCategory[]>('public-categories', () => $fetch<PublicCategory[]>('/api/categories')),
   useAsyncData<PublicTag[]>('public-tags', () => $fetch<PublicTag[]>('/api/tags')),
 ]);
-if (categoryError.value || !category.value) throw createError({ statusCode: 404, statusMessage: '分类不存在' });
+if (categoryError.value || !category.value) throw createError(getContentPageError(categoryError.value, { resource: 'category' }));
+if (articlesError.value || !articles.value) {
+  throw createError(getContentPageError(articlesError.value, { resource: 'category', source: 'dependency' }));
+}
 const currentCategory = category.value;
 
 // Links minted against the old index-based ids must land on the name-based

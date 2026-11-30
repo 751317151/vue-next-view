@@ -37,6 +37,13 @@ Set both `VITE_SITE_URL` and `NUXT_PUBLIC_SITE_URL` to the same HTTPS origin dur
 
 - Article sharing now lives in `ArticleShareNote`: explicit system-share cancellation/refusal, a bounded clipboard receipt with selectable recovery, an inline local PNG preview and honest browser-download wording. `useArticleBodyActions` owns Markdown code-copy actions and keyboard chapter permalinks, including all page-scoped listeners/timers. The independently tested canvas layout preserves graphemes, measures every text region and exports fixed 1200×630 pixels using the site's WenKai subsets. See `docs/qa/2026-11-30-article-sharing.md` for verification scope.
 
+The standalone error document now follows the paper-and-mascot design as a
+lost-star shelter, with native navigation/search exits, status-specific safe
+metadata, explicit hard-reload retry and validated previous-page paths. Detail
+pages preserve real HTTP failures and taxonomy list dependencies fail visibly.
+Pure, browser and isolated local D1 fault evidence is scoped in
+docs/qa/2026-11-30-error-recovery.md.
+
 ## Next slices
 
 1. Continue testing fixed controls against newly added content and real mobile selection behavior. ReadingPocket and the article selection toolbar now have focused collision coverage; this does not establish that every device's native text-selection handles or every future fixed panel avoids all underlying content.

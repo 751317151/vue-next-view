@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { siteConfig } from '../../../src/config/site';
 import type { PublicGlint } from '../../types/public';
+import { getContentPageError } from '../../utils/content-page-error';
 
 const route = useRoute();
 const slug = String(route.params.slug || '');
@@ -10,7 +11,7 @@ const slug = String(route.params.slug || '');
 definePageMeta({ key: (current) => current.fullPath });
 
 if (!slug) {
-  throw createError({ statusCode: 404, statusMessage: '微光不存在' });
+  throw createError(getContentPageError(undefined, { resource: 'glint' }));
 }
 
 const { data: glint, error } = await useAsyncData<PublicGlint>(
@@ -19,7 +20,7 @@ const { data: glint, error } = await useAsyncData<PublicGlint>(
 );
 
 if (error.value || !glint.value) {
-  throw createError({ statusCode: 404, statusMessage: '微光不存在' });
+  throw createError(getContentPageError(error.value, { resource: 'glint' }));
 }
 
 const item = glint.value;

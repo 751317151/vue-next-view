@@ -40,9 +40,10 @@
     "test:desk": "node --experimental-strip-types --test tests/desk-backup.test.mjs tests/reading-storage.test.mjs",
     "test:feed": "node node_modules/vite-node/dist/cli.mjs tests/rss-feed.test.mjs",
     "test:sharing": "node --experimental-strip-types --test tests/share-card.test.mjs tests/clipboard.test.mjs",
+    "test:recovery": "node --experimental-strip-types --test tests/content-page-error.test.mjs tests/error-recovery.test.mjs",
     "test:browser": "playwright test",
     "test:browser:worker": "cross-env PLAYWRIGHT_BASE_URL=http://127.0.0.1:8789 PLAYWRIGHT_SKIP_WEBSERVER=1 playwright test tests/browser/no-javascript-crawl.spec.ts",
-    "check:static": "npm run validate:nuxt && npm run validate:pages && npm run validate:env && npm run test:content && npm run test:comments && npm run test:community && npm run test:markdown && npm run test:search && npm run test:articles && npm run test:motion && npm run test:excerpts && npm run test:desk && npm run test:feed && npm run test:sharing && npm run typecheck && npm run typecheck:nuxt",
+    "check:static": "npm run validate:nuxt && npm run validate:pages && npm run validate:env && npm run test:content && npm run test:comments && npm run test:community && npm run test:markdown && npm run test:search && npm run test:articles && npm run test:motion && npm run test:excerpts && npm run test:desk && npm run test:feed && npm run test:sharing && npm run test:recovery && npm run typecheck && npm run typecheck:nuxt",
     "release:check": "npm run check:static && npm run build:cf && npm run validate:seo && npm run validate:rendered",
     "build:cf": "node scripts/clean-build-output.mjs dist .output && cross-env NITRO_PRESET=cloudflare_pages nuxt build"
   },

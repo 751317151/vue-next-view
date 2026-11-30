@@ -3,6 +3,7 @@ import { siteConfig, getSiteUrl } from '../../../src/config/site';
 import { articleArt, formatDate, readingMinutes } from '../../utils/article-art';
 import type { PublicArticle } from '../../types/public';
 import { prefersReducedMotion } from '../../utils/motion';
+import { getContentPageError } from '../../utils/content-page-error';
 
 const route = useRoute();
 const slug = String(route.params.slug || '');
@@ -10,7 +11,7 @@ const runtimeConfig = useRuntimeConfig();
 const siteUrl = runtimeConfig.public.siteUrl || useRequestURL().origin || getSiteUrl();
 
 if (!slug) {
-  throw createError({ statusCode: 404, statusMessage: '文章不存在' });
+  throw createError(getContentPageError(undefined, { resource: 'article' }));
 }
 
 const { data: article, error } = await useAsyncData<PublicArticle>(
@@ -18,7 +19,7 @@ const { data: article, error } = await useAsyncData<PublicArticle>(
   () => $fetch<PublicArticle>(`/api/articles/${encodeURIComponent(slug)}`),
 );
 if (error.value || !article.value) {
-  throw createError({ statusCode: 404, statusMessage: '文章不存在' });
+  throw createError(getContentPageError(error.value, { resource: 'article' }));
 }
 
 const articleData = article.value;
