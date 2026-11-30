@@ -35,6 +35,8 @@ Set both `VITE_SITE_URL` and `NUXT_PUBLIC_SITE_URL` to the same HTTPS origin dur
 
 - A local DeskLuggage on `/desk` exports all three reader collections as a versioned JSON file and previews a non-destructive, capacity-aware merge before confirmation. Whitelisted fields keep message/comment ownership tokens out of the backup. Shared stores retain temporary data after quota failures, reject writes after unreadable initial data or detected storage conflicts, and offer download/retry recovery; `docs/READER-DATA.md` documents capacities and the limits of independent localStorage writes.
 
+- Article sharing now lives in `ArticleShareNote`: explicit system-share cancellation/refusal, a bounded clipboard receipt with selectable recovery, an inline local PNG preview and honest browser-download wording. `useArticleBodyActions` owns Markdown code-copy actions and keyboard chapter permalinks, including all page-scoped listeners/timers. The independently tested canvas layout preserves graphemes, measures every text region and exports fixed 1200×630 pixels using the site's WenKai subsets. See `docs/qa/2026-11-30-article-sharing.md` for verification scope.
+
 ## Next slices
 
 1. Continue testing fixed controls against newly added content and real mobile selection behavior. ReadingPocket and the article selection toolbar now have focused collision coverage; this does not establish that every device's native text-selection handles or every future fixed panel avoids all underlying content.
