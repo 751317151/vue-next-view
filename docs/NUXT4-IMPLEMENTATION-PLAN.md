@@ -44,6 +44,16 @@ pages preserve real HTTP failures and taxonomy list dependencies fail visibly.
 Pure, browser and isolated local D1 fault evidence is scoped in
 docs/qa/2026-11-30-error-recovery.md.
 
+Published content now keeps an empty article publication empty instead of loading
+legacy demo records. Markdown and the optional D1 exporter share a strict,
+case-insensitive draft flag; invalid values fail before publishing. Existing
+glints pin their original slugs so title, body and file edits retain IDs,
+permalinks and RSS GUIDs. Authoring, withdrawal and build-time date semantics are
+documented in `docs/CONTENT-PUBLISHING.md`. Legacy glint hash links reveal and
+locate the matching paper after hydration, including router-only navigation and
+history, while unknown fragments preserve the manually chosen view. Focused
+verification is recorded in `docs/qa/2026-11-30-content-identity.md`.
+
 ## Next slices
 
 1. Continue testing fixed controls against newly added content and real mobile selection behavior. ReadingPocket and the article selection toolbar now have focused collision coverage; this does not establish that every device's native text-selection handles or every future fixed panel avoids all underlying content.

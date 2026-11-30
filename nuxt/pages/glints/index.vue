@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { siteConfig } from '../../../src/config/site';
 import type { PublicGlint } from '../../types/public';
+import { linkedGlintSlug } from '../../utils/glint-hash';
 
 const { data: glints } = await useAsyncData<PublicGlint[]>(
   'public-glints',
@@ -20,6 +21,19 @@ useCollectionSeo({
 
 const total = computed(() => (glints.value || []).length);
 const view = ref<'calendar' | 'list'>('calendar');
+const route = useRoute();
+let mounted = false;
+const showLinkedGlint = () => {
+  if (mounted && linkedGlintSlug(window.location.hash, glints.value || [])) view.value = 'list';
+};
+
+// Fragments are absent from SSR requests. Keep the first client render identical,
+// then reveal a real old permalink after mounting; manual view choices stay local.
+onMounted(() => {
+  mounted = true;
+  showLinkedGlint();
+});
+watch([() => route.hash, glints], showLinkedGlint, { flush: 'post' });
 </script>
 
 <template>

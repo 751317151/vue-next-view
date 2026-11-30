@@ -1,6 +1,7 @@
 import type { PublicArticleRecord } from './public-articles';
 import { renderMarkdown } from './markdown';
 import { toSlug } from '../../src/utils/slug';
+import { parseArticleDraft } from '../../src/utils/article-publication';
 import {
   ArticleRevisionError,
   parseArticleRevisions,
@@ -86,6 +87,7 @@ interface DraftArticle {
   fileName: string;
   slug: string;
   id?: number;
+  draft: boolean;
   meta: Frontmatter & { title: string; date: string };
   body: string;
   revisions: ArticleRevision[];
@@ -116,6 +118,7 @@ const loadArticles = async (): Promise<PublicArticleRecord[]> => {
     if (meta.updatedAt && meta.updatedAt < date) {
       fail(fileName, 'updatedAt 不能早于 date');
     }
+    const draft = parseArticleDraft(meta.draft, `content/articles/${fileName}`);
 
     let revisions: ArticleRevision[] = [];
     if (meta.revisions) {
@@ -152,10 +155,10 @@ const loadArticles = async (): Promise<PublicArticleRecord[]> => {
       id = parsed;
     }
 
-    entries.push({ fileName, slug, id, meta: { ...meta, title, date }, body, revisions });
+    entries.push({ fileName, slug, id, draft, meta: { ...meta, title, date }, body, revisions });
   }
 
-  const published = entries.filter((entry) => entry.meta.draft !== 'true' && entry.meta.date <= today);
+  const published = entries.filter((entry) => !entry.draft && entry.meta.date <= today);
 
   const articles = published.map((entry) => {
     let id = entry.id;

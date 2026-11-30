@@ -5,6 +5,7 @@ import { toSlug } from '../../src/utils/slug';
 
 interface GlintFrontmatter {
   title?: string;
+  slug?: string;
   summary?: string;
   date?: string;
   emoji?: string;
@@ -27,7 +28,7 @@ const parseFrontmatter = (raw: string): { meta: GlintFrontmatter; body: string }
     if (!match) continue;
     const key = match[1]!;
     const value = match[2]!.trim().replace(/^["']|["']$/g, '');
-    if (key === 'title' || key === 'summary' || key === 'date' || key === 'emoji') {
+    if (key === 'title' || key === 'slug' || key === 'summary' || key === 'date' || key === 'emoji') {
       meta[key] = value;
     }
   }
@@ -74,7 +75,12 @@ const loadGlints = async (): Promise<PublicGlintRecord[]> => {
     if (!isValidDate(date)) fail(fileName, `date "${date}" 不是有效的 YYYY-MM-DD 日期`);
     if (!body) fail(fileName, '正文不能为空');
 
-    const slug = toSlug(meta.title || fileName.replace(/\.md$/, ''), 'glint');
+    // Existing notes without an explicit slug keep their title-derived URL.
+    // Once published, pin that value in frontmatter before editing the title.
+    const slug = toSlug(meta.slug ?? title, 'glint');
+    if (meta.slug !== undefined && meta.slug !== slug) {
+      fail(fileName, `slug 必须是规范形式：${slug}`);
+    }
     const previous = usedSlugs.get(slug);
     if (previous) fail(fileName, `slug "${slug}" 与 ${previous} 重复`);
     usedSlugs.set(slug, fileName);

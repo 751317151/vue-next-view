@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { toSlug } from '../src/utils/slug.ts';
 import { parseArticleRevisions, reconcileArticleRevisionDate } from '../src/utils/article-revisions.ts';
+import { parseArticleDraft } from '../src/utils/article-publication.ts';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const contentDirectory = path.join(root, 'content', 'articles');
@@ -47,6 +48,7 @@ const parseArticle = async (fileName) => {
 
   const title = metadata.title || '';
   const date = metadata.date || '';
+  const draft = parseArticleDraft(metadata.draft, fileName);
   const revisions = metadata.revisions ? parseArticleRevisions(metadata.revisions, fileName) : [];
   const updatedAt = revisions.length
     ? reconcileArticleRevisionDate({
@@ -78,7 +80,7 @@ const parseArticle = async (fileName) => {
     tags: parseTags(metadata.tags || ''),
     summary: metadata.summary || metadata.description || '',
     revisions,
-    status: metadata.draft === 'true' ? 'draft' : 'published',
+    status: draft ? 'draft' : 'published',
   };
 };
 

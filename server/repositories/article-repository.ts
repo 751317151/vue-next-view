@@ -1,6 +1,5 @@
 import { listContentArticles } from '../utils/content-articles';
-import { publicArticles, type PublicArticleRecord } from '../utils/public-articles';
-import { renderMarkdown } from '../utils/markdown';
+import type { PublicArticleRecord } from '../utils/public-articles';
 import { articleSummary } from '../utils/article-summary';
 import { listD1Articles } from './d1-article-store';
 
@@ -13,8 +12,8 @@ const requestArticles = new WeakMap<object, Promise<PublicArticleRecord[]>>();
 
 /**
  * Reads published articles from D1 when the production content binding exists.
- * Local Markdown assets serve as the no-database source; seeded records remain
- * a final fallback for fresh clones with no article files.
+ * Local Markdown assets serve as the no-database source. An empty publication
+ * stays empty, including when every file is a draft or has a future date.
  *
  * `summary` 在这里统一补上：frontmatter 写了就用写的，没写就从正文首段提取。
  * 放在仓库层是为了让列表、详情、RSS、llms.txt 读到同一份摘要，
@@ -39,14 +38,7 @@ export const articleRepository: ArticleRepository = {
 };
 
 const loadArticles = async (event?: { context?: Record<string, unknown> }) => {
-    const databaseArticles = await listD1Articles(event);
-    const contentArticles = databaseArticles ?? await listContentArticles();
-    const source = databaseArticles === null && contentArticles.length === 0
-      ? publicArticles().map((article) => ({
-        ...article,
-        content: article.articleContent,
-        contentHtml: renderMarkdown(article.articleContent),
-      }))
-      : contentArticles;
+  const databaseArticles = await listD1Articles(event);
+  const source = databaseArticles ?? await listContentArticles();
   return source.map((article) => ({ ...article, summary: articleSummary(article) }));
 };

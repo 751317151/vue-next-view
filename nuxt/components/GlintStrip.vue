@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { PublicGlint } from '../types/public';
 import { prefersReducedMotion } from '../utils/motion';
+import { linkedGlintSlug } from '../utils/glint-hash';
 
 const props = withDefaults(defineProps<{
   glints: PublicGlint[];
@@ -11,6 +12,7 @@ const props = withDefaults(defineProps<{
 });
 
 const openedSlug = ref('');
+const route = useRoute();
 const visible = computed(() => props.glints.slice(0, props.limit));
 
 const toggle = (slug: string) => {
@@ -23,16 +25,8 @@ const toggle = (slug: string) => {
  */
 const openFromHash = () => {
   if (typeof window === 'undefined') return;
-  const raw = window.location.hash.replace(/^#/, '');
-  if (!raw) return;
-
-  let slug = raw;
-  try {
-    slug = decodeURIComponent(raw);
-  } catch {
-    // 非法转义只影响匹配，不该让整页脚本报错。
-  }
-  if (!props.glints.some((glint) => glint.slug === slug)) return;
+  const slug = linkedGlintSlug(window.location.hash, props.glints);
+  if (!slug) return;
 
   openedSlug.value = slug;
   nextTick(() => {
@@ -40,14 +34,10 @@ const openFromHash = () => {
   });
 };
 
-onMounted(() => {
-  openFromHash();
-  window.addEventListener('hashchange', openFromHash);
-});
-
-onBeforeUnmount(() => {
-  window.removeEventListener('hashchange', openFromHash);
-});
+onMounted(openFromHash);
+// Vue Router can change a fragment with pushState, without native hashchange.
+// Scoped watchers cover those links and dispose automatically with the strip.
+watch([() => route.hash, () => props.glints], openFromHash, { flush: 'post' });
 
 /** 日期只显示「11 月 18 日」：年份在微光这种短记录里是噪音。 */
 const dayLabel = (value: string) => {
