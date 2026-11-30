@@ -54,6 +54,15 @@ locate the matching paper after hydration, including router-only navigation and
 history, while unknown fragments preserve the manually chosen view. Focused
 verification is recorded in `docs/qa/2026-11-30-content-identity.md`.
 
+The search office now pages the complete matching publication through
+`/api/search/page`, keeping true type counts and global recent sorting even
+beyond 40 matches. Its 12-clue paper dossiers retain native GET navigation,
+runtime SSR, explicit retry, cancellable filter changes and owned keyboard
+focus. The compass keeps the original bounded array endpoint. Real local
+Worker/D1, browser and crawler verification is scoped in
+`docs/qa/2026-11-30-search-dossier.md`; `npm run smoke:search` reruns the isolated
+47-match API/SSR gate.
+
 ## Next slices
 
 1. Continue testing fixed controls against newly added content and real mobile selection behavior. ReadingPocket and the article selection toolbar now have focused collision coverage; this does not establish that every device's native text-selection handles or every future fixed panel avoids all underlying content.

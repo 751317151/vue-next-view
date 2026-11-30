@@ -1,4 +1,22 @@
+import type { SearchOptions } from '../types/search.ts';
+
 export const MAX_SEARCH_LENGTH = 120;
+export const SEARCH_PAGE_SIZE = 12;
+
+/** URL forms and API calls use the first repeated option, just as q does. */
+export const normalizeSearchOptions = (value: { kind?: unknown; sort?: unknown; page?: unknown } = {}): SearchOptions => {
+  const first = (option: unknown) => Array.isArray(option) ? option[0] : option;
+  const kind = first(value.kind);
+  const sort = first(value.sort);
+  const rawPage = first(value.page);
+  const page = typeof rawPage === 'number' ? rawPage
+    : typeof rawPage === 'string' && /^\d+$/.test(rawPage.trim()) ? Number(rawPage.trim()) : 1;
+  return {
+    kind: kind === 'article' || kind === 'glint' ? kind : 'all',
+    sort: sort === 'recent' ? 'recent' : 'relevance',
+    page: Number.isSafeInteger(page) && page > 0 ? page : 1,
+  };
+};
 
 /** Repeated query parameters use the first value, just like the search form. */
 export const normalizeSearchQuery = (value: unknown): string => {

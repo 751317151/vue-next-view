@@ -3,7 +3,7 @@ import { computed } from 'vue';
 import { articleArt, formatDate } from '../utils/article-art';
 import type { PublicSearchResult } from '../types/public';
 
-const props = defineProps<{ result: PublicSearchResult; query: string; index: number }>();
+const props = defineProps<{ result: PublicSearchResult; query: string; index: number; offset?: number }>();
 const art = computed(() => articleArt(props.result));
 const matchLabel = computed(() => ({
   title: '标题里的线索', tags: '标签里的线索', category: '分类里的线索',
@@ -13,7 +13,7 @@ const matchLabel = computed(() => ({
 
 <template>
   <article class="search-slip" :class="{ 'search-slip--glint': result.kind === 'glint' }" :style="{ '--slip-index': Math.min(index, 5) }">
-    <span class="search-slip__number" aria-hidden="true">{{ String(index + 1).padStart(2, '0') }}</span>
+    <span class="search-slip__number" aria-hidden="true">{{ String((offset || 0) + index + 1).padStart(2, '0') }}</span>
     <span class="search-slip__stamp" :style="art.style" aria-hidden="true">{{ result.emoji || art.emoji }}</span>
     <div class="search-slip__body">
       <div class="search-slip__meta">

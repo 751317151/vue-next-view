@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { siteConfig } from '../../src/config/site';
-import { MAX_SEARCH_LENGTH, normalizeSearchQuery, searchTokens } from '../../src/utils/search';
-import type { SearchKind } from '../../src/types/search';
-import type { PublicSearchResult, PublicTag } from '../types/public';
+import { MAX_SEARCH_LENGTH, SEARCH_PAGE_SIZE, normalizeSearchOptions, normalizeSearchQuery, searchTokens } from '../../src/utils/search';
+import type { PublicSearchPage, SearchOptions } from '../../src/types/search';
+import type { PublicTag } from '../types/public';
+import { prefersReducedMotion } from '../utils/motion';
 
 usePublicCanonical('/search');
 const route = useRoute();
@@ -13,47 +14,68 @@ const pending = ref(false);
 const retrying = ref(false);
 const statusRegion = ref<HTMLElement | null>(null);
 const retryButton = ref<HTMLButtonElement | null>(null);
-const selectedKind = computed<'all' | SearchKind>(() => (
-  route.query.kind === 'article' || route.query.kind === 'glint' ? route.query.kind : 'all'
-));
-const sortBy = computed(() => route.query.sort === 'recent' ? 'recent' : 'relevance');
+const options = computed(() => normalizeSearchOptions(route.query));
+const selectedKind = computed(() => options.value.kind);
+const sortBy = computed(() => options.value.sort);
+const requestKey = computed(() => JSON.stringify([query.value, options.value]));
+type SearchPageState = PublicSearchPage & { requestKey: string };
+const pageFocusRequest = ref('');
 
-const { data: results, status, error, refresh } = await useAsyncData<PublicSearchResult[]>(
-  'search-results',
-  (_, { signal }) => query.value
-    ? $fetch<PublicSearchResult[]>('/api/search', { query: { q: query.value }, signal })
-    : Promise.resolve([]),
-  { watch: [query] },
+const { data: resultPage, status, error, refresh } = await useAsyncData<SearchPageState>(
+  'search-result-page',
+  async (_, { signal }) => {
+    const key = requestKey.value;
+    const page = query.value
+      ? await $fetch<PublicSearchPage>('/api/search/page', { query: { q: query.value, ...options.value }, signal, retry: 0 })
+      : { items: [], counts: { all: 0, article: 0, glint: 0 }, total: 0, page: 1, pageSize: SEARCH_PAGE_SIZE, totalPages: 0 };
+    return { ...page, requestKey: key };
+  },
 );
+// Refresh directly so a slow page cannot queue newer clues behind its response.
+watch(requestKey, (key) => {
+  if (pageFocusRequest.value !== key) pageFocusRequest.value = '';
+  void refresh({ dedupe: 'cancel' });
+});
 const { data: tags } = await useAsyncData<PublicTag[]>('search-tags', () => $fetch<PublicTag[]>('/api/tags'));
 
 const isSearching = computed(() => pending.value || retrying.value || status.value === 'pending');
 const hasSearchError = computed(() => Boolean(query.value && (retrying.value || (!isSearching.value && error.value))));
-const showResults = computed(() => Boolean(query.value && !isSearching.value && status.value === 'success'));
-const counts = computed(() => ({
-  all: results.value?.length || 0,
-  article: results.value?.filter((result) => result.kind === 'article').length || 0,
-  glint: results.value?.filter((result) => result.kind === 'glint').length || 0,
-}));
+const showResults = computed(() => Boolean(query.value && !isSearching.value && status.value === 'success' && resultPage.value?.requestKey === requestKey.value));
+const counts = computed(() => resultPage.value?.counts || { all: 0, article: 0, glint: 0 });
+const resultOffset = computed(() => ((resultPage.value?.page || 1) - 1) * SEARCH_PAGE_SIZE);
 const filters = [
   { kind: 'all', label: '全部线索', mark: '✦' },
   { kind: 'article', label: '长文', mark: '▤' },
   { kind: 'glint', label: '微光', mark: '✧' },
 ] as const;
-const visibleResults = computed(() => {
-  const filtered = (results.value || []).filter((result) => selectedKind.value === 'all' || result.kind === selectedKind.value);
-  if (sortBy.value === 'recent') {
-    filtered.sort((left, right) => right.createTime.localeCompare(left.createTime) || left.url.localeCompare(right.url));
-  }
-  return filtered;
-});
+const visibleResults = computed(() => resultPage.value?.items || []);
 const suggestions = computed(() => [...new Set([...(tags.value || []).slice(0, 5).map((tag) => tag.tagName), '猫', '雨'])]);
 const tokens = computed(() => searchTokens(query.value));
 
-const searchLocation = (options: { q?: string; kind?: 'all' | SearchKind; sort?: 'relevance' | 'recent' } = {}) => {
-  const { q = query.value, kind = selectedKind.value, sort = sortBy.value } = options;
-  return { path: '/search', query: { q: q || undefined, kind: kind === 'all' ? undefined : kind, sort: sort === 'recent' ? 'recent' : undefined } };
+const searchLocation = (next: Partial<SearchOptions> & { q?: string } = {}) => {
+  const { q = query.value, kind = selectedKind.value, sort = sortBy.value, page = 1 } = next;
+  return { path: '/search', query: { q: q || undefined, kind: kind === 'all' ? undefined : kind, sort: sort === 'recent' ? 'recent' : undefined, page: page > 1 ? String(page) : undefined } };
 };
+const pageLocation = (page: number) => searchLocation({ page });
+const requestPageFocus = (page: number) => {
+  pageFocusRequest.value = JSON.stringify([query.value, { ...options.value, page }]);
+};
+
+// A paper link may disappear during loading. Return keyboard readers to the
+// receipt after completion, unless they have moved to another control meanwhile.
+watch([status, isSearching, resultPage], async () => {
+  const key = pageFocusRequest.value;
+  if (!key || key !== requestKey.value || isSearching.value || !['success', 'error'].includes(status.value)) return;
+  if (status.value === 'success' && resultPage.value?.requestKey !== key) return;
+  pageFocusRequest.value = '';
+  await nextTick();
+  if (requestKey.value !== key) return;
+  const active = document.activeElement;
+  if (active && active !== document.body && active !== document.documentElement && !active.closest('.search-dossier')) return;
+  const target = error.value ? retryButton.value : statusRegion.value;
+  target?.focus({ preventScroll: true });
+  target?.scrollIntoView({ block: 'start', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+}, { flush: 'post' });
 
 watch(query, (value) => { searchInput.value = value; });
 
@@ -75,7 +97,7 @@ const retrySearch = async () => {
 const submitSearch = async () => {
   const next = normalizeSearchQuery(searchInput.value);
   searchInput.value = next;
-  if (next === query.value) {
+  if (next === query.value && (options.value.page === 1 || error.value)) {
     if (error.value) await retrySearch();
     return;
   }
@@ -166,7 +188,7 @@ useSeoMeta({
             <template v-if="hasSearchError"><strong>星云遮住了信号</strong><p>{{ retrying ? '正在重新连接…' : '搜索暂时连不上，稍等片刻再试。' }}</p></template>
             <p v-else-if="isSearching" class="search-loading"><span class="search-loading__star" aria-hidden="true">✦</span>正在翻找「{{ pending ? searchInput : query }}」的线索…</p>
             <p v-else-if="showResults" class="search-status__count">
-              <template v-if="visibleResults.length">为「{{ query }}」找到 <strong>{{ visibleResults.length }}</strong> {{ selectedKind === 'article' ? '篇长文' : selectedKind === 'glint' ? '束微光' : '条线索' }}</template>
+              <template v-if="visibleResults.length">为「{{ query }}」找到 <strong>{{ resultPage?.total }}</strong> {{ selectedKind === 'article' ? '篇长文' : selectedKind === 'glint' ? '束微光' : '条线索' }}<span v-if="(resultPage?.totalPages || 0) > 1" class="search-status__page"> · 第 {{ resultPage?.page }} 页</span></template>
               <template v-else>还没有找到与「{{ query }}」有关的{{ selectedKind === 'article' ? '长文' : selectedKind === 'glint' ? '微光' : '线索' }}。</template>
             </p>
           </div>
@@ -175,7 +197,7 @@ useSeoMeta({
 
         <div :aria-busy="isSearching">
           <TransitionGroup v-if="showResults && visibleResults.length" name="search-line" tag="div" class="search-office__results">
-            <SearchResultSlip v-for="(result, index) in visibleResults" :key="`${result.kind}:${result.slug}`" :result="result" :query="query" :index="index" />
+            <SearchResultSlip v-for="(result, index) in visibleResults" :key="`${result.kind}:${result.slug}`" :result="result" :query="query" :index="index" :offset="resultOffset" />
           </TransitionGroup>
 
           <div v-else-if="showResults" class="search-empty">
@@ -195,7 +217,7 @@ useSeoMeta({
             <span class="search-start__note">每一个词后面，都住着一段小小的生活。</span>
           </section>
         </div>
-        <p v-if="showResults && counts.all === 40" class="search-office__limit">这里先放下相关度最高的 40 条线索；加一个词，可以再找得近一点。</p>
+        <SearchDossierPager v-if="showResults && resultPage && visibleResults.length" :page="resultPage" :location="pageLocation" @navigate="requestPageFocus" />
       </div>
 
       <aside class="search-guide" aria-labelledby="search-guide-title">
@@ -313,7 +335,6 @@ useSeoMeta({
 .search-empty p { color: var(--bs-ink-soft); font-size: .87rem; line-height: 1.9; }
 .search-empty__reset { display: inline-flex; align-items: center; gap: .5rem; min-height: 44px; color: var(--bs-link); font-size: .86rem; }
 .search-empty .search-suggestions { justify-content: center; }
-.search-office__limit { margin-top: 1rem; color: var(--bs-ink-soft); font-size: .75rem; line-height: 1.8; }
 .search-office :is(a, button):focus-visible, .search-status:focus-visible { outline: 2px solid var(--bs-link); outline-offset: 4px; }
 @keyframes search-spin { 0%, 100% { transform: rotate(-12deg) scale(1); } 50% { transform: rotate(60deg) scale(1.2); } }
 @keyframes search-blink { 0%, 40%, 70%, 100% { transform: scaleY(1); } 55% { transform: scaleY(.1); } }
