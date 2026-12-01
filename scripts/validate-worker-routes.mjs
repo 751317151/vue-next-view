@@ -255,7 +255,19 @@ try {
           errors.push(route + ': missing BlogPosting JSON-LD');
         }
         if (route.startsWith('/article/')) {
+          const social = tags(text, 'meta').map(attributes);
+          const ogUrl = social.find((attrs) => attrs.property === 'og:url')?.content;
+          const ogImage = decodeXml(social.find((attrs) => attrs.property === 'og:image')?.content || '');
+          const twitterImage = decodeXml(social.find((attrs) => attrs.name === 'twitter:image')?.content || '');
+          if (ogUrl !== location.href) errors.push(route + ': og:url does not match sitemap URL');
+          if (!ogImage || twitterImage !== ogImage) errors.push(route + ': social image identities disagree');
           for (const article of jsonLdNodes(text).filter((node) => hasType(node, 'BlogPosting'))) {
+            if (article.mainEntityOfPage?.['@id'] !== location.href) {
+              errors.push(route + ': BlogPosting identity does not match sitemap URL');
+            }
+            if (!Array.isArray(article.image) || article.image[0] !== ogImage) {
+              errors.push(route + ': BlogPosting image does not match social image');
+            }
             if (!Array.isArray(article.hasPart) || !article.hasPart.length) continue;
             const revisionIds = new Set(tags(text, 'li').map(attributes).map((attrs) => attrs.id));
             if (article.dateModified !== article.hasPart[0].dateModified) {

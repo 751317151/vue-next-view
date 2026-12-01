@@ -35,7 +35,7 @@
     "test:comments": "node --experimental-sqlite node_modules/vite-node/dist/cli.mjs tests/comments.test.mjs && vite-node tests/request-body.test.mjs",
     "test:markdown": "node --experimental-strip-types --test tests/markdown.test.mjs",
     "test:search": "node --experimental-strip-types --test tests/search.test.mjs && node --test tests/search-page.test.mjs",
-    "test:articles": "node --experimental-strip-types --test tests/article-revisions.test.mjs tests/related-articles.test.mjs tests/article-collection.test.mjs",
+    "test:articles": "node --experimental-strip-types --test tests/article-revisions.test.mjs tests/related-articles.test.mjs tests/article-collection.test.mjs && vite-node tests/article-seo.test.mjs",
     "test:motion": "node --experimental-strip-types --test tests/motion.test.mjs",
     "test:excerpts": "node --experimental-strip-types --test tests/excerpts.test.mjs tests/excerpt-position.test.mjs",
     "test:desk": "node --experimental-strip-types --test tests/desk-backup.test.mjs tests/reading-storage.test.mjs",

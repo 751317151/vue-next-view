@@ -63,6 +63,12 @@ Worker/D1, browser and crawler verification is scoped in
 `docs/qa/2026-11-30-search-dossier.md`; `npm run smoke:search` reruns the isolated
 47-match API/SSR gate.
 
+Article canonical, sharing and structured-data identities now resolve through
+one public origin, including a configured trailing slash. Composable tests
+compare the real sitemap/RSS handlers, and the Worker crawler gate also checks
+Open Graph, BlogPosting and social-image identity. Verification is recorded in
+`docs/qa/2026-12-01-article-canonical.md`.
+
 ## Next slices
 
 1. Continue testing fixed controls against newly added content and real mobile selection behavior. ReadingPocket and the article selection toolbar now have focused collision coverage; this does not establish that every device's native text-selection handles or every future fixed panel avoids all underlying content.

@@ -7,7 +7,7 @@ const DEFAULT_SOCIAL_IMAGE = '/bg1.jpg';
 export const useArticleSeo = (article: SeoArticleInput) => {
   const requestUrl = useRequestURL();
   const runtimeConfig = useRuntimeConfig();
-  const origin = String(runtimeConfig.public.siteUrl || '').replace(/\/$/, '') || requestUrl.origin;
+  const origin = String(runtimeConfig.public.siteUrl || '').replace(/\/+$/, '') || requestUrl.origin;
 
   // Resolve the social image first: JSON-LD `image` and `og:image` must point at
   // the same absolute URL, otherwise rich results and share cards disagree.
@@ -22,7 +22,10 @@ export const useArticleSeo = (article: SeoArticleInput) => {
   const seo = buildArticleSeo({
     ...article,
     image,
-    url: article.url || new URL(requestUrl.pathname, requestUrl.origin).toString(),
+    // Pages pass paths so every public identity shares one configured origin,
+    // even when SSR runs on localhost or a temporary preview deployment.
+    url: new URL(article.url || requestUrl.pathname, origin).toString(),
+    categoryUrl: article.categoryUrl ? new URL(article.categoryUrl, origin).toString() : undefined,
   }, siteConfig.name);
 
   useSeoMeta({

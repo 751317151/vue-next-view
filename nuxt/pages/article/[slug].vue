@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { siteConfig, getSiteUrl } from '../../../src/config/site';
+import { siteConfig } from '../../../src/config/site';
 import { articleArt, formatDate, readingMinutes } from '../../utils/article-art';
 import type { PublicArticle } from '../../types/public';
 import { prefersReducedMotion } from '../../utils/motion';
@@ -7,8 +7,6 @@ import { getContentPageError } from '../../utils/content-page-error';
 
 const route = useRoute();
 const slug = String(route.params.slug || '');
-const runtimeConfig = useRuntimeConfig();
-const siteUrl = runtimeConfig.public.siteUrl || useRequestURL().origin || getSiteUrl();
 
 if (!slug) {
   throw createError(getContentPageError(undefined, { resource: 'article' }));
@@ -68,13 +66,13 @@ const articleSeo = {
   title: articleData.articleTitle,
   // 优先用后端统一算好的摘要；没有才退回正文，交给下游截断。
   description: articleData.summary || articleData.articleContent,
-  url: `${siteUrl || ''}/article/${encodeURIComponent(articleData.slug || slug)}`,
+  url: `/article/${encodeURIComponent(articleData.slug || slug)}`,
   image: articleData.articleCover,
   publishedAt: articleData.createTime,
   updatedAt: articleData.updateTime,
   revisions: articleData.revisions,
   category: articleData.category,
-  categoryUrl: categoryHref.value ? `${siteUrl || ''}${categoryHref.value}` : undefined,
+  categoryUrl: categoryHref.value || undefined,
   tags: articleData.tags,
   author: siteConfig.author,
 };
@@ -177,10 +175,7 @@ const onSpyScroll = () => {
 };
 
 /** The sharing island owns clipboard, native sharing and local card previews. */
-const articleUrl = computed(() => {
-  const base = (siteUrl || '').replace(/\/$/, '');
-  return base + '/article/' + encodeURIComponent(articleData.slug || slug);
-});
+const articleUrl = computed(() => seo.canonical);
 useArticleBodyActions(bodyEl);
 
 const jumpToHeading = (id: string) => {
