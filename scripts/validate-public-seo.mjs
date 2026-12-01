@@ -12,8 +12,34 @@ import path from 'node:path';
  */
 const root = process.cwd();
 const dir = path.resolve(process.env.SEO_DIR || path.join(root, 'dist'));
+let runtimeBase = null;
+if (process.env.SEO_BASE_URL) {
+  try {
+    runtimeBase = new URL(process.env.SEO_BASE_URL);
+    if (!['http:', 'https:'].includes(runtimeBase.protocol) || runtimeBase.username || runtimeBase.password
+      || runtimeBase.pathname !== '/' || runtimeBase.search || runtimeBase.hash) {
+      throw new Error('use an HTTP(S) origin without credentials, path, query, or hash');
+    }
+  } catch (error) {
+    console.error('Public SEO validation failed: invalid SEO_BASE_URL (' + error.message + ').');
+    process.exit(1);
+  }
+}
+
+const readRuntime = async (pathname) => {
+  const target = new URL(pathname, runtimeBase);
+  if (target.origin !== runtimeBase.origin) throw new Error('SEO requests must stay on SEO_BASE_URL.');
+  const response = await fetch(target, {
+    redirect: 'error',
+    headers: { 'user-agent': 'BlackStar-Public-SEO-Check/1.0' },
+    signal: AbortSignal.timeout(20_000),
+  });
+  if (!response.ok) throw new Error(pathname + ' returned HTTP ' + response.status + ' from SEO_BASE_URL.');
+  return response.text();
+};
 
 const read = async (file) => {
+  if (runtimeBase) return readRuntime('/' + file);
   try {
     return await fs.readFile(path.join(dir, file), 'utf8');
   } catch {
@@ -228,49 +254,58 @@ if (unencoded.length) {
 
 // 文章页是 GEO 的主入口：抽查构建产物里的一篇文章，确认文章级 Open Graph
 // 真的落在了 HTML 里，而不是只在浏览器水合后才存在（爬虫看不到后者）。
-const articleDir = path.join(dir, 'article');
-let articleFiles = [];
+const detailSample = async (prefix) => {
+  if (runtimeBase) {
+    const loc = sitemapLocs.find((value) => {
+      try { return new URL(value).pathname.startsWith(prefix + '/'); } catch { return false; }
+    });
+    if (!loc) return null;
+    const pathname = new URL(loc).pathname;
+    return { label: pathname, html: await readRuntime(pathname) };
+  }
+  const detailDir = path.join(dir, prefix.slice(1));
+  let entries;
+  try {
+    entries = await fs.readdir(detailDir, { withFileTypes: true });
+  } catch (error) {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  }
+  // SWR detail routes may intentionally have no static HTML. In HTTP mode,
+  // sitemap detail URLs above are always fetched and cannot silently be skipped.
+  const entry = entries.find((value) => value.isDirectory());
+  if (!entry) return null;
+  const file = path.join(detailDir, entry.name, 'index.html');
+  return { label: path.relative(dir, file), html: await fs.readFile(file, 'utf8') };
+};
+let articleSample;
+let glintSample;
 try {
-  articleFiles = (await fs.readdir(articleDir, { withFileTypes: true }))
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => path.join(articleDir, entry.name, 'index.html'));
-} catch {
-  articleFiles = [];
+  [articleSample, glintSample] = await Promise.all([detailSample('/article'), detailSample('/glints')]);
+} catch (error) {
+  errors.push('Unable to read a public detail sample: ' + error.message);
 }
-// SWR 路由可能不预渲染文章页；那种情况下无法从静态产物取证，跳过而不是误报。
-if (articleFiles.length) {
-  const sample = articleFiles[0];
-  const html = await fs.readFile(sample, 'utf8');
+if (articleSample) {
+  const { label, html } = articleSample;
   const requiredArticleMeta = ['article:published_time', 'article:section', 'og:image:alt'];
   const missing = requiredArticleMeta.filter((property) => !new RegExp(`property="${property}"`).test(html));
   if (missing.length) {
-    errors.push(`${path.relative(dir, sample)} is missing article Open Graph metadata: ${missing.join(', ')}`);
+    errors.push(`${label} is missing article Open Graph metadata: ${missing.join(', ')}`);
   }
   // 同名 meta 重复会让分享卡片的标题/描述互相覆盖。
   for (const property of ['og:title', 'og:image', 'article:published_time']) {
     const count = [...html.matchAll(new RegExp(`property="${property}"`, 'g'))].length;
-    if (count > 1) errors.push(`${path.relative(dir, sample)} repeats ${property} ${count} times`);
+    if (count > 1) errors.push(`${label} repeats ${property} ${count} times`);
   }
 }
 
 // SWR 路由可能不预渲染微光详情；如果构建产物里存在详情页，则必须能直接从
 // HTML 识别为一条独立的 SocialMediaPosting。预渲染页不存在时仍有运行时
 // 详情路由，不能把“没生成静态文件”误判成“页面缺少结构化数据”。
-const glintDir = path.join(dir, 'glints');
-let glintFiles = [];
-try {
-  const entries = await fs.readdir(glintDir, { withFileTypes: true });
-  glintFiles = entries
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => path.join(glintDir, entry.name, 'index.html'));
-} catch {
-  glintFiles = [];
-}
-if (glintFiles.length) {
-  const sample = glintFiles[0];
-  const html = await fs.readFile(sample, 'utf8');
+if (glintSample) {
+  const { label, html } = glintSample;
   if (!/"@type"\s*:\s*"SocialMediaPosting"/.test(html)) {
-    errors.push(`${path.relative(dir, sample)} is missing SocialMediaPosting structured data`);
+    errors.push(`${label} is missing SocialMediaPosting structured data`);
   }
 }
 
@@ -279,5 +314,6 @@ if (errors.length) {
   errors.forEach((error) => console.error(`- ${error}`));
   process.exitCode = 1;
 } else {
-  console.log(`Public SEO artifacts in ${path.relative(root, dir) || '.'} look deployable (${sitemapLocs.length} sitemap URLs).`);
+  const source = runtimeBase ? runtimeBase.origin : path.relative(root, dir) || '.';
+  console.log(`Public SEO artifacts in ${source} look deployable (${sitemapLocs.length} sitemap URLs; ${runtimeBase ? 'HTTP runtime' : 'filesystem'} mode).`);
 }

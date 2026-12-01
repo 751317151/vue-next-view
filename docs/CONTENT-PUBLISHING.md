@@ -69,6 +69,29 @@ summary: 风把水面吹成一页一页的银子。
 公开查询仍同时检查状态与日期。删除 Markdown 文件不会自动删除数据库已有记录。
 不要为这次修复新建或切换内容数据库；微光继续使用文件内容源。
 
+## 关于页的创作年轮
+
+`/about` 的数量小票、年轮和 ProfilePage 中的 Dataset 共用 `/api/growth` 返回的
+同一份轻量快照，包含明确的 UTC 记录时间。正文字数沿用站内阅读估算口径：文章
+Markdown 正文去掉空白后的 UTF-16 字符数，含标点和 Markdown 标记，不计微光正文。
+快照只发送时间线所需元数据，不发送文章或微光正文、HTML、摘要。
+
+默认 Markdown 模式仍预渲染关于页，记录时间是构建时读取快照的时间；页面上的
+“重新看看”会请求当前 Worker 的快照，不会读取本地尚未部署的 Markdown 文件。
+文件和微光的发布、撤回及定时日期生效仍需重新构建部署。
+
+可选 D1 模式（构建时 `NUXT_CONTENT_SOURCE=d1` 且运行时已绑定 `BLOG_CONTENT_DB`）
+明确禁止 `/about` 预渲染和缓存；`/api/growth` 直接读取仓库，返回 `no-store`，不经过
+文章列表 API 的 300 秒缓存。数据库文章发布、撤回后，下次请求关于页即可更新统计
+与 Dataset，不需要重建。只有微光时年轮也会保留；没有任何公开内容时显示真实空态；
+读取失败时保留作者介绍，隐藏统计和 Dataset，提供重试，不会把失败当作零条内容。
+
+本地回归可先设 `NUXT_CONTENT_SOURCE=d1` 构建，运行 `npm run validate:rendered` 和
+`npm run smoke:growth`。后者自动创建临时本地 D1，在同一个 Worker 中验证发布、
+撤回、仅微光、读取失败及修复，并以 HTTP 检查 SEO 输出；所有 SQL 固定使用 `--local`。
+默认 `npm run validate:seo` 检查构建文件；`SEO_BASE_URL=http://127.0.0.1:<port>`
+可显式检查运行中的 Worker，避免用不存在的静态 crawler 文件验证 D1 构建。
+
 ## 发布前后检查
 
 1. 运行 `npm run test:content` 和 `npm run test:feed`，检查发布边界、D1 导出和永久身份。

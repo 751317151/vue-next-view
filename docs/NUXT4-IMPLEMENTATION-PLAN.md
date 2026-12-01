@@ -69,6 +69,15 @@ compare the real sitemap/RSS handlers, and the Worker crawler gate also checks
 Open Graph, BlogPosting and social-image identity. Verification is recorded in
 `docs/qa/2026-12-01-article-canonical.md`.
 
+The about-page creation rings now use one metadata-only public snapshot for
+their visible counts, UTC receipt and reactive ProfilePage Dataset. File mode
+retains prerendering; optional D1 mode explicitly keeps about runtime-only and
+uncached, bypassing the article API cache after publication and withdrawal.
+Glint-only, genuinely empty and unavailable states remain distinct, with a
+native GET retry and motion-aware paper interaction. Authoring and cache
+semantics are recorded in `docs/CONTENT-PUBLISHING.md`; isolated D1, browser and
+visual evidence is scoped in `docs/qa/2026-12-01-growth.md`.
+
 ## Next slices
 
 1. Continue testing fixed controls against newly added content and real mobile selection behavior. ReadingPocket and the article selection toolbar now have focused collision coverage; this does not establish that every device's native text-selection handles or every future fixed panel avoids all underlying content.

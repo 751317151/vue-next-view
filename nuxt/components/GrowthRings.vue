@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import type { PublicArticleListItem, PublicGlint } from '../types/public';
+import type { GrowthArticle, GrowthGlint } from '../../src/types/growth';
+import { growthTotals } from '../../src/utils/growth';
 
 const props = defineProps<{
-  articles: PublicArticleListItem[];
-  glints: PublicGlint[];
+  articles: GrowthArticle[];
+  glints: GrowthGlint[];
 }>();
 
 const MONTHS = ['一月', '二月', '三月', '四月', '五月', '六月', '七月', '八月', '九月', '十月', '十一月', '十二月'];
@@ -12,8 +13,8 @@ const YEAR_TONES = ['var(--bs-peach)', 'var(--bs-mint)', 'var(--bs-lilac)', 'var
 interface MonthBucket {
   key: string;
   label: string;
-  articles: PublicArticleListItem[];
-  glints: PublicGlint[];
+  articles: GrowthArticle[];
+  glints: GrowthGlint[];
   total: number;
 }
 
@@ -22,12 +23,7 @@ const parseDate = (value?: string) => {
   return match ? { year: Number(match[1]), month: Number(match[2]) } : null;
 };
 
-const totals = computed(() => ({
-  articles: props.articles.length,
-  glints: props.glints.length,
-  words: props.articles.reduce((sum, article) => sum + article.wordCount, 0),
-  categories: new Set(props.articles.map((article) => article.category).filter(Boolean)).size,
-}));
+const totals = computed(() => growthTotals(props.articles, props.glints));
 
 /**
  * 年轮以年为圈、以月为刻度：同一个月里的文章和微光并排站好，
@@ -86,7 +82,7 @@ const milestones = computed(() => {
       label: '第一颗种子',
       value: earliest.articleTitle,
       note: earliest.createTime,
-      to: `/article/${earliest.slug}`,
+      to: `/article/${encodeURIComponent(earliest.slug)}`,
     },
     latestGlint && {
       emoji: '🕯️',
@@ -141,7 +137,7 @@ const milestones = computed(() => {
             <span class="growth__month-count">{{ month.total }}</span>
             <ul class="growth__entries">
               <li v-for="article in month.articles" :key="`a-${article.id}`">
-                <NuxtLink :to="`/article/${article.slug}`">
+                <NuxtLink :to="`/article/${encodeURIComponent(article.slug)}`">
                   <span aria-hidden="true">📖</span>{{ article.articleTitle }}
                 </NuxtLink>
               </li>

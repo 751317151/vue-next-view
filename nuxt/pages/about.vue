@@ -1,21 +1,37 @@
 <script setup lang="ts">
 import { siteConfig } from '../../src/config/site';
-import type { PublicArticleListItem, PublicGlint } from '../types/public';
+import type { PublicGrowthSnapshot } from '../../src/types/growth';
+import { growthTotals } from '../../src/utils/growth';
 
-const [{ data: articles }, { data: glints }] = await Promise.all([
-  useAsyncData<PublicArticleListItem[]>('about-articles', () => $fetch<PublicArticleListItem[]>('/api/articles')),
-  useAsyncData<PublicGlint[]>('about-glints', () => $fetch<PublicGlint[]>('/api/glints')),
-]);
+const { data: snapshot, error, status, refresh } = await useAsyncData<PublicGrowthSnapshot>(
+  'about-growth',
+  () => $fetch<PublicGrowthSnapshot>('/api/growth', { retry: 0 }),
+);
+const hasSnapshot = computed(() => Boolean(snapshot.value) && !error.value);
+const totals = computed(() => growthTotals(
+  hasSnapshot.value ? snapshot.value!.articles : [],
+  hasSnapshot.value ? snapshot.value!.glints : [],
+));
+const capturedTime = computed(() => snapshot.value?.capturedAt.slice(0, 16).replace('T', ' '));
 
-const grown = computed(() => (articles.value || []).length + (glints.value || []).length);
-const writtenWords = computed(() => (articles.value || [])
-  .reduce((sum, article) => sum + article.wordCount, 0));
+const refreshGrowth = async (event: SubmitEvent) => {
+  if (status.value === 'pending') return;
+  const button = event.submitter as HTMLButtonElement | null;
+  const ownedFocus = button === document.activeElement;
+  await refresh({ dedupe: 'cancel' });
+  await nextTick();
+  // A completed request must not steal focus after navigation or a reader's move.
+  if (ownedFocus && button?.isConnected
+    && (document.activeElement === document.body || document.activeElement === button)) {
+    button.focus({ preventScroll: true });
+  }
+};
 
 usePageSeo({
   path: '/about',
   title: `关于 | ${siteConfig.name}`,
   description: '认识 BlackStar，以及这个博客为什么存在。',
-  jsonLd: {
+  jsonLd: () => ({
     '@context': 'https://schema.org',
     '@type': 'ProfilePage',
     name: `关于 ${siteConfig.author} | ${siteConfig.name}`,
@@ -30,18 +46,23 @@ usePageSeo({
       knowsAbout: ['Vue 3', 'TypeScript', 'Nuxt 4', 'Vite', 'Node.js', 'Spring Boot'],
     },
     // 给生成式引擎一组可直接引用的真实创作统计，而不是让人从图表里猜。
-    ...(grown.value
+    ...(hasSnapshot.value
       ? {
         subjectOf: {
           '@type': 'Dataset',
           name: `${siteConfig.name}的创作年轮`,
-          description: `截至 ${new Date().toISOString().slice(0, 10)}，站内共有 ${articles.value?.length || 0} 篇文章、${glints.value?.length || 0} 则微光，累计约 ${Math.round(writtenWords.value / 100) / 10} 千字。`,
-          variableMeasured: ['文章数', '微光数', '正文字数'],
+          dateModified: snapshot.value!.capturedAt,
+          description: `截至 ${snapshot.value!.capturedAt.slice(0, 10)}（UTC），站内共有 ${totals.value.articles} 篇文章、${totals.value.glints} 则微光，累计约 ${(totals.value.words / 1000).toFixed(1)} 千字。`,
+          variableMeasured: [
+            { '@type': 'PropertyValue', name: '文章数', value: totals.value.articles },
+            { '@type': 'PropertyValue', name: '微光数', value: totals.value.glints },
+            { '@type': 'PropertyValue', name: '正文字数', value: totals.value.words, description: '文章 Markdown 正文移除空白后的 UTF-16 字符数，含标点和标记；不计微光。' },
+          ],
           creator: { '@type': 'Person', name: siteConfig.author },
         },
       }
       : {}),
-  },
+  }),
 });
 
 const stacks = ['Vue 3', 'TypeScript', 'Nuxt 4', 'Vite', 'Node.js', 'Spring Boot'];
@@ -69,13 +90,36 @@ const values = [
             <NuxtLink to="/subscribe">RSS 订阅 ✉</NuxtLink>
           </div>
         </div>
-        <span v-if="grown" class="about__grown" aria-label="站内已写下内容的数量">
-          <b>{{ grown }}</b>
+        <span v-if="hasSnapshot && totals.total" class="about__grown" aria-label="站内已写下内容的数量">
+          <b>{{ totals.total }}</b>
           <small>颗会发光的小东西</small>
         </span>
       </div>
 
-      <GrowthRings v-if="articles?.length" :articles="articles" :glints="glints || []" />
+      <div class="about__growth">
+        <div :aria-busy="status === 'pending'">
+          <GrowthRings v-if="hasSnapshot && totals.total" :articles="snapshot!.articles" :glints="snapshot!.glints" />
+          <section v-else class="growth-rest" aria-labelledby="growth-title">
+            <span class="growth-rest__seed" :class="{ 'growth-rest__seed--pending': status === 'pending' }" aria-hidden="true">🌱</span>
+            <div>
+              <h2 id="growth-title">{{ error ? '小树的年轮暂时合上了' : '第一圈年轮，留给下一次灵感' }}</h2>
+              <p>{{ error ? '这次没能读到创作记录。等一会儿再展开看看，小树没有把它们忘掉。' : '还没有公开的文章或微光，第一颗种子可以慢慢写。' }}</p>
+            </div>
+          </section>
+        </div>
+        <div class="growth-receipt">
+          <p id="growth-status" role="status" aria-live="polite" aria-atomic="true">
+            <template v-if="status === 'pending'">小树正在数年轮… </template>
+            <template v-else-if="error">创作记录暂时未能展开，可以再试一次。</template>
+            <template v-if="hasSnapshot">这份年轮记录于 <time :datetime="snapshot!.capturedAt">{{ capturedTime }}</time> · UTC</template>
+          </p>
+          <form action="/about#growth-title" method="get" @submit.prevent="refreshGrowth">
+            <button class="growth-receipt__retry" type="submit" :disabled="status === 'pending'" aria-describedby="growth-status">
+              <span aria-hidden="true">↻</span>{{ status === 'pending' ? '正在翻看…' : error ? '再展开一次' : '重新看看' }}
+            </button>
+          </form>
+        </div>
+      </div>
 
       <section class="about__values" aria-label="写作理念">
         <h2 class="about__section-title">写在每一页之前</h2>
@@ -120,6 +164,24 @@ const values = [
 
 .about__section-title { margin: 0 0 .6rem; color: var(--bs-ink); font-size: 1rem; }
 
+.about__growth { display: grid; gap: .65rem; min-width: 0; }
+.growth-rest { display: flex; align-items: center; gap: 1rem; padding: 1.3rem; border: 1px dashed var(--bs-border-accent); border-radius: 1.35rem 1.5rem 1.3rem 1.4rem; background: var(--bs-paper-strong); box-shadow: var(--bs-shadow-soft); animation: growth-unfold var(--bs-dur-slow) var(--bs-ease-pop) both; }
+.growth-rest__seed { display: grid; place-items: center; flex: 0 0 auto; width: 3rem; height: 3rem; border: 1px solid var(--bs-border); border-radius: 46% 54% 52% 48%; background: var(--bs-tint-yellow); font-size: 1.7rem; transform: rotate(-6deg); }
+.growth-rest__seed--pending { animation: growth-sway var(--bs-dur-drift) var(--bs-ease-breathe) infinite alternate; }
+.growth-rest h2 { margin: 0; color: var(--bs-ink); font-size: 1.08rem; }
+.growth-rest p { margin: .5rem 0 0; color: var(--bs-ink-soft); font-size: .88rem; line-height: 1.8; }
+.growth-receipt { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .45rem .8rem; padding: 0 .3rem; }
+.growth-receipt p { flex: 1 1 15rem; margin: 0; color: var(--bs-ink-soft); font-size: .72rem; line-height: 1.8; }
+.growth-receipt time { color: var(--bs-ink-soft); font-variant-numeric: tabular-nums; }
+.growth-receipt__retry { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-height: 44px; padding: .45rem .85rem; border: 1px dashed var(--bs-border-accent); border-radius: 1rem .7rem .9rem .75rem; background: var(--bs-tint-lilac); color: var(--bs-ink-body); font: inherit; font-size: .8rem; cursor: pointer; transition: transform var(--bs-dur-quick) var(--bs-ease-pop), background var(--bs-dur-quick) ease; }
+.growth-receipt__retry span { font-size: 1.1rem; transition: transform var(--bs-dur-base) var(--bs-ease-pop); }
+.growth-receipt__retry:hover:enabled { background: var(--bs-tint-yellow); transform: translateY(-2px) rotate(-1deg); }
+.growth-receipt__retry:hover:enabled span { transform: rotate(-35deg); }
+.growth-receipt__retry:focus-visible { outline: 2px solid var(--bs-link); outline-offset: 3px; }
+.growth-receipt__retry:disabled { cursor: progress; }
+@keyframes growth-unfold { from { opacity: .5; transform: translateY(5px) rotate(-.4deg); } to { opacity: 1; transform: none; } }
+@keyframes growth-sway { from { transform: rotate(-6deg); } to { transform: rotate(6deg); } }
+
 .about__values { display: grid; gap: .7rem; }
 .about__values .about__section-title { margin-bottom: 0; }
 .about__value { display: flex; gap: .7rem; padding: 1rem; border: 1px solid var(--bs-border); border-radius: 1.2rem; background: var(--bs-surface); transition: transform var(--bs-dur-base) var(--bs-ease-pop), background var(--bs-dur-base) ease; }
@@ -136,13 +198,24 @@ const values = [
   .about__profile { grid-template-columns: auto minmax(0, 1fr); align-items: start; }
   .about__avatar { width: 76px; height: 76px; }
   .about__grown { grid-column: 1 / -1; justify-self: start; transform: none; }
+  .growth-rest { align-items: start; gap: .7rem; padding: 1rem; }
+  .growth-rest__seed { width: 2.3rem; height: 2.3rem; font-size: 1.3rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   .about__avatar, .about__value { transition: none; }
   .about__profile:hover .about__avatar, .about__value:hover { transform: none; }
+  .growth-rest, .growth-rest__seed { animation: none; }
+  .growth-receipt__retry, .growth-receipt__retry span { transition: none; }
+  .growth-receipt__retry:hover:enabled, .growth-receipt__retry:hover:enabled span { transform: none; }
 }
 html.bs-reduced-motion .about__avatar,
 html.bs-reduced-motion .about__value { transition: none; }
 html.bs-reduced-motion .about__profile:hover .about__avatar,
 html.bs-reduced-motion .about__value:hover { transform: none; }
+html.bs-reduced-motion .growth-rest,
+html.bs-reduced-motion .growth-rest__seed { animation: none; }
+html.bs-reduced-motion .growth-receipt__retry,
+html.bs-reduced-motion .growth-receipt__retry span { transition: none; }
+html.bs-reduced-motion .growth-receipt__retry:hover:enabled,
+html.bs-reduced-motion .growth-receipt__retry:hover:enabled span { transform: none; }
 </style>

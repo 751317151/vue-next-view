@@ -141,6 +141,11 @@ export default defineNuxtConfig({
     },
   },
   routeRules: {
+    // D1 publication must update the visible timeline and ProfilePage together.
+    '/about': useD1Content
+      ? { prerender: false, cache: false, headers: { 'cache-control': 'no-store' } }
+      : { prerender: true },
+    '/api/growth': { cache: false },
     ...articleBackedRouteRules,
     '/glints/**': { swr: 3600 },
     '/categories/**': { swr: useD1Content ? 300 : 3600 },
@@ -185,7 +190,7 @@ export default defineNuxtConfig({
         ...(!useD1Content ? ['/', '/explore'] : []),
         '/glints',
         '/desk',
-        '/about',
+        ...(!useD1Content ? ['/about'] : []),
         '/friend',
         '/message',
         '/community-guidelines',
