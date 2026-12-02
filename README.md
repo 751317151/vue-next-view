@@ -97,8 +97,10 @@ emoji: 🌇                       # 选填，默认 ✦
 `/friend` 是一本带书脊和姓名封印的「友人帐」：每条友链占一页，悬停时页码会
 翻到那一页；右侧的友链名片可一键复制，方便对方直接把本站加进自己的友人帐。
 
-`/archive` 是统一的长文与微光时光档案：两类内容按日期交错，可按类型筛选、
-按年份速跳；页面上的 `ItemList` 也同时指向文章和微光的永久链接。
+`/archive` 是一本长文与微光交错的「时间胶囊册」：年份邮戳与类型筛选写入 URL，
+刷新、分享和前进后退都能保留选择，每页最多 18 则。原生链接支持无 JavaScript
+翻阅；展开纸页、盖邮戳动效遵循系统与站内偏好。`ItemList` 只描述当前页，以全局
+序号指向永久链接；筛选页 `noindex, follow`，读取失败与真实空态分别处理。
 
 首页三图手势从指针“进入点”起算：从屏幕外直接落在左侧或右侧时先保持中间图，
 只有进入后真实横向移动才逐步揭开侧图；中间图同步轻移，移出后回到中景。
@@ -136,8 +138,10 @@ emoji: 🌇                       # 选填，默认 ✦
 `/api/articles` 返回 `PublicArticleListItem[]`：文章身份、日期、分类与标签，
 以及有界 `summary` / `excerpt`、`wordCount`、`readingMinutes`。它使用显式字段
 白名单，不返回 Markdown 正文、HTML、推荐、相邻文章或修订历史；完整内容由
-`/api/articles/:slug` 获取。首页、归档、分类/标签书架、星图和关于页共用这个
-集合契约，文章变长不会让每个列表页面都下载整篇正文。
+`/api/articles/:slug` 获取。首页、分类/标签书架和星图使用这个集合契约；关于页
+使用 `/api/growth` 元数据快照，归档使用 `/api/archive` 的有界分页投影，均不发送
+完整正文。归档回归运行 `npm run test:archive`；D1 模式构建后可运行
+`npm run smoke:archive` 验证隔离本地数据库上的 API、SSR 和即时发布/撤回。
 
 字数延续原有阅读估算：去掉空白后的 Markdown UTF-16 长度，阅读分钟数为
 `Math.max(1, Math.round(wordCount / 400))`。首页与关于页使用相同口径。
@@ -213,7 +217,7 @@ Runs the Nuxt server on Cloudflare's edge runtime, so `?q=` search, SWR article 
 - Output directory: `dist`
 - Required variable: `NUXT_PUBLIC_SITE_URL=https://your-domain.example`
 
-The Nitro `cloudflare_pages` preset emits `dist/_worker.js` plus `dist/_routes.json`; prerendered pages (home, archive, crawler files) are served statically and everything else is handled by the worker. `wrangler.toml` at the repo root pins `nodejs_compat`.
+The Nitro `cloudflare_pages` preset emits `dist/_worker.js` plus `dist/_routes.json`; prerendered pages (home and crawler files in default Markdown mode) are served statically and everything else is handled by the worker. Archive filters and pagination always use runtime SSR with `no-store`, in both Markdown and D1 modes. `wrangler.toml` at the repo root pins `nodejs_compat`.
 
 The origin is read from the committed `.env`. Nuxt loads that file while
 building — on your machine and on Pages alike — so no dashboard variable is

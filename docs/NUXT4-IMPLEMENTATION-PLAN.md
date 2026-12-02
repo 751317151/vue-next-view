@@ -78,6 +78,16 @@ native GET retry and motion-aware paper interaction. Authoring and cache
 semantics are recorded in `docs/CONTENT-PUBLISHING.md`; isolated D1, browser and
 visual evidence is scoped in `docs/qa/2026-12-01-growth.md`.
 
+The time-capsule archive now uses URL-addressed type/year filters and bounded
+18-entry pages through `/api/archive`. Both Markdown and D1 builds explicitly
+leave archive HTML runtime-only and uncached. Native links retain independent
+facets, refresh/history behavior and no-JavaScript browsing. The page renders
+only current-page clues and global ItemList positions, normalizes canonical
+queries, and keeps filtered facets `noindex, follow`. Warm failure/retry and
+genuine empty states remain distinct. Paper unfolding, year postmarks and
+keyboard focus follow the existing site themes and motion preferences. See
+`docs/qa/2026-12-02-archive.md` for the release verification boundary.
+
 ## Next slices
 
 1. Continue testing fixed controls against newly added content and real mobile selection behavior. ReadingPocket and the article selection toolbar now have focused collision coverage; this does not establish that every device's native text-selection handles or every future fixed panel avoids all underlying content.

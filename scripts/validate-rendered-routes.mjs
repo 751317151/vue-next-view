@@ -16,7 +16,6 @@ const runtimeCollections = new Set(['/', '/about', '/archive', '/categories', '/
 const routes = [
   '/',
   '/about',
-  '/archive',
   '/categories',
   '/community-guidelines',
   '/desk',
@@ -51,15 +50,16 @@ const attribute = (tag, name) => {
 const errors = [];
 const seenTitles = new Map();
 
-// A stale collection file would bypass the Worker after a D1 publication.
-// Require runtime pages to be absent, rather than merely skipping their checks.
-if (d1Mode) {
-  for (const route of runtimeCollections) {
+// Query-addressable archives must always reach the Worker, including builds
+// backed by Markdown. Other collections are runtime-only when D1 is enabled.
+// Require static files to be absent rather than merely skipping their checks.
+{
+  for (const route of d1Mode ? runtimeCollections : ['/archive']) {
     const candidates = route === '/' ? [fileForRoute(route)] : [fileForRoute(route), path.join(dir, route.slice(1) + '.html')];
     for (const file of candidates) {
       try {
         await fs.access(file);
-        errors.push(route + ': D1 runtime route must not have static HTML at ' + path.relative(root, file));
+        errors.push(route + ': runtime route must not have static HTML at ' + path.relative(root, file));
       } catch (error) {
         if (error.code !== 'ENOENT') throw error;
       }
@@ -102,5 +102,5 @@ if (errors.length) {
   for (const error of errors) console.error('- ' + error);
   process.exitCode = 1;
 } else {
-  console.log('Rendered public routes look crawlable (' + routes.length + ' HTML pages checked' + (d1Mode ? '; 6 D1 collection routes verified runtime-only' : '') + ').');
+  console.log('Rendered public routes look crawlable (' + routes.length + ' HTML pages checked' + (d1Mode ? '; 6 D1 collection routes verified runtime-only' : '; archive verified runtime-only') + ').');
 }

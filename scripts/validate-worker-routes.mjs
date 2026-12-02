@@ -202,6 +202,89 @@ const checkArticleCollection = async () => {
   }
 };
 
+const checkArchive = async (publicOrigin) => {
+  const checked = new Set();
+  const check = async (query = '', expectedKind = 'all', expectedYear = '') => {
+    const label = '/archive' + query;
+    const result = await request('/api/archive' + query);
+    if (!result.response.ok) {
+      errors.push('/api/archive' + query + ': returned HTTP ' + result.response.status);
+      return;
+    }
+    if (!/\bno-store\b/i.test(result.response.headers.get('cache-control') || '')) errors.push('/api/archive' + query + ': must be no-store');
+    const archive = JSON.parse(result.text);
+    if (!archive || typeof archive !== 'object' || !Array.isArray(archive.items)
+      || !Array.isArray(archive.years) || !archive.options || !archive.counts) {
+      errors.push('/api/archive' + query + ': expected a public paginated archive');
+      return;
+    }
+    if (archive.pageSize !== 18 || archive.items.length > 18) errors.push(label + ': archive page must be bounded to 18 entries');
+    if (!Number.isSafeInteger(archive.total) || archive.total < 0
+      || archive.totalPages !== Math.ceil(archive.total / 18)
+      || !Number.isSafeInteger(archive.page) || archive.page < 1 || archive.page > (archive.totalPages || 1)
+      || archive.options.page !== archive.page) errors.push(label + ': invalid effective pagination');
+    if (archive.options.kind !== expectedKind || archive.options.year !== expectedYear) errors.push(label + ': query options were not normalized consistently');
+    if (archive.counts.all !== archive.counts.article + archive.counts.glint
+      || archive.total !== archive.counts[expectedKind]) errors.push(label + ': kind counts do not match the selected year');
+    const fields = ['category', 'date', 'emoji', 'id', 'key', 'kind', 'minutes', 'path', 'slug', 'summary', 'title'];
+    const keys = new Set();
+    for (const [index, item] of archive.items.entries()) {
+      const itemLabel = label + ': entry ' + index;
+      if (!item || typeof item !== 'object' || Array.isArray(item)) {
+        errors.push(itemLabel + ' is not an archive summary');
+        continue;
+      }
+      if (JSON.stringify(Object.keys(item).sort()) !== JSON.stringify(fields)) errors.push(itemLabel + ' leaks or omits archive fields');
+      if (!['article', 'glint'].includes(item.kind) || (expectedKind !== 'all' && item.kind !== expectedKind)) errors.push(itemLabel + ' has an incorrect kind');
+      if (!Number.isSafeInteger(item.id) || item.id <= 0) errors.push(itemLabel + ' needs a positive id');
+      for (const field of ['slug', 'title', 'date']) if (typeof item[field] !== 'string' || !item[field]) errors.push(itemLabel + ' is missing ' + field);
+      if (typeof item.summary !== 'string' || [...item.summary].length > 160) errors.push(itemLabel + ' needs a bounded plain-text summary');
+      if (item.path !== (item.kind === 'article' ? '/article/' : '/glints/') + encodeURIComponent(item.slug)) errors.push(itemLabel + ' has a noncanonical detail path');
+      if (item.key !== item.kind + ':' + item.slug || keys.has(item.key)) errors.push(itemLabel + ' has an invalid or repeated key');
+      if (expectedYear && !item.date?.startsWith(expectedYear + '-')) errors.push(itemLabel + ' ignores the selected year');
+      keys.add(item.key);
+    }
+    const response = await request(label);
+    if (!response.response.ok) errors.push(label + ': returned HTTP ' + response.response.status);
+    if (!/\bno-store\b/i.test(response.response.headers.get('cache-control') || '')) errors.push(label + ': must be no-store');
+    const canonicalQuery = new URLSearchParams();
+    if (archive.options.kind !== 'all') canonicalQuery.set('kind', archive.options.kind);
+    if (archive.options.year) canonicalQuery.set('year', archive.options.year);
+    if (archive.page > 1) canonicalQuery.set('page', String(archive.page));
+    const canonical = publicOrigin + '/archive' + (canonicalQuery.size ? '?' + canonicalQuery : '');
+    const actualCanonical = tags(response.text, 'link').map(attributes).find((tag) => tag.rel === 'canonical')?.href;
+    if (decodeXml(actualCanonical || '') !== canonical) errors.push(label + ': canonical does not use effective archive options');
+    if (expectedKind !== 'all' || expectedYear) {
+      const robots = metaContent(response.text, 'robots');
+      if (!/\bnoindex\b/i.test(robots) || !/\bfollow\b/i.test(robots)) errors.push(label + ': filtered archive must be noindex, follow');
+    }
+    const links = tags(response.text, 'a').map(attributes).filter((tag) => (tag.class || '').split(/\s+/).includes('timeline__item'));
+    if (JSON.stringify(links.map((tag) => decodeXml(tag.href || ''))) !== JSON.stringify(archive.items.map((item) => item.path))) errors.push(label + ': SSR links do not match the current API page');
+    const collection = jsonLdNodes(response.text).find((node) => hasType(node, 'CollectionPage'));
+    const list = collection?.mainEntity;
+    if (!hasType(list, 'ItemList') || list.numberOfItems !== archive.items.length || !Array.isArray(list.itemListElement)) {
+      errors.push(label + ': missing truthful current-page ItemList');
+    } else {
+      const actual = list.itemListElement.map((item) => ({ name: item.name, url: item.url, position: item.position }));
+      const expected = archive.items.map((item, index) => ({ name: item.title, url: publicOrigin + item.path, position: (archive.page - 1) * 18 + index + 1 }));
+      if (JSON.stringify(actual) !== JSON.stringify(expected)) errors.push(label + ': ItemList entries or global positions do not match its page');
+    }
+    checked.add(label);
+    return archive;
+  };
+  try {
+    const first = await check();
+    await check('?kind=article', 'article');
+    await check('?kind=glint', 'glint');
+    await check('?kind=all&year=invalid&page=0&tracking=discard');
+    if (first?.totalPages > 1) await check('?page=2');
+    if (first?.years[0]?.year) await check('?year=' + first.years[0].year, 'all', first.years[0].year);
+  } catch (error) {
+    errors.push('archive crawler contract: ' + (error instanceof Error ? error.message : String(error)));
+  }
+  return checked.size;
+};
+
 try {
   const [robotsResult, sitemapResult] = await Promise.all([request('/robots.txt'), request('/sitemap.xml')]);
   if (!robotsResult.response.ok) errors.push('/robots.txt returned HTTP ' + robotsResult.response.status);
@@ -343,6 +426,7 @@ try {
   if (!hasNoindex(search.text)) errors.push('/search?q=… should remain noindex');
 
   await checkArticleCollection();
+  const archiveChecks = await checkArchive(locations[0]?.origin || base.origin);
 
   if (errors.length) {
     console.error('Pages Worker crawler smoke test failed:');
@@ -350,7 +434,7 @@ try {
     process.exitCode = 1;
   } else {
     console.log('Pages Worker returned crawlable, server-rendered HTML for ' + checked.length + ' sitemap routes.');
-    console.log('robots.txt, private-page exclusions, article and taxonomy JSON-LD, server-rendered search, and article collection/detail contracts also passed.');
+    console.log('robots.txt, private-page exclusions, article and taxonomy JSON-LD, server-rendered search, article collection/detail contracts, and ' + archiveChecks + ' query-addressable archive crawler variants also passed.');
   }
 } catch (error) {
   console.error('Could not reach Pages Worker at ' + base.origin + ': ' + (error instanceof Error ? error.message : String(error)));

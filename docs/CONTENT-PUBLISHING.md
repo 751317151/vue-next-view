@@ -92,6 +92,23 @@ Markdown 正文去掉空白后的 UTF-16 字符数，含标点和 Markdown 标�
 默认 `npm run validate:seo` 检查构建文件；`SEO_BASE_URL=http://127.0.0.1:<port>`
 可显式检查运行中的 Worker，避免用不存在的静态 crawler 文件验证 D1 构建。
 
+## 时光档案的时间胶囊册
+
+`/archive` 与 `/api/archive` 在 Markdown 和可选 D1 模式都返回 `no-store`。年份、
+类型和页码都在 URL 中；类型数量以当前年份为准，年份数量以当前类型为准，切换任一
+筛选会回到第一页并保留另一项选择。每页最多 18 则，日期相同按长文、微光、slug
+稳定排序。页码越界时显示最后一页，并用有效页码生成 canonical；未知年份为真实空态。
+
+归档直接读取内容仓库，不经过 `/api/articles` 的缓存。可选 D1 模式下，文章发布、
+撤回后的下一次归档请求即可看到变化；默认文件模式仍需重新部署修改，运行时 SSR
+不会读取尚未部署的本地文件。摘要只发送有界纯文本，不发送完整 Markdown 或 HTML。
+读取失败时页面返回 503、显示保留筛选项的原生 GET 重试，不输出归档 CollectionPage
+或虚构零条统计。年份/类型筛选页为 `noindex, follow`，未筛选分页保留自身 canonical。
+
+运行 `npm run test:archive` 验证公共投影与真实 API；D1 模式构建后运行
+`npm run smoke:archive`，可在一个临时本地 Worker+D1 上验证多页、不重复不漏项、
+发布/撤回、失败和修复。该脚本只执行 `--local` SQL，不修改生产数据。
+
 ## 发布前后检查
 
 1. 运行 `npm run test:content` 和 `npm run test:feed`，检查发布边界、D1 导出和永久身份。

@@ -33,16 +33,25 @@ test.describe('intent-based route prefetch', () => {
   });
 
   for (const interaction of ['hover', 'focus'] as const) {
-    test(`${interaction} warms the chosen archive without navigating or warming every visible link`, async ({ page }) => {
+    test(`${interaction} warms the chosen glint collection without navigating or warming every visible link`, async ({ page }) => {
       const documentId = await openQuietHome(page);
-      const archive = page.getByRole('navigation', { name: '主导航', exact: true }).getByRole('link', { name: '归档', exact: true });
-      const payload = page.waitForResponse((response) => new URL(response.url()).pathname === '/archive/_payload.json');
-      if (interaction === 'hover') await archive.hover();
-      else await archive.focus();
+      // Archives are runtime-only so query filters cannot be frozen by a static
+      // payload. Glints retain a prerendered payload in both content modes.
+      const glints = page.getByRole('navigation', { name: '主导航', exact: true }).getByRole('link', { name: '微光', exact: true });
+      const warmedPayloads: string[] = [];
+      page.on('request', (request) => {
+        const path = new URL(request.url()).pathname;
+        if (path.endsWith('/_payload.json') && path !== '/_payload.json') warmedPayloads.push(path);
+      });
+      const payload = page.waitForResponse((response) => new URL(response.url()).pathname === '/glints/_payload.json');
+      if (interaction === 'hover') await glints.hover();
+      else await glints.focus();
       expect((await payload).ok()).toBe(true);
+      await page.waitForLoadState('networkidle');
+      expect([...new Set(warmedPayloads)]).toEqual(['/glints/_payload.json']);
       await expect(page).toHaveURL((url) => url.pathname === '/');
-      await archive.click();
-      await expect(page).toHaveURL((url) => url.pathname === '/archive');
+      await glints.click();
+      await expect(page).toHaveURL((url) => url.pathname === '/glints');
       await expect(page.locator('#main-content')).toBeFocused();
       expect(await page.evaluate(() => (window as Window & { __navigationDocumentId: string }).__navigationDocumentId)).toBe(documentId);
     });

@@ -205,22 +205,47 @@ test.describe('desktop motion lifecycle', () => {
   });
 });
 
-test('archive and glint jumps respect the site setting as well as the system', async ({ page }) => {
+test('archive page turns and glint jumps respect the site setting as well as the system', async ({ page }) => {
   await installProbe(page);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.addInitScript(() => localStorage.setItem('blackstar-motion', 'reduced'));
   await page.goto('/archive');
   await expect(page.locator('.mochi-companion__orb')).toBeVisible();
-  const years = page.getByRole('navigation', { name: '跳到年份' });
-  const year = (await years.getByRole('button').first().innerText()).trim();
-  const lastYearBehavior = () => page.evaluate((target) => (window as unknown as MotionTestWindow).__motionProbe.scrolls.filter((entry) => entry.target === target).at(-1)?.behavior, `archive-year-${year}`);
-  await years.getByRole('button').first().click();
-  await expect.poll(lastYearBehavior).toBe('auto');
+  const documentId = await page.evaluate(() => (window as unknown as MotionTestWindow).__motionProbe.documentId);
+  const yearLink = page.locator('.timeline__years a[href*="year="]').first();
+  const year = new URL((await yearLink.getAttribute('href'))!, page.url()).searchParams.get('year');
+  expect(year).toMatch(/^[1-9]\d{3}$/);
+  const expectStillPage = async () => {
+    await expect(page.locator('.timeline__chapter').first()).toHaveCSS('animation-name', 'none');
+    await expect(page.locator('.timeline__postmark').first()).toHaveCSS('animation-name', 'none');
+  };
+  await yearLink.click();
+  await expect(page).toHaveURL((url) => url.pathname === '/archive' && url.searchParams.get('year') === year);
+  await expect(yearLink).toBeFocused();
+  await expectStillPage();
   await setMotion(page, '完整');
-  await years.getByRole('button').first().click();
-  await expect.poll(lastYearBehavior).toBe('smooth');
+  const allYears = page.locator('.timeline__years a[href="/archive"]');
+  await allYears.click();
+  await expect(page).toHaveURL((url) => url.pathname === '/archive' && !url.searchParams.has('year'));
+  await expect(allYears).toBeFocused();
+  await expect(page.locator('.timeline__chapter').first()).toHaveCSS('animation-name', /^archive-unfold(?:-|$)/);
+  await expect(page.locator('.timeline__postmark').first()).toHaveCSS('animation-name', /^archive-stamp(?:-|$)/);
+  for (const selector of ['.timeline__chapter', '.timeline__postmark']) {
+    const motion = await page.locator(selector).first().evaluate((element) => {
+      const style = getComputedStyle(element);
+      return { duration: style.animationDuration, iterations: style.animationIterationCount };
+    });
+    expect(motion.iterations, 'A capsule turns once instead of running a decorative loop.').toBe('1');
+    expect(parseFloat(motion.duration)).toBeGreaterThan(0);
+    expect(parseFloat(motion.duration)).toBeLessThanOrEqual(.65);
+  }
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await years.getByRole('button').first().click();
-  await expect.poll(lastYearBehavior).toBe('auto');
+  await expectStillPage();
+  await yearLink.click();
+  await expect(page).toHaveURL((url) => url.searchParams.get('year') === year);
+  await expect(yearLink).toBeFocused();
+  await expectStillPage();
+  expect(await page.evaluate(() => (window as unknown as MotionTestWindow).__motionProbe.documentId)).toBe(documentId);
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/');
   await expect(page.locator('.glint').first()).toBeVisible();

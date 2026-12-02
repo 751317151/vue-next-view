@@ -18,7 +18,8 @@ This project can keep Vue as its UI layer while moving the delivery model from a
 
 | Route type | Rendering | Reason |
 | --- | --- | --- |
-| Home, archive, categories, tags | SSG or cached SSR | Stable public content and fast discovery |
+| Home, categories, tags | SSG or cached SSR | Stable public content and fast discovery |
+| Archive | Uncached runtime SSR | Native URL filters and bounded pages must match each request |
 | Article detail | SSR or ISR | Full article HTML must exist in the initial response |
 | Comments, likes, search suggestions | Client requests | Interactive and frequently changing |
 | Login, settings, admin | Client only + `noindex` | Private user state |
