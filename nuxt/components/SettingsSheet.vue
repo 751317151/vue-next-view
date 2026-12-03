@@ -51,6 +51,19 @@
           </div>
 
           <div class="sheet__group">
+            <p class="sheet__label">环境动效</p>
+            <div class="segmented" role="radiogroup" aria-label="环境动效">
+              <button type="button" role="radio" :aria-checked="ambientMotion === 'on'" :class="{ 'is-active': ambientMotion === 'on' }" @click="setAmbientMotion('on')">
+                <span aria-hidden="true">✦</span>播放
+              </button>
+              <button type="button" role="radio" :aria-checked="ambientMotion === 'paused'" :class="{ 'is-active': ambientMotion === 'paused' }" @click="setAmbientMotion('paused')">
+                <span aria-hidden="true">Ⅱ</span>暂停
+              </button>
+            </div>
+            <p class="sheet__hint">暂停星尘、轨道与光晕，保留按钮反馈和阅读功能。</p>
+          </div>
+
+          <div class="sheet__group">
             <label class="toggle">
               <span>
                 <strong>留言板弹幕</strong>
@@ -79,7 +92,7 @@ const emit = defineEmits<{ close: [] }>();
 const sheetEl = ref<HTMLElement | null>(null);
 const closeButton = ref<HTMLButtonElement | null>(null);
 
-const { themeMode, motionPreference, danmakuEnabled, setTheme, setMotion, setDanmaku } = useAppearance();
+const { themeMode, motionPreference, ambientMotion, danmakuEnabled, setTheme, setMotion, setAmbientMotion, setDanmaku } = useAppearance();
 
 const themeOptions: Array<{ value: ThemeMode; label: string; emoji: string }> = [
   { value: 'light', label: '明亮', emoji: '☀️' },

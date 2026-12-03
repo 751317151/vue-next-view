@@ -94,6 +94,7 @@ const openSettings = async (page: Page) => {
   await trigger.focus();
   await expect(trigger).toBeFocused();
   await expect(trigger).toBeInViewport();
+  await expect(trigger).toBeEnabled();
   await trigger.click();
   await expect(settings(page)).toBeVisible();
 };
@@ -102,6 +103,12 @@ const setMotion = async (page: Page, name: '完整' | '柔和') => {
   await settings(page).getByRole('radio', { name }).click();
   await settings(page).getByRole('button', { name: '关闭设置' }).click();
 };
+
+const ambientState = (page: Page) => page.evaluate(() => ({
+  paused: document.documentElement.classList.contains('bs-motion-paused'),
+  bodyBefore: getComputedStyle(document.body, '::before').animationPlayState,
+  heroTitle: getComputedStyle(document.querySelector('.home-hero__title-text')!).animationPlayState,
+}));
 
 test('phone message walls keep notes readable without starting decorative schedulers', async ({ page }) => {
   await installProbe(page);
@@ -254,6 +261,31 @@ test('archive page turns and glint jumps respect the site setting as well as the
   await page.evaluate((id) => { window.location.hash = id!; }, glintId);
   await expect(page.locator('.glint').first()).toHaveClass(/is-open/);
   await expect.poll(() => page.evaluate((id) => (window as unknown as MotionTestWindow).__motionProbe.scrolls.filter((entry) => entry.target === id).at(-1)?.behavior, glintId)).toBe('auto');
+});
+
+test('ambient motion can be paused independently, persists across reloads, and leaves controls usable', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('blackstar-motion', 'full'));
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/');
+  await page.waitForFunction(() => {
+    const root = document.getElementById('__nuxt') as HTMLElement & { __vue_app__?: { config: { globalProperties: { $nuxt?: { isHydrating: boolean } } } } };
+    return root?.__vue_app__?.config.globalProperties.$nuxt?.isHydrating === false;
+  });
+  await expect(page.locator('.home-hero__title-text')).toBeVisible();
+  await expect.poll(() => ambientState(page)).toMatchObject({ paused: false, bodyBefore: 'running', heroTitle: 'running' });
+  await openSettings(page);
+  await settings(page).getByRole('radio', { name: '暂停' }).click();
+  await expect.poll(() => ambientState(page)).toMatchObject({ paused: true, bodyBefore: 'paused', heroTitle: 'paused' });
+  await settings(page).getByRole('button', { name: '关闭设置' }).click();
+  await page.getByRole('link', { name: '归档', exact: true }).first().click();
+  await expect(page).toHaveURL(/\/archive$/);
+  await page.goto('/');
+  await expect.poll(() => ambientState(page)).toMatchObject({ paused: true, bodyBefore: 'paused', heroTitle: 'paused' });
+  await openSettings(page);
+  await settings(page).getByRole('radio', { name: '播放' }).click();
+  await expect.poll(() => ambientState(page)).toMatchObject({ paused: false, bodyBefore: 'running', heroTitle: 'running' });
+  await settings(page).getByRole('button', { name: '关闭设置' }).click();
+  await expect(page.getByRole('link', { name: '去星图漫游' })).toBeVisible();
 });
 
 test('article chapter, finale and both resume paths share motion preferences', async ({ page }) => {

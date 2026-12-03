@@ -7,9 +7,11 @@
  */
 export type ThemeMode = 'light' | 'dark' | 'system';
 export type MotionPreference = 'full' | 'reduced';
+export type AmbientMotionPreference = 'on' | 'paused';
 
 const THEME_KEY = 'blackstar-theme';
 const MOTION_KEY = 'blackstar-motion';
+const AMBIENT_MOTION_KEY = 'blackstar-ambient-motion';
 const DANMAKU_KEY = 'blackstar-danmaku';
 
 const isBrowser = () => typeof window !== 'undefined';
@@ -53,6 +55,7 @@ const applyTheme = (mode: ThemeMode) => {
 /** Shared module-level state so every Settings panel instance agrees. */
 const themeMode = ref<ThemeMode>('system');
 const motionPreference = ref<MotionPreference>('full');
+const ambientMotion = ref<AmbientMotionPreference>('on');
 const danmakuEnabled = ref(true);
 
 let initialised = false;
@@ -85,6 +88,12 @@ export const useAppearance = () => {
     }
   };
 
+  const setAmbientMotion = (value: AmbientMotionPreference) => {
+    ambientMotion.value = value;
+    writeStored(AMBIENT_MOTION_KEY, value);
+    if (isBrowser()) document.documentElement.classList.toggle('bs-motion-paused', value === 'paused');
+  };
+
   const setDanmaku = (value: boolean) => {
     danmakuEnabled.value = value;
     writeStored(DANMAKU_KEY, value ? 'on' : 'off');
@@ -96,10 +105,12 @@ export const useAppearance = () => {
 
     themeMode.value = readStored<ThemeMode>(THEME_KEY, 'system', ['light', 'dark', 'system']);
     motionPreference.value = readStored<MotionPreference>(MOTION_KEY, 'full', ['full', 'reduced']);
+    ambientMotion.value = readStored<AmbientMotionPreference>(AMBIENT_MOTION_KEY, 'on', ['on', 'paused']);
     danmakuEnabled.value = readStored(DANMAKU_KEY, 'on', ['on', 'off']) === 'on';
 
     applyTheme(themeMode.value);
     document.documentElement.classList.toggle('bs-reduced-motion', motionPreference.value === 'reduced');
+    document.documentElement.classList.toggle('bs-motion-paused', ambientMotion.value === 'paused');
 
     // Follow the OS while the visitor keeps the "system" option selected.
     window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
@@ -110,10 +121,12 @@ export const useAppearance = () => {
   return {
     themeMode,
     motionPreference,
+    ambientMotion,
     danmakuEnabled,
     setTheme,
     cycleTheme,
     setMotion,
+    setAmbientMotion,
     setDanmaku,
     init,
   };

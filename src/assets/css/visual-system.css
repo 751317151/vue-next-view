@@ -477,6 +477,33 @@ html.bs-reduced-motion *::after {
   scroll-behavior: auto !important;
 }
 
+/* Aster/eigentime-style explicit ambient pause: hold environmental loops
+   while preserving normal control and content transitions. */
+html.bs-motion-paused body::before,
+html.bs-motion-paused body::after,
+html.bs-motion-paused .ambient-constellation *,
+html.bs-motion-paused .home-hero__bg-tint,
+html.bs-motion-paused .home-hero__title-text,
+html.bs-motion-paused .home-hero__avatar-orbit,
+html.bs-motion-paused .home-hero__scroll span,
+html.bs-motion-paused .constellation__dust,
+html.bs-motion-paused .constellation__core,
+html.bs-motion-paused .star-jar__stars i,
+html.bs-motion-paused .glint-detail__orbit,
+html.bs-motion-paused .glint-detail__spark,
+html.bs-motion-paused .desk__lamp-glow,
+html.bs-motion-paused .guidelines__orbit,
+html.bs-motion-paused .guidelines__report-mochi,
+html.bs-motion-paused .compass__orbit,
+html.bs-motion-paused .compass__spark,
+html.bs-motion-paused .compass__rose b,
+html.bs-motion-paused .compass__field-icon,
+html.bs-motion-paused .compass__status-star,
+html.bs-motion-paused .mochi-companion__orb-inner,
+html.bs-motion-paused .mochi-companion__pip {
+  animation-play-state: paused !important;
+}
+
 /* ---------------------------------------------------------------------------
    Manga layer: halftone dots, speed lines and sticker outlines.
    Kept as tokens so a component can opt in without importing a texture file,

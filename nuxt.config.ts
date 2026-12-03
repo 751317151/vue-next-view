@@ -129,7 +129,7 @@ export default defineNuxtConfig({
         {
           key: 'bs-theme-boot',
           tagPosition: 'head',
-          innerHTML: `(function(){try{var m=localStorage.getItem('blackstar-theme')||'system';var d=m==='dark'||(m==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);var r=document.documentElement;if(d)r.classList.add('bs-dark');r.dataset.themeMode=m;if(localStorage.getItem('blackstar-motion')==='reduced')r.classList.add('bs-reduced-motion');}catch(e){}})();`,
+          innerHTML: `(function(){try{var m=localStorage.getItem('blackstar-theme')||'system';var d=m==='dark'||(m==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);var r=document.documentElement;if(d)r.classList.add('bs-dark');r.dataset.themeMode=m;if(localStorage.getItem('blackstar-motion')==='reduced')r.classList.add('bs-reduced-motion');if(localStorage.getItem('blackstar-ambient-motion')==='paused')r.classList.add('bs-motion-paused');}catch(e){}})();`,
         },
       ],
     },
