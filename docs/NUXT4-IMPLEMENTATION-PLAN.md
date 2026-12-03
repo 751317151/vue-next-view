@@ -88,6 +88,19 @@ genuine empty states remain distinct. Paper unfolding, year postmarks and
 keyboard focus follow the existing site themes and motion preferences. See
 `docs/qa/2026-12-02-archive.md` for the release verification boundary.
 
+The explore atlas now uses URL-addressed mood/category/year filters and bounded
+12-star sheets through `/api/explore`. Independent facets retain the other
+choices, while `/api/explore/draw` samples the complete filtered publication.
+Old star coordinates resolve their true sheet, and native filters, pagination
+and article links preserve no-JavaScript discovery. Both content modes keep
+explore runtime-only and uncached with direct repository reads; unavailable
+503 responses remain separate from real empty collections. Current-page
+CollectionPage positions, normalized canonicals and filtered `noindex, follow`
+follow the archive policy. Bounded constellations, keyboard selection and owned
+motion/reveal lifecycles retain the site's paper-and-star visual language.
+`test:explore` and the isolated local `smoke:explore` gate cover the public
+projection, facets, pagination, draw scope and live publication boundary.
+
 ## Next slices
 
 1. Continue testing fixed controls against newly added content and real mobile selection behavior. ReadingPocket and the article selection toolbar now have focused collision coverage; this does not establish that every device's native text-selection handles or every future fixed panel avoids all underlying content.

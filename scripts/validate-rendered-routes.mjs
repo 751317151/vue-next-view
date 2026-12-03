@@ -13,9 +13,11 @@ const root = process.cwd();
 const dir = path.resolve(process.env.SEO_DIR || path.join(root, 'dist'));
 const d1Mode = process.env.NUXT_CONTENT_SOURCE === 'd1';
 const runtimeCollections = new Set(['/', '/about', '/archive', '/categories', '/explore', '/tags']);
+const runtimeRoutes = d1Mode ? runtimeCollections : new Set(['/archive', '/explore']);
 const routes = [
   '/',
   '/about',
+  '/archive',
   '/categories',
   '/community-guidelines',
   '/desk',
@@ -25,7 +27,7 @@ const routes = [
   '/message',
   '/subscribe',
   '/tags',
-].filter((route) => !d1Mode || !runtimeCollections.has(route));
+].filter((route) => !runtimeRoutes.has(route));
 
 const fileForRoute = (route) => route === '/'
   ? path.join(dir, 'index.html')
@@ -50,11 +52,11 @@ const attribute = (tag, name) => {
 const errors = [];
 const seenTitles = new Map();
 
-// Query-addressable archives must always reach the Worker, including builds
+// Query-addressable archives and explore atlases always reach the Worker, including builds
 // backed by Markdown. Other collections are runtime-only when D1 is enabled.
 // Require static files to be absent rather than merely skipping their checks.
 {
-  for (const route of d1Mode ? runtimeCollections : ['/archive']) {
+  for (const route of runtimeRoutes) {
     const candidates = route === '/' ? [fileForRoute(route)] : [fileForRoute(route), path.join(dir, route.slice(1) + '.html')];
     for (const file of candidates) {
       try {
@@ -102,5 +104,5 @@ if (errors.length) {
   for (const error of errors) console.error('- ' + error);
   process.exitCode = 1;
 } else {
-  console.log('Rendered public routes look crawlable (' + routes.length + ' HTML pages checked' + (d1Mode ? '; 6 D1 collection routes verified runtime-only' : '; archive verified runtime-only') + ').');
+  console.log('Rendered public routes look crawlable (' + (d1Mode ? routes.length - runtimeCollections.size : routes.length - 2) + ' static HTML pages plus runtime collections were checked' + (d1Mode ? '; 7 D1 collection routes verified runtime-only' : '; archive and explore verified runtime-only') + ').');
 }

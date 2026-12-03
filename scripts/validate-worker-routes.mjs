@@ -285,6 +285,128 @@ const checkArchive = async (publicOrigin) => {
   return checked.size;
 };
 
+const checkExplore = async (publicOrigin) => {
+  const checked = new Set();
+  const moods = ['all', 'quiet', 'curious', 'brave'];
+  const location = ({ mood = 'all', category = '', year = '', page = 1 } = {}) => {
+    const query = new URLSearchParams();
+    if (mood !== 'all') query.set('mood', mood);
+    if (category) query.set('category', category);
+    if (year) query.set('year', year);
+    if (page > 1) query.set('page', String(page));
+    return '/explore' + (query.size ? '?' + query : '');
+  };
+  const normalizedUrl = (value) => {
+    const url = new URL(decodeXml(value || ''), publicOrigin);
+    return url.origin + url.pathname + (url.searchParams.size ? '?' + url.searchParams : '');
+  };
+  const itemContract = (item, label) => {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) { errors.push(label + ': expected article metadata'); return; }
+    for (const key of Object.keys(item)) if (!articleCollectionFields.includes(key)) errors.push(label + ': unexpected or detail field ' + key);
+    if (!Number.isSafeInteger(item.id) || item.id <= 0 || typeof item.slug !== 'string' || !item.slug) errors.push(label + ': missing permanent article identity');
+    for (const key of ['articleTitle', 'createTime', 'updateTime']) if (typeof item[key] !== 'string' || !item[key]) errors.push(label + ': missing ' + key);
+    for (const [key, limit] of [['summary', 121], ['excerpt', 181]]) {
+      if (typeof item[key] !== 'string' || item[key].length > limit || /<[^>]*>/.test(item[key])) errors.push(label + ': invalid bounded plain-text ' + key);
+    }
+    if (!Number.isSafeInteger(item.wordCount) || item.wordCount < 0 || item.readingMinutes !== Math.max(1, Math.round(item.wordCount / 400))) errors.push(label + ': invalid reading estimate');
+  };
+  const check = async (query = '', expectedOptions = {}, expectedStar = '') => {
+    const label = '/explore' + query;
+    const api = await request('/api/explore' + query);
+    if (!api.response.ok) { errors.push('/api/explore' + query + ': returned HTTP ' + api.response.status); return; }
+    if (!/\bno-store\b/i.test(api.response.headers.get('cache-control') || '')) errors.push('/api/explore' + query + ': must be no-store');
+    const atlas = JSON.parse(api.text);
+    if (!atlas || !Array.isArray(atlas.items) || !atlas.options || !atlas.facets
+      || !Array.isArray(atlas.facets.moods) || !Array.isArray(atlas.facets.categories) || !Array.isArray(atlas.facets.years)) {
+      errors.push(label + ': missing paginated public atlas contract'); return;
+    }
+    const expected = { mood: 'all', category: '', year: '', ...expectedOptions };
+    for (const key of ['mood', 'category', 'year']) if (atlas.options[key] !== expected[key]) errors.push(label + ': incorrectly normalized ' + key);
+    if (atlas.pageSize !== 12 || atlas.items.length > 12 || !Number.isSafeInteger(atlas.total) || atlas.total < 0
+      || !Number.isSafeInteger(atlas.totalAll) || atlas.totalAll < atlas.total || atlas.totalPages !== Math.ceil(atlas.total / 12)
+      || !Number.isSafeInteger(atlas.page) || atlas.page < 1 || atlas.page > (atlas.totalPages || 1)
+      || atlas.options.page !== atlas.page) errors.push(label + ': invalid effective bounded pagination');
+    if (atlas.selectedStar !== expectedStar) errors.push(label + ': selected coordinate was not resolved inside its filter');
+    if (JSON.stringify(atlas.facets.moods.map((facet) => facet.mood)) !== JSON.stringify(moods)) errors.push(label + ': expected all four mood facets');
+    for (const facet of Object.values(atlas.facets).flat()) if (!Number.isSafeInteger(facet.count) || facet.count < 0) errors.push(label + ': invalid facet count');
+    if (atlas.facets.moods.find((facet) => facet.mood === atlas.options.mood)?.count !== atlas.total) errors.push(label + ': selected mood count differs from the intersection');
+    const slugs = new Set();
+    for (const [index, item] of atlas.items.entries()) {
+      itemContract(item, label + ': article ' + index);
+      if (slugs.has(item.slug)) errors.push(label + ': repeated article');
+      slugs.add(item.slug);
+      if (expected.category && (item.category || '随笔') !== expected.category) errors.push(label + ': item ignores its category');
+      if (expected.year && !item.createTime?.startsWith(expected.year + '-')) errors.push(label + ': item ignores its year');
+    }
+    if (expectedStar && !slugs.has(expectedStar)) errors.push(label + ': selected star does not belong to its resolved page');
+    const result = await request(label);
+    if (!result.response.ok) errors.push(label + ': returned HTTP ' + result.response.status);
+    if (!/\bno-store\b/i.test(result.response.headers.get('cache-control') || '')) errors.push(label + ': must be no-store');
+    const canonical = publicOrigin + location(atlas.options);
+    const headCanonical = tags(result.text, 'link').map(attributes).find((tag) => tag.rel === 'canonical')?.href;
+    if (!headCanonical || normalizedUrl(headCanonical) !== normalizedUrl(canonical)) errors.push(label + ': canonical must use effective options without star');
+    const ogUrl = tags(result.text, 'meta').map(attributes).find((tag) => tag.property === 'og:url')?.content;
+    if (!ogUrl || normalizedUrl(ogUrl) !== normalizedUrl(canonical)) errors.push(label + ': og:url differs from canonical');
+    const robots = metaContent(result.text, 'robots');
+    if (atlas.options.mood !== 'all' || atlas.options.category || atlas.options.year) {
+      if (!/\bnoindex\b/i.test(robots) || !/\bfollow\b/i.test(robots)) errors.push(label + ': filtered atlas must be noindex, follow');
+    } else if (/\bnoindex\b/i.test(robots)) errors.push(label + ': unfiltered pagination must remain indexable');
+    const links = tags(result.text, 'a').map(attributes);
+    const articleLinks = links.filter((tag) => (tag.class || '').split(/\s+/).includes('explore__result'));
+    if (JSON.stringify(articleLinks.map((tag) => decodeXml(tag.href || ''))) !== JSON.stringify(atlas.items.map((item) => '/article/' + encodeURIComponent(item.slug)))) errors.push(label + ': SSR links differ from the current API page');
+    const nativeLinks = new Set(links.filter((tag) => tag.href && new URL(decodeXml(tag.href), publicOrigin).pathname === '/explore').map((tag) => normalizedUrl(tag.href)));
+    for (const { mood } of atlas.facets.moods) if (!nativeLinks.has(normalizedUrl(location({ ...atlas.options, mood, page: 1 })))) errors.push(label + ': missing native mood facet');
+    for (const { name: category } of atlas.facets.categories) if (!nativeLinks.has(normalizedUrl(location({ ...atlas.options, category, page: 1 })))) errors.push(label + ': missing native category facet');
+    for (const { year } of atlas.facets.years) if (!nativeLinks.has(normalizedUrl(location({ ...atlas.options, year, page: 1 })))) errors.push(label + ': missing native year facet');
+    for (const [rel, page] of [['prev', atlas.page - 1], ['next', atlas.page + 1]]) {
+      const link = links.find((tag) => (tag.rel || '').split(/\s+/).includes(rel));
+      const available = page > 0 && page <= atlas.totalPages;
+      if (available && (!link || normalizedUrl(link.href) !== normalizedUrl(location({ ...atlas.options, page })))) errors.push(label + ': invalid native ' + rel + ' link');
+      if (!available && link) errors.push(label + ': must not link beyond the first/last sheet');
+    }
+    const collection = jsonLdNodes(result.text).find((node) => hasType(node, 'CollectionPage'));
+    const list = collection?.mainEntity;
+    if (!hasType(list, 'ItemList') || list.numberOfItems !== atlas.items.length || !Array.isArray(list.itemListElement)) errors.push(label + ': missing truthful current-page ItemList');
+    else {
+      const actual = list.itemListElement.map((item) => ({ name: item.name, url: item.url, position: item.position }));
+      const expectedItems = atlas.items.map((item, index) => ({ name: item.articleTitle, url: publicOrigin + '/article/' + encodeURIComponent(item.slug), position: (atlas.page - 1) * 12 + index + 1 }));
+      if (JSON.stringify(actual) !== JSON.stringify(expectedItems)) errors.push(label + ': structured data differs from its current page/global positions');
+    }
+    checked.add(label);
+    return atlas;
+  };
+  try {
+    const first = await check();
+    for (const mood of ['quiet', 'curious', 'brave']) await check('?mood=' + mood, { mood });
+    await check('?mood=unknown&year=20&page=-1&tracking=discard');
+    await check('?year=1999', { year: '1999' });
+    if (first?.facets.categories[0]?.name) {
+      const category = first.facets.categories[0].name;
+      await check('?category=' + encodeURIComponent(category), { category });
+    }
+    if (first?.facets.years[0]?.year) {
+      const year = first.facets.years[0].year;
+      await check('?year=' + year, { year });
+    }
+    if (first?.totalPages > 1) {
+      const later = await check('?page=2');
+      if (later?.items[0]?.slug) await check('?star=' + encodeURIComponent(later.items[0].slug), {}, later.items[0].slug);
+    } else if (first?.items[0]?.slug) await check('?star=' + encodeURIComponent(first.items[0].slug), {}, first.items[0].slug);
+    for (const [query, expectedTotal] of [['?page=999999', first?.total], ['?year=1999', 0]]) {
+      const draw = await request('/api/explore/draw' + query);
+      if (!draw.response.ok) { errors.push('/api/explore/draw' + query + ': returned HTTP ' + draw.response.status); continue; }
+      if (!/\bno-store\b/i.test(draw.response.headers.get('cache-control') || '')) errors.push('/api/explore/draw' + query + ': must be no-store');
+      const result = JSON.parse(draw.text);
+      if (result.total !== expectedTotal || result.options?.page !== 1) errors.push('/api/explore/draw' + query + ': must sample the entire filtered pool independently of page');
+      if (result.total === 0 && result.item !== null) errors.push('/api/explore/draw' + query + ': empty draw must return null');
+      else if (result.total > 0) itemContract(result.item, '/api/explore/draw');
+    }
+  } catch (error) {
+    errors.push('explore crawler contract: ' + (error instanceof Error ? error.message : String(error)));
+  }
+  return checked.size;
+};
+
 try {
   const [robotsResult, sitemapResult] = await Promise.all([request('/robots.txt'), request('/sitemap.xml')]);
   if (!robotsResult.response.ok) errors.push('/robots.txt returned HTTP ' + robotsResult.response.status);
@@ -427,6 +549,7 @@ try {
 
   await checkArticleCollection();
   const archiveChecks = await checkArchive(locations[0]?.origin || base.origin);
+  const exploreChecks = await checkExplore(locations[0]?.origin || base.origin);
 
   if (errors.length) {
     console.error('Pages Worker crawler smoke test failed:');
@@ -434,7 +557,7 @@ try {
     process.exitCode = 1;
   } else {
     console.log('Pages Worker returned crawlable, server-rendered HTML for ' + checked.length + ' sitemap routes.');
-    console.log('robots.txt, private-page exclusions, article and taxonomy JSON-LD, server-rendered search, article collection/detail contracts, and ' + archiveChecks + ' query-addressable archive crawler variants also passed.');
+    console.log('robots.txt, private-page exclusions, article and taxonomy JSON-LD, server-rendered search, article collection/detail contracts, ' + archiveChecks + ' archive variants, and ' + exploreChecks + ' query-addressable explore variants/full-pool draws also passed.');
   }
 } catch (error) {
   console.error('Could not reach Pages Worker at ' + base.origin + ': ' + (error instanceof Error ? error.message : String(error)));

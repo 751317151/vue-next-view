@@ -13,7 +13,7 @@ const hasSiteUrl = Boolean(siteUrl);
 // A D1-backed build must render article collections and crawler feeds at
 // request time; prerendering them would freeze the repository's seed files.
 const useD1Content = process.env.NUXT_CONTENT_SOURCE === 'd1';
-const articleBackedRoutes = ['/', '/explore', '/categories', '/tags'];
+const articleBackedRoutes = ['/', '/categories', '/tags'];
 const articleBackedRouteRules = Object.fromEntries(
   articleBackedRoutes.map((route) => [route, useD1Content ? { swr: 300 } : { prerender: true }]),
 );
@@ -148,7 +148,10 @@ export default defineNuxtConfig({
     '/api/growth': { cache: false },
     // URL filters and pages must render independently, including without JS.
     '/archive': { prerender: false, cache: false, headers: { 'cache-control': 'no-store' } },
+    '/explore': { prerender: false, cache: false, headers: { 'cache-control': 'no-store' } },
     '/api/archive': { cache: false },
+    '/api/explore': { cache: false },
+    '/api/explore/draw': { cache: false },
     ...articleBackedRouteRules,
     '/glints/**': { swr: 3600 },
     '/categories/**': { swr: useD1Content ? 300 : 3600 },
@@ -190,7 +193,7 @@ export default defineNuxtConfig({
     ],
     prerender: {
       routes: [
-        ...(!useD1Content ? ['/', '/explore'] : []),
+        ...(!useD1Content ? ['/'] : []),
         '/glints',
         '/desk',
         ...(!useD1Content ? ['/about'] : []),

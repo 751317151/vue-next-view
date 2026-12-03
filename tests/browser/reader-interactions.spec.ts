@@ -1,4 +1,5 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
+import type { ExploreMood, ExploreOptions, PublicExplorePage } from '../../src/types/explore';
 
 interface InteractionWindow extends Window {
   __interactionProbe: {
@@ -69,20 +70,40 @@ const stories = [
   summary: '只用于本机浏览器回归的故事夹具。', excerpt: '筛选与抽签应指向同一片星空。',
   wordCount: 100, readingMinutes: 1,
 }));
+const exploreMoods: ExploreMood[] = ['all', 'quiet', 'curious', 'brave'];
+const exploreOptions = (url: string): ExploreOptions => {
+  const params = new URL(url).searchParams;
+  const mood = params.get('mood') as ExploreMood;
+  return { mood: exploreMoods.includes(mood) ? mood : 'all', category: params.get('category') || '', year: params.get('year') || '', page: 1 };
+};
+const matchingStories = (options: ExploreOptions) => stories.filter((story) => {
+  const moodMatches = options.mood === 'all' || (options.mood === 'quiet' && story.category === '生活手记')
+    || (options.mood === 'curious' && story.category === '前端手记');
+  return moodMatches && (!options.category || story.category === options.category) && (!options.year || story.createTime.startsWith(options.year));
+});
+const exploreFixture = (url: string): PublicExplorePage => {
+  const options = exploreOptions(url);
+  const items = matchingStories(options);
+  return {
+    items, total: items.length, totalAll: stories.length, page: 1, pageSize: 12,
+    totalPages: items.length ? 1 : 0, options, selectedStar: '',
+    facets: {
+      moods: exploreMoods.map((mood) => ({ mood, count: matchingStories({ ...options, mood }).length })),
+      categories: ['前端手记', '生活手记'].map((name) => ({ name, count: matchingStories({ ...options, category: name }).length })),
+      years: ['2026', '2023'].map((year) => ({ year, count: matchingStories({ ...options, year }).length })),
+    },
+  };
+};
 const openExplore = async (page: Page) => {
   await installProbe(page);
   await page.route('**/api/messages', (route) => route.fulfill({ json: { messages: [], shared: false } }));
-  await page.route('**/api/articles', (route) => route.fulfill({ json: stories }));
-  await page.route('**/api/categories', (route) => route.fulfill({ json: [
-    { id: 1, slug: 'frontend', categoryName: '前端手记', articleCount: 2 },
-    { id: 2, slug: 'life', categoryName: '生活手记', articleCount: 2 },
-  ] }));
-  await page.route('**/api/tags', (route) => route.fulfill({ json: [] }));
-  // Enter via the client router with only this route's extracted cache empty.
-  // Nuxt then reads the public API fixtures; no content files are changed.
-  await page.route('**/explore/_payload.json*', (route) => route.fulfill({
-    contentType: 'application/json', body: '[{"data":1},{}]',
-  }));
+  await page.route(/\/api\/explore(?:\?|$)/, (route) => route.fulfill({ json: exploreFixture(route.request().url()) }));
+  await page.route(/\/api\/explore\/draw(?:\?|$)/, (route) => {
+    const options = exploreOptions(route.request().url());
+    const pool = matchingStories(options);
+    return route.fulfill({ json: { item: pool[0] || null, total: pool.length, options } });
+  });
+  // Real client navigation keeps the interaction fixture separate from SSR.
   await page.goto('/message');
   await expect(page.locator('.mochi-companion__orb')).toBeVisible();
   await navigate(page, /灵感漫游/);
@@ -90,32 +111,36 @@ const openExplore = async (page: Page) => {
   await expect(page.locator('.explore__result')).toHaveCount(4);
 };
 const drawButton = (page: Page) => page.locator('.explore__draw');
-const yearButton = (page: Page, year: string) => page.getByRole('group', { name: '按年份筛选', exact: true }).getByRole('button', { name: year, exact: true });
-const techButton = (page: Page) => page.getByRole('group', { name: '按分类和年份筛选', exact: true }).getByRole('button', { name: /前端手记/ });
+const yearLink = (page: Page, year: string) => page.getByRole('navigation', { name: '按年份筛选', exact: true }).getByRole('link').filter({ hasText: year });
+const techLink = (page: Page) => page.getByRole('navigation', { name: '按分类筛选', exact: true }).getByRole('link', { name: /前端手记/ });
+const exploreMoodLink = (page: Page, mood: RegExp) => page.getByRole('navigation', { name: '按心情挑选', exact: true }).getByRole('link', { name: mood });
 
 test('surprise draws use the visible year, category and mood intersection', async ({ page }) => {
   await openExplore(page);
-  await yearButton(page, '2026').click();
-  await techButton(page).click();
-  await page.getByRole('button', { name: /想学点东西/ }).click();
+  await yearLink(page, '2026').click();
+  await techLink(page).click();
+  await exploreMoodLink(page, /想学点东西/).click();
   await expect(page.locator('.explore__result')).toHaveCount(1);
   await drawButton(page).click();
   await releaseDraws(page);
-  await expect(page.locator('.explore__letter h2')).toHaveText('今年的技术星笺');
-  await expect(page.locator('.explore__letter a')).toHaveAttribute('href', '/article/new-tech');
-  await expect(yearButton(page, '2026')).toHaveAttribute('aria-pressed', 'true');
-  await expect(techButton(page)).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.atlas__letter h2')).toHaveText('今年的技术星笺');
+  await expect(page.locator('.atlas__letter a')).toHaveAttribute('href', '/article/new-tech');
+  await expect(yearLink(page, '2026')).toHaveAttribute('aria-current', 'page');
+  await expect(techLink(page)).toHaveAttribute('aria-current', 'page');
 });
 
 test('changing a year, category or mood cancels the old draw beat', async ({ page }) => {
   await openExplore(page);
   for (const change of [
-    () => yearButton(page, '2026').click(),
-    () => techButton(page).click(),
-    () => page.getByRole('button', { name: /想学点东西/ }).click(),
+    () => yearLink(page, '2026').click(),
+    () => techLink(page).click(),
+    () => exploreMoodLink(page, /想学点东西/).click(),
   ]) {
-    const reset = page.getByRole('button', { name: /重置筛选/ });
-    if (await reset.count()) await reset.click();
+    const reset = page.locator('.explore__reset');
+    if (await reset.count()) {
+      await reset.click();
+      await expect(page.locator('.explore__result')).toHaveCount(4);
+    }
     await drawButton(page).click();
     await expect.poll(() => drawCount(page)).toBe(1);
     await change();
@@ -123,21 +148,21 @@ test('changing a year, category or mood cancels the old draw beat', async ({ pag
     await expect(drawButton(page)).toBeEnabled();
     await expect(drawButton(page)).toHaveAttribute('aria-busy', 'false');
     await releaseDraws(page);
-    await expect(page.locator('.explore__letter')).toHaveCount(0);
+    await expect(page.locator('.atlas__letter')).toHaveCount(0);
   }
 });
 
 test('empty intersections disable drawing and reset brings the stories back', async ({ page }) => {
   await openExplore(page);
-  await techButton(page).click();
-  await page.getByRole('button', { name: /想安静一点/ }).click();
+  await techLink(page).click();
+  await exploreMoodLink(page, /想安静一点/).click();
   await expect(page.locator('.explore__result')).toHaveCount(0);
   await expect(drawButton(page)).toBeDisabled();
   await expect(page.locator('.explore__results')).toContainText('暂时没有星星');
-  await page.getByRole('button', { name: /重置筛选/ }).click();
+  await page.locator('.explore__reset').click();
   await expect(page.locator('.explore__result')).toHaveCount(4);
   await expect(drawButton(page)).toBeEnabled();
-  await expect(page.getByRole('button', { name: '所有年份', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(yearLink(page, '所有年份')).toHaveAttribute('aria-current', 'page');
 });
 
 for (const preference of ['system', 'site']) {
@@ -145,10 +170,10 @@ for (const preference of ['system', 'site']) {
     if (preference === 'system') await page.emulateMedia({ reducedMotion: 'reduce' });
     else await page.addInitScript(() => localStorage.setItem('blackstar-motion', 'reduced'));
     await openExplore(page);
-    await yearButton(page, '2026').click();
-    await techButton(page).click();
+    await yearLink(page, '2026').click();
+    await techLink(page).click();
     await drawButton(page).click();
-    await expect(page.locator('.explore__letter h2')).toHaveText('今年的技术星笺');
+    await expect(page.locator('.atlas__letter h2')).toHaveText('今年的技术星笺');
     expect(await drawCount(page)).toBe(0);
   });
 }
