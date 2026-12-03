@@ -126,6 +126,28 @@ test('real SSR filters, canonical and visible ItemList survive reload', async ({
   await expect(items(page).locator('strong')).toHaveText(expected.items.map((item) => item.title));
 });
 
+test('paper index view keeps the same public sheet, remembers the reader preference, and returns to the timeline', async ({ page }) => {
+  await openFixture(page);
+  const indexView = page.getByRole('button', { name: /纸页索引/ });
+  const timelineView = page.getByRole('button', { name: /时间线/ });
+  await indexView.click();
+  await expect(page.locator('.archive-index')).toBeVisible();
+  await expect(page.locator('.timeline__chapter')).toHaveCount(0);
+  await expect(page.locator('.archive-index__card')).toHaveCount(18);
+  await expect(indexView).toHaveAttribute('aria-pressed', 'true');
+  await expect(timelineView).toHaveAttribute('aria-pressed', 'false');
+  await expect.poll(async () => (await collection(page))?.mainEntity.itemListElement.map((item) => new URL(item.url).pathname)).toEqual(records.slice(0, 18).map((item) => item.path));
+  await page.reload();
+  await hydrated(page);
+  await expect(page.locator('.archive-index')).toBeVisible();
+  await expect.poll(() => page.locator('.archive-index__card').count()).toBeGreaterThan(0);
+  await timelineView.click();
+  await expect(page.locator('.timeline__chapter')).toBeVisible();
+  await expect(page.locator('.archive-index')).toHaveCount(0);
+  await expect(timelineView).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.evaluate(() => localStorage.getItem('blackstar-archive-view'))).resolves.toBe('timeline');
+});
+
 test('paper turns use global positions and history, and independent facets keep shareable addresses', async ({ page }) => {
   await openFixture(page);
   await expect(next(page)).toHaveAttribute('href', '/archive?kind=article&page=2');
@@ -312,6 +334,15 @@ for (const { width, dark } of [{ width: 320, dark: true }, { width: 390, dark: f
     await expect(page.locator('html')).toHaveClass(dark ? /bs-dark/ : /^(?!.*bs-dark)/);
     await next(page).scrollIntoViewIfNeeded();
     await page.screenshot({ path: test.info().outputPath('archive-' + width + '-' + (dark ? 'dark' : 'light') + '.png') });
+    await page.getByRole('button', { name: /纸页索引/ }).click();
+    await expect(page.locator('.archive-index__card')).toHaveCount(18);
+    const indexBounds = await page.locator('.archive-index').evaluate((root) => ({
+      viewport: document.documentElement.clientWidth,
+      width: document.documentElement.scrollWidth,
+      outside: [...root.querySelectorAll('a')].filter((node) => { const box = node.getBoundingClientRect(); return box.width && (box.left < -1 || box.right > document.documentElement.clientWidth + 1); }).length,
+    }));
+    expect(indexBounds.width).toBeLessThanOrEqual(indexBounds.viewport + 1);
+    expect(indexBounds.outside).toBe(0);
   });
 }
 
@@ -329,6 +360,14 @@ test('paper unfolding and postmarks are finite and obey live system and site mot
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.evaluate(() => document.documentElement.classList.add('bs-reduced-motion'));
   for (const node of [chapter, postmark]) await expect(node).toHaveCSS('animation-name', 'none');
+  await page.evaluate(() => document.documentElement.classList.remove('bs-reduced-motion'));
+  await page.getByRole('button', { name: /纸页索引/ }).click();
+  const index = page.locator('.archive-index').first();
+  await expect(index).toHaveCSS('animation-name', /archive-index-in/);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(index).toHaveCSS('animation-name', 'none');
+  await page.evaluate(() => document.documentElement.classList.add('bs-reduced-motion'));
+  await expect(index).toHaveCSS('animation-name', 'none');
 });
 
 test.describe('archive without JavaScript', () => {
