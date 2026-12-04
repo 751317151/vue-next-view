@@ -26,6 +26,11 @@ const [{ data: articles }, { data: categories }, { data: tags }, { data: glints 
 const latest = computed(() => (articles.value || []).slice(0, 6));
 // All collection views use the same non-whitespace count supplied by the API.
 const totalWords = computed(() => (articles.value || []).reduce((sum, article) => sum + article.wordCount, 0));
+const orbitStats = computed(() => [
+  { label: '文章', value: articles.value?.length ?? 0, mark: '01' },
+  { label: '微光', value: glints.value?.length ?? 0, mark: '02' },
+  { label: '主题', value: categories.value?.length ?? 0, mark: '03' },
+]);
 
 /**
  * 「接着读」只在客户端出现：localStorage 里没有记录时整块不渲染，
@@ -58,6 +63,22 @@ onMounted(hydrateReadingTrail);
         <div><dt>标签</dt><dd>{{ tags?.length ?? 0 }}</dd></div>
         <div><dt>写下</dt><dd>{{ Math.round(totalWords / 1000) }}k 字</dd></div>
       </dl>
+
+      <section class="home__observatory" aria-labelledby="home-observatory-title">
+        <div class="home__observatory-orbit" aria-hidden="true"><i></i><i></i><i></i><span>✦</span></div>
+        <div class="home__observatory-copy">
+          <p class="home__eyebrow">A PERSONAL OBSERVATORY · EST. 2024</p>
+          <h2 id="home-observatory-title">把生活，调到自己的轨道上。</h2>
+          <p>这里记录技术、灵感和一些还没有名字的小发现。你可以顺着时间走，也可以让星图替你偏航。</p>
+          <div class="home__observatory-actions">
+            <NuxtLink to="/about">认识这个观测站 <span aria-hidden="true">↗</span></NuxtLink>
+            <NuxtLink to="/explore">接收一束信号 <span aria-hidden="true">✦</span></NuxtLink>
+          </div>
+        </div>
+        <ul class="home__observatory-ledger" aria-label="观测站内容统计">
+          <li v-for="stat in orbitStats" :key="stat.mark"><span>{{ stat.mark }}</span><strong>{{ stat.value }}</strong><small>{{ stat.label }}</small></li>
+        </ul>
+      </section>
 
       <ClientOnly>
         <NuxtLink v-if="nextRead" :to="`/article/${nextRead.slug}`" class="home__continue">
@@ -137,6 +158,29 @@ onMounted(hydrateReadingTrail);
 .home__stats > div { padding: .8rem .5rem; border: 1px solid var(--bs-border); border-radius: 1.1rem; background: var(--bs-surface); text-align: center; }
 .home__stats dt { color: var(--bs-ink-muted); font-size: .78rem; }
 .home__stats dd { margin: .15rem 0 0; color: var(--bs-ink); font-size: 1.25rem; font-weight: 700; }
+.home__observatory { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 1rem; align-items: center; margin: 0 0 2.6rem; padding: 1.15rem 1.25rem; overflow: hidden; border: 1px solid var(--bs-border); border-radius: 1.4rem 1rem 1.6rem 1rem; background: radial-gradient(circle at 12% 20%, rgba(185,167,255,.22), transparent 34%), linear-gradient(135deg, var(--bs-surface-strong), rgba(255,240,247,.72)); box-shadow: var(--bs-shadow-soft); }
+:root.bs-dark .home__observatory { background: radial-gradient(circle at 12% 20%, rgba(185,167,255,.15), transparent 34%), linear-gradient(135deg, rgba(48,40,64,.92), rgba(33,26,54,.84)); }
+.home__observatory::after { position: absolute; right: -3rem; bottom: -4rem; width: 12rem; height: 12rem; border: 1px dashed rgba(255,143,179,.35); border-radius: 50%; content: ''; pointer-events: none; }
+.home__observatory-orbit { position: relative; display: grid; place-items: center; width: 5.2rem; height: 5.2rem; border: 1px solid rgba(185,167,255,.56); border-radius: 50%; transform: rotate(-14deg); }
+.home__observatory-orbit::before, .home__observatory-orbit::after { position: absolute; inset: .55rem -.55rem; border: 1px dashed rgba(255,143,179,.42); border-radius: 50%; content: ''; transform: rotate(54deg) scaleY(.45); }
+.home__observatory-orbit::after { inset: .95rem -.9rem; border-color: rgba(158,230,208,.38); transform: rotate(-38deg) scaleY(.42); }
+.home__observatory-orbit i { position: absolute; width: .35rem; height: .35rem; border-radius: 50%; background: var(--bs-yellow); box-shadow: 0 0 9px var(--bs-yellow); }
+.home__observatory-orbit i:nth-child(1) { top: .05rem; left: 1rem; }
+.home__observatory-orbit i:nth-child(2) { right: .25rem; bottom: 1.1rem; background: var(--bs-pink); box-shadow: 0 0 9px var(--bs-pink); }
+.home__observatory-orbit i:nth-child(3) { bottom: .3rem; left: 1.1rem; background: var(--bs-mint); box-shadow: 0 0 9px var(--bs-mint); }
+.home__observatory-orbit span { color: var(--bs-accent-ink); font-size: 1.2rem; }
+.home__observatory-copy { position: relative; z-index: 1; min-width: 0; }
+.home__eyebrow { margin: 0 0 .35rem; color: var(--bs-accent-ink); font-size: .62rem; letter-spacing: .14em; }
+.home__observatory h2 { margin: 0; color: var(--bs-ink); font-size: clamp(1.15rem, 2.8vw, 1.55rem); line-height: 1.45; }
+.home__observatory-copy > p:not(.home__eyebrow) { margin: .4rem 0 0; color: var(--bs-ink-soft); font-size: .82rem; line-height: 1.75; }
+.home__observatory-actions { display: flex; flex-wrap: wrap; gap: .55rem; margin-top: .7rem; }
+.home__observatory-actions a { display: inline-flex; align-items: center; gap: .3rem; min-height: 44px; padding: .3rem .7rem; border: 1px dashed var(--bs-border-accent); border-radius: 999px; color: var(--bs-ink-body); font-size: .74rem; text-decoration: none; transition: transform var(--bs-dur-quick) var(--bs-ease-pop), background var(--bs-dur-quick) ease; }
+.home__observatory-actions a:hover { background: var(--bs-tint-yellow); transform: translateY(-2px) rotate(-1deg); }
+.home__observatory-ledger { position: relative; z-index: 1; display: grid; gap: .4rem; min-width: 4.8rem; margin: 0; padding: 0; list-style: none; }
+.home__observatory-ledger li { display: grid; grid-template-columns: auto 1fr; gap: .15rem .45rem; align-items: baseline; padding: .25rem .4rem; border-left: 1px solid var(--bs-border-accent); }
+.home__observatory-ledger span { color: var(--bs-ink-faint); font-size: .58rem; font-variant-numeric: tabular-nums; }
+.home__observatory-ledger strong { color: var(--bs-ink); font-size: 1rem; }
+.home__observatory-ledger small { grid-column: 2; color: var(--bs-ink-muted); font-size: .62rem; }
 
 /* 接着读：一张横放的旧书签，压在统计和最新文章之间。 */
 .home__continue { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .85rem; align-items: center; margin: 0 0 2.6rem; padding: .9rem 1.1rem; overflow: hidden; border: 1.5px dashed rgba(255, 143, 179, .5); border-radius: 1.2rem; background: linear-gradient(135deg, rgba(255, 228, 138, .26), rgba(185, 167, 255, .16)); color: var(--bs-ink-body); text-decoration: none; transition: transform var(--bs-dur-base) var(--bs-ease-pop), box-shadow var(--bs-dur-base) ease, border-color var(--bs-dur-base) ease; }
@@ -190,4 +234,8 @@ onMounted(hydrateReadingTrail);
 .home__path span { color: var(--bs-ink-muted); font-size: .8rem; }
 .home__path:hover { background: rgba(255,228,138,.3); transform: translateY(-3px); }
 @media (max-width: 700px) { .home__grid { grid-template-columns: 1fr; } .home__stats { grid-template-columns: repeat(2, 1fr); } .home__explore { grid-template-columns: 1fr; align-items: start; } }
+@media (max-width: 560px) { .home__observatory { grid-template-columns: auto minmax(0, 1fr); align-items: start; padding: 1rem; } .home__observatory-orbit { width: 4rem; height: 4rem; } .home__observatory-ledger { grid-column: 1 / -1; grid-template-columns: repeat(3, 1fr); min-width: 0; padding-top: .65rem; border-top: 1px dashed var(--bs-border-accent); } .home__observatory-ledger li { border-left: 0; border-top: 2px solid var(--bs-border-accent); padding-top: .25rem; } }
+@media (prefers-reduced-motion: reduce) { .home__observatory-actions a { transition: none; } .home__observatory-actions a:hover { transform: none; } }
+html.bs-reduced-motion .home__observatory-actions a { transition: none; }
+html.bs-reduced-motion .home__observatory-actions a:hover { transform: none; }
 </style>
