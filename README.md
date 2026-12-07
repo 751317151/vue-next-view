@@ -143,6 +143,11 @@ emoji: 🌇                       # 选填，默认 ✦
 完整正文。归档回归运行 `npm run test:archive`；D1 模式构建后可运行
 `npm run smoke:archive` 验证隔离本地数据库上的 API、SSR 和即时发布/撤回。
 
+归档的时间线与纸页索引共用同一组 SSR 链接，通过原生单选切换布局，关闭
+JavaScript 后仍可使用。布局偏好只保存在本机，提前选择优先于旧偏好；
+纸页入场支持减弱动画与环境暂停。设计和验证见
+[归档原生纸页布局记录](docs/qa/2026-12-08-archive-native-layout.md)。
+
 字数延续原有阅读估算：去掉空白后的 Markdown UTF-16 长度，阅读分钟数为
 `Math.max(1, Math.round(wordCount / 400))`。首页与关于页使用相同口径。
 运行 `npm run test:articles` 验证投影、预览边界、指标与修订/推荐契约；

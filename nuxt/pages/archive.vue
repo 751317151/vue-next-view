@@ -14,16 +14,38 @@ const retryButton = ref<HTMLButtonElement | null>(null);
 const retrying = ref(false);
 type ArchiveView = 'timeline' | 'index';
 const archiveView = ref<ArchiveView>('timeline');
+const nuxtApp = useNuxtApp();
+let earlyViewChoice = false;
 const archiveViewOptions = [
   { value: 'timeline', label: '时间线', mark: '⌁', hint: '顺着日子慢慢走' },
   { value: 'index', label: '纸页索引', mark: '▦', hint: '一眼看见整页线索' },
 ] as const;
+// A tiny SSR-only listener records native use, including index → timeline.
+useHead({ script: import.meta.server ? [{
+  key: 'archive-view-early',
+  innerHTML: '(function(){var pick=function(e){if(e.target instanceof HTMLInputElement&&e.target.name==="archive-view")document.documentElement.dataset.archiveViewChosen="1";};document.addEventListener("change",pick);window.__bsArchiveViewStop=function(){document.removeEventListener("change",pick);};})();',
+}] : [] });
+const releaseEarlyView = () => {
+  const boot = window as Window & { __bsArchiveViewStop?: () => void };
+  boot.__bsArchiveViewStop?.();
+  delete boot.__bsArchiveViewStop;
+  delete document.documentElement.dataset.archiveViewChosen;
+};
+onBeforeMount(() => {
+  if (!nuxtApp.isHydrating) return;
+  earlyViewChoice = document.documentElement.dataset.archiveViewChosen === '1';
+  const selected = document.querySelector<HTMLInputElement>('input[name="archive-view"]:checked')?.value;
+  if (selected === 'timeline' || selected === 'index') archiveView.value = selected;
+  releaseEarlyView();
+});
 onMounted(() => {
+  if (earlyViewChoice) { setArchiveView(archiveView.value); return; }
   try {
     const saved = localStorage.getItem('blackstar-archive-view');
     if (saved === 'timeline' || saved === 'index') archiveView.value = saved;
   } catch { /* local preferences are optional */ }
 });
+onBeforeUnmount(releaseEarlyView);
 const setArchiveView = (view: ArchiveView) => {
   archiveView.value = view;
   try { localStorage.setItem('blackstar-archive-view', view); } catch { /* local preferences are optional */ }
@@ -151,14 +173,17 @@ useSeoMeta({ robots: () => !ready.value || !archive.value?.total || options.valu
         <NuxtLink v-for="year in yearFacets" :key="year.year" :to="location({ year: year.year })" :aria-current="options.year === year.year ? 'page' : undefined" @click="followTurn($event, { year: year.year })"><span>{{ year.year }}</span><small>{{ year.count }} 则</small></NuxtLink>
         <span v-if="options.year && !yearFacets.some(year => year.year === options.year)" class="timeline__missing-year">{{ options.year }} 年</span>
       </nav>
-      <div class="timeline__reading-tools">
-        <span class="timeline__reading-label">阅读方式</span>
-        <div class="timeline__view-switch" role="group" aria-label="选择档案阅读方式">
-          <button v-for="view in archiveViewOptions" :key="view.value" type="button" :aria-pressed="archiveView === view.value" :title="view.hint" @click="setArchiveView(view.value)">
-            <span aria-hidden="true">{{ view.mark }}</span><span>{{ view.label }}</span>
-          </button>
+      <fieldset class="timeline__reading-tools" aria-describedby="archive-view-help">
+        <legend class="timeline__sr">选择档案阅读方式</legend>
+        <span class="timeline__reading-label" aria-hidden="true">这一页，想怎么读？</span>
+        <div class="timeline__view-switch">
+          <span v-for="view in archiveViewOptions" :key="view.value">
+            <input :id="'archive-view-' + view.value" v-model="archiveView" type="radio" name="archive-view" :value="view.value" :aria-label="view.label" @change="setArchiveView(view.value)">
+            <label :for="'archive-view-' + view.value" :title="view.hint"><span aria-hidden="true">{{ view.mark }}</span><span>{{ view.label }}</span></label>
+          </span>
         </div>
-      </div>
+        <small id="archive-view-help">同一页故事，换个摆法。方向键也能切换。</small>
+      </fieldset>
       <div :class="{ 'archive-error': failed }">
         <div id="archive-status" ref="statusRegion" class="timeline__summary" role="status" aria-live="polite" aria-atomic="true" tabindex="-1">
           <template v-if="failed"><span class="timeline__cloud" aria-hidden="true">☁</span><strong>时光邮袋暂时迷路了</strong><p>{{ retrying ? '正在重新找回这一页…' : '这次没能打开档案，稍等片刻，再试一次吧。' }}</p></template>
@@ -173,12 +198,12 @@ useSeoMeta({ robots: () => !ready.value || !archive.value?.total || options.valu
         </form>
       </div>
       <div :aria-busy="loading">
-        <Transition name="archive-view" mode="out-in">
-        <div v-if="ready && archiveView === 'timeline'" :key="'timeline-' + archive?.requestKey" class="timeline__chapter">
+        <div v-if="ready" :key="archive?.requestKey" class="timeline__chapter">
+          <div class="archive-sheet__header"><span>THE LITTLE INDEX</span><small>把这一页的线索摊开来看</small><i aria-hidden="true">✧</i></div>
           <section v-for="[year, items] in chapters" :key="year" class="timeline__year" :aria-label="`${year} 年的时间胶囊`">
             <header class="timeline__year-head"><h2>{{ year }}</h2><span class="timeline__year-pill">本页 {{ items.length }} 则</span><span class="timeline__year-line" aria-hidden="true"></span></header>
             <ol class="timeline__list">
-              <li v-for="entry in items" :key="entry.key" class="timeline__row" :class="`is-${entry.kind}`">
+              <li v-for="(entry, index) in items" :key="entry.key" class="timeline__row" :class="`is-${entry.kind}`" :style="{ '--archive-card-delay': Math.min(index, 8) * 25 + 'ms' }">
                 <span class="timeline__spine" aria-hidden="true"></span>
                 <NuxtLink :to="entry.path" class="timeline__item">
                   <span class="timeline__dot" aria-hidden="true"><b>{{ entry.emoji }}</b></span>
@@ -194,23 +219,6 @@ useSeoMeta({ robots: () => !ready.value || !archive.value?.total || options.valu
           </section>
           <div v-if="!chapters.length" class="timeline__empty"><span aria-hidden="true">✧ ︶ ✧</span><h2>这一格，留给未来的故事</h2><p>这里还没有时间胶囊。换一枚邮戳，也许会遇见喜欢的日子。</p><NuxtLink to="/archive">翻翻全部档案 <span aria-hidden="true">↗</span></NuxtLink></div>
         </div>
-        <div v-else-if="ready" :key="'index-' + archive?.requestKey" class="archive-index" aria-label="纸页索引">
-          <div class="archive-index__header"><span>THE LITTLE INDEX</span><small>把这一页的线索摊开来看</small></div>
-          <ol class="archive-index__grid">
-            <li v-for="(entry, index) in entries" :key="entry.key" class="archive-index__card" :class="'is-' + entry.kind" :style="{ '--archive-card-delay': (Math.min(12, index) * 35) + 'ms' }">
-              <NuxtLink :to="entry.path" class="archive-index__item">
-                <span class="archive-index__top"><span class="archive-index__emoji" aria-hidden="true">{{ entry.emoji }}</span><span class="archive-index__number">{{ String(entry.position).padStart(2, '0') }}</span></span>
-                <span class="archive-index__kind">{{ entry.kind === 'glint' ? '微光' : '长文' }}</span>
-                <strong>{{ entry.title }}</strong>
-                <span class="archive-index__meta"><time :datetime="entry.date">{{ dateLabel(entry.date) }}</time><template v-if="entry.category"> · {{ entry.category }}</template></span>
-                <span class="archive-index__summary">{{ entry.summary }}</span>
-                <span class="archive-index__arrow" aria-hidden="true">↗</span>
-              </NuxtLink>
-            </li>
-          </ol>
-          <div v-if="!entries.length" class="timeline__empty"><span aria-hidden="true">✧ ︶ ✧</span><h2>这一格，留给未来的故事</h2><p>这里还没有时间胶囊。换一枚邮戳，也许会遇见喜欢的日子。</p><NuxtLink to="/archive">翻翻全部档案 <span aria-hidden="true">↗</span></NuxtLink></div>
-        </div>
-        </Transition>
       </div>
       <section v-if="ready && archive?.total" class="archive-pager" aria-label="时间胶囊册">
         <div class="archive-pager__receipt"><span aria-hidden="true">▤</span><p><strong>{{ archive.totalPages > 1 ? '日子有很多页，慢慢翻就好。' : '这一页，装着这些小小的日子。' }}</strong><small>第 {{ offset + 1 }}—{{ Math.min(offset + archive.pageSize, archive.total) }} 则 · 共 {{ archive.total }} 则</small></p><span class="archive-pager__number">{{ archive.page }}<small> / {{ archive.totalPages }}</small></span></div>
@@ -244,35 +252,38 @@ useSeoMeta({ robots: () => !ready.value || !archive.value?.total || options.valu
 .timeline__years a[aria-current] { border-style: solid; background: var(--bs-tint-lilac); color: var(--bs-ink); box-shadow: 2px 2px 0 var(--bs-ink-line); transform: rotate(-2deg); }
 .timeline__years small, .timeline__missing-year { color: var(--bs-ink-muted); font-size: .68rem; }
 .timeline__filters a:hover, .timeline__years a:hover { transform: translateY(-2px) rotate(-2deg); background: var(--bs-tint-yellow); }
-.timeline__reading-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .55rem; padding: .55rem .65rem; border: 1px dashed var(--bs-border-accent); border-radius: .8rem; background: var(--bs-surface-soft); }
-.timeline__reading-label { color: var(--bs-ink-muted); font-size: .7rem; letter-spacing: .08em; }
-.timeline__view-switch { display: inline-flex; gap: .2rem; padding: .18rem; border: 1px solid var(--bs-border); border-radius: 999px; background: var(--bs-paper); }
-.timeline__view-switch button { display: inline-flex; align-items: center; gap: .3rem; min-height: 44px; padding: .25rem .65rem; border: 1px solid transparent; border-radius: 999px; background: transparent; color: var(--bs-ink-soft); font: inherit; font-size: .72rem; cursor: pointer; transition: transform var(--bs-dur-quick) var(--bs-ease-pop), background var(--bs-dur-quick) ease, color var(--bs-dur-quick) ease; }
-.timeline__view-switch button:hover { color: var(--bs-ink); transform: translateY(-1px); }
-.timeline__view-switch button[aria-pressed='true'] { border-color: var(--bs-border-accent); background: var(--bs-tint-yellow); color: var(--bs-ink); box-shadow: 1px 1px 0 var(--bs-ink-line); }
-.archive-index { display: grid; gap: .9rem; padding: .75rem; border: 1px solid var(--bs-border); border-radius: 1.1rem; background: repeating-linear-gradient(0deg, transparent 0 27px, rgba(185,167,255,.1) 27px 28px), var(--bs-paper-strong); animation: archive-index-in 420ms var(--bs-ease-soft) both; }
-.archive-index__header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .5rem; padding: .1rem .2rem .55rem; border-bottom: 1px dashed var(--bs-border-accent); color: var(--bs-accent-ink); font-size: .63rem; letter-spacing: .16em; }
-.archive-index__header small { color: var(--bs-ink-muted); font-size: .68rem; letter-spacing: 0; }
-.archive-index__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .7rem; margin: 0; padding: 0; list-style: none; }
-.archive-index__card { min-width: 0; animation: archive-card-in 420ms var(--bs-ease-pop) var(--archive-card-delay) both; }
-.archive-index__item { position: relative; display: grid; align-content: start; min-height: 13.5rem; gap: .35rem; padding: .8rem .75rem .9rem; border: 1px solid var(--bs-border-accent); border-radius: .35rem .9rem .55rem .7rem; background: var(--bs-paper); color: var(--bs-ink-body); text-decoration: none; box-shadow: 3px 4px 0 rgba(185,167,255,.18); transform: rotate(-.65deg); transition: transform var(--bs-dur-base) var(--bs-ease-pop), box-shadow var(--bs-dur-base) ease, background var(--bs-dur-base) ease; }
-.archive-index__card:nth-child(3n + 2) .archive-index__item { transform: rotate(.75deg); }
-.archive-index__card:nth-child(3n) .archive-index__item { transform: rotate(-1.1deg); }
-.archive-index__item:hover { z-index: 1; background: var(--bs-surface-strong); box-shadow: 6px 8px 0 rgba(255,143,179,.2); transform: translateY(-5px) rotate(0deg); }
-.archive-index__top { display: flex; align-items: center; justify-content: space-between; gap: .4rem; }
-.archive-index__emoji { display: grid; place-items: center; width: 2rem; height: 2rem; border: 1px solid var(--bs-border-accent); border-radius: .65rem; background: var(--bs-tint-yellow); font-size: .95rem; transform: rotate(-5deg); }
-.archive-index__card.is-glint .archive-index__emoji { background: var(--bs-tint-pink); }
-.archive-index__number { color: var(--bs-ink-faint); font-size: .66rem; font-variant-numeric: tabular-nums; }
-.archive-index__kind { width: fit-content; padding: .1rem .35rem; border: 1px dashed var(--bs-border-accent); border-radius: 999px; color: var(--bs-accent-ink); font-size: .61rem; }
-.archive-index__card.is-glint .archive-index__kind { background: var(--bs-tint-yellow); }
-.archive-index__item strong { display: -webkit-box; overflow: hidden; color: var(--bs-ink); font-size: .86rem; line-height: 1.55; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
-.archive-index__meta { overflow: hidden; color: var(--bs-ink-muted); font-size: .67rem; text-overflow: ellipsis; white-space: nowrap; }
-.archive-index__summary { display: -webkit-box; overflow: hidden; margin-top: .15rem; color: var(--bs-ink-soft); font-size: .73rem; line-height: 1.65; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
-.archive-index__arrow { align-self: end; margin-top: auto; color: var(--bs-accent-ink); font-size: .8rem; text-align: right; transition: transform var(--bs-dur-quick) ease; }
-.archive-index__item:hover .archive-index__arrow { transform: translate(2px, -2px); }
-.archive-view-enter-active, .archive-view-leave-active { transition: opacity var(--bs-dur-mid) ease, transform var(--bs-dur-mid) var(--bs-ease-pop); }
-.archive-view-enter-from { opacity: 0; transform: translateY(8px) rotate(.3deg); }
-.archive-view-leave-to { opacity: 0; transform: translateY(-5px) rotate(-.2deg); }
+.timeline__reading-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .55rem; min-width: 0; margin: 0; padding: .7rem .8rem; border: 1px dashed var(--bs-border-accent); border-radius: .35rem 1rem .45rem .8rem; background: var(--bs-surface-soft); }
+.timeline__sr, .timeline__view-switch input { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.timeline__reading-label { color: var(--bs-ink-body); font-size: .75rem; }
+.timeline__reading-tools > small { flex-basis: 100%; color: var(--bs-ink-muted); font-size: .66rem; line-height: 1.7; }
+.timeline__view-switch { display: inline-flex; gap: .2rem; padding: .18rem; border: 1px solid var(--bs-border); border-radius: .65rem; background: var(--bs-paper); }
+.timeline__view-switch > span { display: flex; min-width: 0; }
+.timeline__view-switch label { display: inline-flex; align-items: center; justify-content: center; gap: .3rem; min-height: 44px; padding: .25rem .65rem; border: 1px solid transparent; border-radius: .4rem; color: var(--bs-ink-soft); font-size: .72rem; cursor: pointer; transition: background var(--bs-dur-quick), color var(--bs-dur-quick); }
+.timeline__view-switch input:checked + label { border-color: var(--bs-border-accent); background: var(--bs-tint-yellow); color: var(--bs-ink); box-shadow: 1px 2px 0 var(--bs-ink-line); }
+.timeline__view-switch input:focus-visible + label { outline: 3px solid var(--bs-link); outline-offset: 3px; }
+.archive-sheet__header { display: none; }
+.timeline { --archive-columns: 3; }
+.timeline:has(#archive-view-index:checked) .timeline__chapter { padding: .9rem; border: 1px solid var(--bs-border-accent); border-radius: .3rem 1.2rem .5rem .8rem; background: repeating-linear-gradient(0deg, transparent 0 27px, var(--bs-tint-lilac) 27px 28px), var(--bs-paper-strong); box-shadow: 4px 5px 0 var(--bs-tint-lilac); animation: none; }
+.timeline:has(#archive-view-index:checked) .archive-sheet__header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .45rem; padding-bottom: .7rem; border-bottom: 1px dashed var(--bs-border-accent); color: var(--bs-accent-ink); font: .62rem/1.6 ui-monospace,monospace; letter-spacing: .1em; }
+.archive-sheet__header small { color: var(--bs-ink-muted); font-size: .68rem; letter-spacing: 0; }
+.archive-sheet__header i { font-size: 1.4rem; font-style: normal; transform: rotate(-12deg); }
+.timeline:has(#archive-view-index:checked) .timeline__year-head h2 { font-size: 1.1rem; }
+.timeline:has(#archive-view-index:checked) .timeline__list { grid-template-columns: repeat(var(--archive-columns), minmax(0,1fr)); align-items: stretch; gap: .85rem; }
+.timeline:has(#archive-view-index:checked) .timeline__row { min-width: 0; padding: 0; animation: archive-card-in .38s var(--bs-ease-soft) var(--archive-card-delay) both; }
+.timeline:has(#archive-view-index:checked) .timeline__spine { display: none; }
+.timeline:has(#archive-view-index:checked) .timeline__item { box-sizing: border-box; display: grid; grid-template-columns: 1fr auto; align-content: start; align-items: start; min-width: 0; height: 100%; gap: .8rem .4rem; padding: .85rem; border: 1px solid var(--bs-border-accent); border-radius: .25rem .8rem .4rem .5rem; background: var(--bs-paper); box-shadow: 2px 3px 0 var(--bs-ink-line); transform: rotate(-.6deg); }
+.timeline:has(#archive-view-index:checked) .timeline__row:nth-child(2n) .timeline__item { transform: rotate(.65deg); }
+.timeline:has(#archive-view-index:checked) .timeline__item::before { position: absolute; top: -.35rem; left: 38%; width: 2.6rem; height: .65rem; border: 1px solid var(--bs-border); background: var(--bs-tint-yellow); opacity: .8; transform: rotate(-4deg); content: ''; pointer-events: none; }
+.timeline:has(#archive-view-index:checked) .is-glint .timeline__item::before { background: var(--bs-tint-pink); }
+.timeline:has(#archive-view-index:checked) .timeline__item:hover { background: var(--bs-surface-strong); transform: translateY(-3px) rotate(0deg); }
+.timeline:has(#archive-view-index:checked) .timeline__dot { position: static; grid-column: 1; grid-row: 1; width: 2.1rem; height: 2.1rem; border: 1px dashed var(--bs-border-accent); border-radius: .6rem; box-shadow: none; }
+.timeline:has(#archive-view-index:checked) .timeline__dot b { font-size: 1.15rem; }
+.timeline:has(#archive-view-index:checked) .timeline__body { grid-column: 1 / -1; gap: .55rem; }
+.timeline:has(#archive-view-index:checked) .timeline__title-line { flex-direction: column-reverse; align-items: flex-start; gap: .5rem; }
+.timeline:has(#archive-view-index:checked) .timeline__body strong { font-size: .88rem; }
+.timeline:has(#archive-view-index:checked) .timeline__meta { gap: .25rem; font-size: .67rem; }
+.timeline:has(#archive-view-index:checked) .timeline__blurb { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; font-size: .74rem; white-space: normal; overflow-wrap: anywhere; }
+.timeline:has(#archive-view-index:checked) .timeline__index { display: block; grid-column: 2; grid-row: 1; padding-top: .4rem; font-size: .68rem; }
 .timeline a:focus-visible, .timeline button:focus-visible { outline: 3px solid var(--bs-link); outline-offset: 3px; }
 .timeline__summary { scroll-margin-top: 6rem; color: var(--bs-ink-muted); font-size: .8rem; }
 .timeline__summary:focus { outline: none; }
@@ -328,8 +339,7 @@ useSeoMeta({ robots: () => !ready.value || !archive.value?.total || options.valu
 .timeline__footnote span { color: var(--bs-accent-ink); }
 @keyframes archive-unfold { from { opacity: .25; transform: translateY(7px) rotateX(2deg); } to { opacity: 1; transform: none; } }
 @keyframes archive-stamp { from { opacity: .25; transform: scale(1.12) rotate(17deg); } to { opacity: 1; transform: rotate(11deg); } }
-@keyframes archive-index-in { from { opacity: .2; transform: translateY(8px) rotateX(1deg); } to { opacity: 1; transform: none; } }
-@keyframes archive-card-in { from { opacity: 0; transform: translateY(9px) rotate(0deg) scale(.98); } to { opacity: 1; } }
+@keyframes archive-card-in { from { transform: translateY(6px) rotate(.5deg); } to { transform: none; } }
 @media (max-width: 640px) {
   .timeline__intro { gap: .65rem; }
   .timeline__postmark { flex-basis: 4.4rem; width: 4.4rem; height: 4.4rem; }
@@ -342,17 +352,21 @@ useSeoMeta({ robots: () => !ready.value || !archive.value?.total || options.valu
   .timeline__intro p { max-width: 15rem; }
   .timeline__filters a { gap: .2rem; padding-inline: .4rem; font-size: .73rem; }
   .timeline__reading-tools { align-items: flex-start; flex-direction: column; }
+  .timeline__reading-tools > small { flex-basis: auto; align-self: stretch; min-width: 0; }
   .timeline__view-switch { width: 100%; }
-  .timeline__view-switch button { flex: 1; justify-content: center; }
-  .archive-index { padding: .55rem; }
-  .archive-index__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem; }
-  .archive-index__item { min-height: 12.5rem; padding: .65rem .6rem .75rem; }
+  .timeline__view-switch > span { flex: 1; }
+  .timeline__view-switch label { width: 100%; }
+  .timeline { --archive-columns: 2; }
   .archive-pager__receipt { gap: .5rem; padding: .75rem; }
 }
-@media (max-width: 360px) { .timeline__filters a > span { display: none; } .timeline__eyebrow { font-size: .53rem; letter-spacing: .07em; } .archive-pager__thread { display: none; } .archive-pager nav { grid-template-columns: 1fr 1fr; } .archive-index__grid { grid-template-columns: 1fr; } }
-@media (prefers-reduced-motion: reduce) { .timeline__chapter, .timeline__postmark, .archive-index, .archive-index__card { animation: none; } .timeline__item, .timeline__dot, .timeline__filters a, .timeline__view-switch button, .archive-pager a, .archive-index__item, .archive-index__arrow { transition: none; } .timeline__item:hover, .timeline__item:hover .timeline__dot, .timeline__filters a:hover, .timeline__years a:hover, .archive-pager a:hover, .archive-index__item:hover { transform: none; } }
-html.bs-reduced-motion .timeline__chapter, html.bs-reduced-motion .timeline__postmark { animation: none; }
-html.bs-reduced-motion .archive-index, html.bs-reduced-motion .archive-index__card { animation: none; }
-html.bs-reduced-motion .timeline__item, html.bs-reduced-motion .timeline__dot, html.bs-reduced-motion .timeline__filters a, html.bs-reduced-motion .timeline__view-switch button, html.bs-reduced-motion .archive-pager a, html.bs-reduced-motion .archive-index__item, html.bs-reduced-motion .archive-index__arrow { transition: none; }
-html.bs-reduced-motion .timeline__item:hover, html.bs-reduced-motion .timeline__item:hover .timeline__dot, html.bs-reduced-motion .timeline__filters a:hover, html.bs-reduced-motion .timeline__years a:hover, html.bs-reduced-motion .archive-pager a:hover, html.bs-reduced-motion .archive-index__item:hover { transform: none; }
+@media (max-width: 360px) { .timeline__filters a > span { display: none; } .timeline__eyebrow { font-size: .53rem; letter-spacing: .07em; } .archive-pager__thread { display: none; } .archive-pager nav { grid-template-columns: 1fr 1fr; } .timeline { --archive-columns: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .timeline__chapter, .timeline__postmark, .timeline .timeline__row { animation: none !important; }
+  .timeline a, .timeline label, .timeline__dot { transition: none !important; }
+  .timeline a:hover, .timeline a:hover .timeline__dot { transform: none !important; }
+}
+html.bs-reduced-motion .timeline__chapter, html.bs-reduced-motion .timeline__postmark, html.bs-reduced-motion .timeline .timeline__row { animation: none !important; }
+html.bs-reduced-motion .timeline a, html.bs-reduced-motion .timeline label, html.bs-reduced-motion .timeline__dot { transition: none !important; }
+html.bs-reduced-motion .timeline a:hover, html.bs-reduced-motion .timeline a:hover .timeline__dot { transform: none !important; }
+html.bs-motion-paused .timeline .timeline__row { animation: none !important; }
 </style>

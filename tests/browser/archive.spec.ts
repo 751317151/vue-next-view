@@ -48,6 +48,9 @@ const yearLink = (page: Page, year: string) => page.locator('.timeline__years a'
 const next = (page: Page) => page.locator('.archive-pager a[rel="next"]');
 const receipt = (page: Page) => page.locator('#archive-status');
 const items = (page: Page) => page.locator('.timeline__item');
+const viewRadio = (page: Page, view: 'timeline' | 'index') => page.getByRole('radio', { name: view === 'index' ? '纸页索引' : '时间线', exact: true });
+const viewLabel = (page: Page, view: 'timeline' | 'index') => page.locator(`label[for="archive-view-${view}"]`);
+const sheetHeading = (page: Page) => page.locator('.archive-sheet__header');
 const retry = (page: Page) => page.locator('.archive-error button[type="submit"]');
 const hydrationErrors = new WeakMap<Page, string[]>();
 
@@ -126,27 +129,98 @@ test('real SSR filters, canonical and visible ItemList survive reload', async ({
   await expect(items(page).locator('strong')).toHaveText(expected.items.map((item) => item.title));
 });
 
-test('paper index view keeps the same public sheet, remembers the reader preference, and returns to the timeline', async ({ page }) => {
+test('native reading choices preserve the same links, schema and URL without another content request', async ({ page }) => {
   await openFixture(page);
-  const indexView = page.getByRole('button', { name: /纸页索引/ });
-  const timelineView = page.getByRole('button', { name: /时间线/ });
-  await indexView.click();
-  await expect(page.locator('.archive-index')).toBeVisible();
-  await expect(page.locator('.timeline__chapter')).toHaveCount(0);
-  await expect(page.locator('.archive-index__card')).toHaveCount(18);
-  await expect(indexView).toHaveAttribute('aria-pressed', 'true');
-  await expect(timelineView).toHaveAttribute('aria-pressed', 'false');
-  await expect.poll(async () => (await collection(page))?.mainEntity.itemListElement.map((item) => new URL(item.url).pathname)).toEqual(records.slice(0, 18).map((item) => item.path));
+  await expectPage(page, 1);
+  const original = await items(page).first().elementHandle();
+  const originalSchema = await collection(page);
+  const originalUrl = page.url();
+  const requests: string[] = [];
+  page.on('request', (request) => { if (new URL(request.url()).pathname === '/api/archive') requests.push(request.url()); });
+  await viewRadio(page, 'timeline').focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(viewRadio(page, 'index')).toBeChecked();
+  await expect(viewRadio(page, 'index')).toBeFocused();
+  await expect(sheetHeading(page)).toBeVisible();
+  await expect(items(page)).toHaveCount(18);
+  expect(await original!.evaluate((node) => node === document.querySelector('.timeline__item'))).toBe(true);
+  expect(await collection(page)).toEqual(originalSchema);
+  expect(page.url()).toBe(originalUrl);
+  await page.keyboard.press('ArrowLeft');
+  await expect(viewRadio(page, 'timeline')).toBeChecked();
+  await expect(viewRadio(page, 'timeline')).toBeFocused();
+  await expect(sheetHeading(page)).toBeHidden();
+  expect(await original!.evaluate((node) => node === document.querySelector('.timeline__item'))).toBe(true);
+  expect(requests).toEqual([]);
+  await viewLabel(page, 'index').click();
   await page.reload();
   await hydrated(page);
-  await expect(page.locator('.archive-index')).toBeVisible();
-  await expect.poll(() => page.locator('.archive-index__card').count()).toBeGreaterThan(0);
-  await timelineView.click();
+  await expect(viewRadio(page, 'index')).toBeChecked();
+  await expect(sheetHeading(page)).toBeVisible();
+  await expect(items(page).first()).toBeVisible();
+  await viewLabel(page, 'timeline').click();
   await expect(page.locator('.timeline__chapter')).toBeVisible();
-  await expect(page.locator('.archive-index')).toHaveCount(0);
-  await expect(timelineView).toHaveAttribute('aria-pressed', 'true');
+  await expect(sheetHeading(page)).toBeHidden();
+  await expect(viewRadio(page, 'timeline')).toBeChecked();
   await expect(page.evaluate(() => localStorage.getItem('blackstar-archive-view'))).resolves.toBe('timeline');
 });
+
+test('unavailable preference storage leaves both native layouts usable', async ({ page }) => {
+  await page.addInitScript(() => {
+    const get = Storage.prototype.getItem;
+    const set = Storage.prototype.setItem;
+    Storage.prototype.getItem = function (key) { if (key === 'blackstar-archive-view') throw new DOMException('blocked', 'SecurityError'); return get.call(this, key); };
+    Storage.prototype.setItem = function (key, value) { if (key === 'blackstar-archive-view') throw new DOMException('blocked', 'SecurityError'); set.call(this, key, value); };
+  });
+  await openFixture(page);
+  await viewLabel(page, 'index').click();
+  await expect(viewRadio(page, 'index')).toBeChecked();
+  await expect(sheetHeading(page)).toBeVisible();
+  await viewLabel(page, 'timeline').click();
+  await expect(viewRadio(page, 'timeline')).toBeChecked();
+  await expect(sheetHeading(page)).toBeHidden();
+  await expectPage(page, 1);
+});
+
+for (const { saved, choices } of [
+  { saved: 'index', choices: ['index', 'timeline'] },
+  { saved: 'timeline', choices: ['index'] },
+] as const) {
+  test(`early native ${choices.join(' → ')} wins over saved ${saved} and releases its hydration bridge`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.addInitScript((saved) => {
+      localStorage.setItem('blackstar-archive-view', saved);
+      localStorage.setItem('blackstar-motion', 'reduced');
+      sessionStorage.setItem('mochi-companion-hidden', '1');
+    }, saved);
+    let release!: () => void; const gate = new Promise<void>((resolve) => { release = resolve; });
+    await page.route('**/_nuxt/**', async (route) => { if (route.request().resourceType() === 'script') await gate; await route.continue(); });
+    try {
+      const response = await page.goto('/archive', { waitUntil: 'commit' });
+      expect(response?.status()).toBe(200);
+      await expect.poll(() => page.evaluate(() => typeof (window as Window & { __bsArchiveViewStop?: () => void }).__bsArchiveViewStop)).toBe('function');
+      const original = await items(page).first().elementHandle();
+      for (const choice of choices) {
+        await viewLabel(page, choice).click();
+        await expect(viewRadio(page, choice)).toBeChecked();
+        if (choice === 'index') await expect(sheetHeading(page)).toBeVisible();
+        else await expect(sheetHeading(page)).toBeHidden();
+      }
+      const selected = choices.at(-1)!;
+      release();
+      await hydrated(page);
+      await expect(viewRadio(page, selected)).toBeChecked();
+      if (selected === 'index') await expect(sheetHeading(page)).toBeVisible();
+      else await expect(sheetHeading(page)).toBeHidden();
+      expect(await original!.evaluate((node) => node === document.querySelector('.timeline__item'))).toBe(true);
+      expect(await page.evaluate(() => localStorage.getItem('blackstar-archive-view'))).toBe(selected);
+      expect(await page.evaluate(() => ({
+        stop: typeof (window as Window & { __bsArchiveViewStop?: () => void }).__bsArchiveViewStop,
+        chosen: document.documentElement.getAttribute('data-archive-view-chosen'),
+      }))).toEqual({ stop: 'undefined', chosen: null });
+    } finally { release(); }
+  });
+}
 
 test('paper turns use global positions and history, and independent facets keep shareable addresses', async ({ page }) => {
   await openFixture(page);
@@ -317,14 +391,34 @@ test('a genuinely empty archive remains a successful empty collection instead of
   await expect(receipt(page)).not.toHaveAttribute('aria-busy', 'true');
 });
 
+test('a saved native paper sheet keeps its reading hint below the choices after a narrow resize', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1100 });
+  await page.addInitScript(() => localStorage.setItem('blackstar-archive-view', 'index'));
+  await setup(page);
+  await expect(sheetHeading(page)).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  await page.locator('.timeline__reading-tools').evaluate((node) => node.getBoundingClientRect());
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    const bounds = await page.locator('#archive-view-help').evaluate((node) => {
+      const help = node.getBoundingClientRect();
+      const choices = document.querySelector('.timeline__view-switch')!.getBoundingClientRect();
+      const panel = node.parentElement!.getBoundingClientRect();
+      return { below: help.top >= choices.bottom - 1, inside: help.left >= panel.left && help.right <= panel.right && help.bottom <= panel.bottom };
+    });
+    expect(bounds).toEqual({ below: true, inside: true });
+  }
+});
+
 for (const { width, dark } of [{ width: 320, dark: true }, { width: 390, dark: false }, { width: 1280, dark: false }]) {
   test(width + 'px ' + (dark ? 'dark' : 'light') + ' paper pages keep long titles and touch controls inside the viewport', async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await openFixture(page, { dark });
+    await page.evaluate(() => document.fonts.ready);
     const bounds = await page.locator('.timeline').evaluate((root) => ({
       viewport: document.documentElement.clientWidth, width: document.documentElement.scrollWidth,
-      outside: [...root.querySelectorAll('a,button,section')].filter((node) => { const box = node.getBoundingClientRect(); return box.width && (box.left < -1 || box.right > document.documentElement.clientWidth + 1); }).map((node) => node.className),
-      controls: [...root.querySelectorAll('.timeline__filters a,.timeline__years a,.archive-pager a')].map((node) => ({ height: node.getBoundingClientRect().height, width: node.getBoundingClientRect().width })),
+      outside: [...root.querySelectorAll('a,label,section,#archive-view-help')].filter((node) => { const box = node.getBoundingClientRect(); return box.width && (box.left < -1 || box.right > document.documentElement.clientWidth + 1); }).map((node) => node.id || node.className),
+      controls: [...root.querySelectorAll('.timeline__filters a,.timeline__years a,.archive-pager a,.timeline__view-switch label')].map((node) => ({ height: node.getBoundingClientRect().height, width: node.getBoundingClientRect().width })),
     }));
     expect(bounds.width).toBeLessThanOrEqual(bounds.viewport + 1);
     expect(bounds.outside).toEqual([]);
@@ -334,19 +428,38 @@ for (const { width, dark } of [{ width: 320, dark: true }, { width: 390, dark: f
     await expect(page.locator('html')).toHaveClass(dark ? /bs-dark/ : /^(?!.*bs-dark)/);
     await next(page).scrollIntoViewIfNeeded();
     await page.screenshot({ path: test.info().outputPath('archive-' + width + '-' + (dark ? 'dark' : 'light') + '.png') });
-    await page.getByRole('button', { name: /纸页索引/ }).click();
-    await expect(page.locator('.archive-index__card')).toHaveCount(18);
-    const indexBounds = await page.locator('.archive-index').evaluate((root) => ({
-      viewport: document.documentElement.clientWidth,
-      width: document.documentElement.scrollWidth,
-      outside: [...root.querySelectorAll('a')].filter((node) => { const box = node.getBoundingClientRect(); return box.width && (box.left < -1 || box.right > document.documentElement.clientWidth + 1); }).length,
-    }));
+    await viewLabel(page, 'index').click();
+    await expect(sheetHeading(page)).toBeVisible();
+    await expect(items(page)).toHaveCount(18);
+    // Reflow an already-open desktop sheet into the target viewport as well.
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.locator('.timeline__reading-tools').evaluate((node) => node.getBoundingClientRect());
+    await page.setViewportSize({ width, height: 900 });
+    const indexBounds = await page.locator('.timeline__chapter').evaluate((root) => {
+      const cards = [...root.querySelectorAll('a')].map((node) => node.getBoundingClientRect());
+      const help = document.getElementById('archive-view-help')!.getBoundingClientRect();
+      const choices = document.querySelector('.timeline__view-switch')!.getBoundingClientRect();
+      return {
+        viewport: document.documentElement.clientWidth,
+        width: document.documentElement.scrollWidth,
+        outside: [...root.querySelectorAll('a')].filter((node) => { const box = node.getBoundingClientRect(); return box.width && (box.left < -1 || box.right > document.documentElement.clientWidth + 1); }).length,
+        columns: getComputedStyle(root.querySelector('.timeline__list')!).gridTemplateColumns.split(' ').length,
+        helpBelowChoices: help.top >= choices.bottom - 1 && help.left >= 0 && help.right <= document.documentElement.clientWidth,
+        overlaps: cards.flatMap((card, index) => cards.slice(index + 1).filter((other) =>
+          Math.min(card.right, other.right) - Math.max(card.left, other.left) > 1 &&
+          Math.min(card.bottom, other.bottom) - Math.max(card.top, other.top) > 1,
+        )).length,
+      };
+    });
     expect(indexBounds.width).toBeLessThanOrEqual(indexBounds.viewport + 1);
     expect(indexBounds.outside).toBe(0);
+    expect(indexBounds.helpBelowChoices).toBe(true);
+    expect(indexBounds.overlaps).toBe(0);
+    expect(indexBounds.columns).toBe(width <= 360 ? 1 : width <= 640 ? 2 : 3);
   });
 }
 
-test('paper unfolding and postmarks are finite and obey live system and site motion preferences', async ({ page }) => {
+test('paper unfolding, postmarks and index cards are finite and obey live motion choices', async ({ page }) => {
   await openFixture(page, { fullMotion: true });
   const chapter = page.locator('.timeline__chapter').first();
   const postmark = page.locator('.timeline__postmark').first();
@@ -361,17 +474,57 @@ test('paper unfolding and postmarks are finite and obey live system and site mot
   await page.evaluate(() => document.documentElement.classList.add('bs-reduced-motion'));
   for (const node of [chapter, postmark]) await expect(node).toHaveCSS('animation-name', 'none');
   await page.evaluate(() => document.documentElement.classList.remove('bs-reduced-motion'));
-  await page.getByRole('button', { name: /纸页索引/ }).click();
-  const index = page.locator('.archive-index').first();
-  await expect(index).toHaveCSS('animation-name', /archive-index-in/);
+  await viewLabel(page, 'index').click();
+  const card = page.locator('.timeline__row').first();
+  await expect(card).toHaveCSS('animation-name', /archive-card-in/);
+  const motion = await card.evaluate((node) => { const style = getComputedStyle(node); return { duration: parseFloat(style.animationDuration), iterations: style.animationIterationCount }; });
+  expect(motion.iterations).toBe('1');
+  expect(motion.duration).toBeGreaterThan(0);
+  expect(motion.duration).toBeLessThanOrEqual(.65);
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await expect(index).toHaveCSS('animation-name', 'none');
+  await expect(card).toHaveCSS('animation-name', 'none');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.evaluate(() => document.documentElement.classList.add('bs-reduced-motion'));
-  await expect(index).toHaveCSS('animation-name', 'none');
+  await expect(card).toHaveCSS('animation-name', 'none');
+  await page.evaluate(() => { document.documentElement.classList.remove('bs-reduced-motion'); document.documentElement.classList.add('bs-motion-paused'); });
+  await expect(card).toHaveCSS('animation-name', 'none');
+  await viewLabel(page, 'timeline').click();
+  await expect(viewRadio(page, 'timeline')).toBeChecked();
+  await viewLabel(page, 'index').click();
+  await expect(sheetHeading(page)).toBeVisible();
+  await expect(card).toHaveCSS('animation-name', 'none');
+  await page.evaluate(() => document.documentElement.classList.remove('bs-motion-paused'));
+  await expect(card).toHaveCSS('animation-name', /archive-card-in/);
 });
 
 test.describe('archive without JavaScript', () => {
   test.use({ javaScriptEnabled: false });
+
+  test('both native layouts reuse the SSR links and collection without JavaScript', async ({ page, request }) => {
+    const expected = await (await request.get('/api/archive')).json() as PublicArchivePage;
+    const response = await page.goto('/archive');
+    expect(response?.status()).toBe(200);
+    const html = await response!.text();
+    await expect(items(page)).toHaveCount(expected.items.length);
+    expect(expected.items.length).toBeGreaterThan(0);
+    const original = await items(page).first().elementHandle();
+    const originalSchema = await collection(page);
+    const initialLinks = await page.evaluate((html) => [...new DOMParser().parseFromString(html, 'text/html').querySelectorAll('.timeline__item')].map((node) => node.getAttribute('href')), html);
+    expect(initialLinks).toEqual(expected.items.map((item) => item.path));
+    await viewLabel(page, 'index').click();
+    await expect(viewRadio(page, 'index')).toBeChecked();
+    await expect(sheetHeading(page)).toBeVisible();
+    await viewRadio(page, 'index').focus();
+    await page.keyboard.press('ArrowLeft');
+    await expect(viewRadio(page, 'timeline')).toBeChecked();
+    await expect(viewRadio(page, 'timeline')).toBeFocused();
+    await expect(sheetHeading(page)).toBeHidden();
+    expect(await original!.evaluate((node) => node === document.querySelector('.timeline__item'))).toBe(true);
+    expect(await collection(page)).toEqual(originalSchema);
+    expect(originalSchema?.mainEntity.itemListElement.map((item) => new URL(item.url).pathname)).toEqual(initialLinks);
+    await expect(items(page)).toHaveCount(expected.items.length);
+    await expect(page).toHaveURL((url) => url.pathname === '/archive' && url.search === '');
+  });
 
   test('native type and year links keep their independent filters and SSR content', async ({ page, request }) => {
     const response = await page.goto('/archive?kind=glint');
