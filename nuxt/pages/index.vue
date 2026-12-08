@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { siteConfig } from '../../src/config/site';
+import { canResumeReading, readingPercent } from '../../src/utils/reading-progress';
 import type { PublicArticleListItem, PublicCategory, PublicGlint, PublicTag } from '../types/public';
 usePageSeo({
   path: '/',
@@ -24,6 +25,30 @@ const [{ data: articles }, { data: categories }, { data: tags }, { data: glints 
 ]);
 
 const latest = computed(() => (articles.value || []).slice(0, 6));
+const selectedCategory = ref('');
+const filtersReady = ref(false);
+const homeEl = ref<HTMLElement | null>(null);
+const storyStage = ref<HTMLElement | null>(null);
+const storyGrid = ref<HTMLElement | null>(null);
+const { changingStories, transitionStories } = useHomeChoreography(homeEl, storyStage, storyGrid);
+const selectCategory = (name: string) => {
+  if (name !== selectedCategory.value) void transitionStories(() => { selectedCategory.value = name; });
+};
+const categoryOf = (article: PublicArticleListItem) => article.category?.trim() || '随笔';
+const latestCategories = computed(() => {
+  const counts = new Map<string, number>();
+  for (const article of latest.value) {
+    const category = categoryOf(article);
+    counts.set(category, (counts.get(category) || 0) + 1);
+  }
+  return [...counts].map(([name, count]) => ({ name, count }));
+});
+const visibleLatest = computed(() => selectedCategory.value
+  ? latest.value.filter((article) => categoryOf(article) === selectedCategory.value)
+  : latest.value);
+watch(latestCategories, (next) => {
+  if (!next.some((category) => category.name === selectedCategory.value)) selectedCategory.value = '';
+});
 // All collection views use the same non-whitespace count supplied by the API.
 const totalWords = computed(() => (articles.value || []).reduce((sum, article) => sum + article.wordCount, 0));
 const orbitStats = computed(() => [
@@ -39,32 +64,32 @@ const orbitStats = computed(() => [
 const { items: readingTrail, hydrate: hydrateReadingTrail } = useReadingTrail();
 const nextRead = computed(() => {
   const inProgress = readingTrail.value
-    .filter((item) => item.progress >= 0.03 && item.progress < 0.97)
+    .filter((item) => canResumeReading(item.progress))
     .sort((a, b) => b.at - a.at);
   const picked = inProgress[0];
   if (!picked) return null;
   return {
     ...picked,
-    percent: Math.min(99, Math.max(1, Math.round(picked.progress * 100))),
+    percent: readingPercent(picked.progress),
   };
 });
 
-onMounted(hydrateReadingTrail);
+onMounted(() => { hydrateReadingTrail(); filtersReady.value = true; });
 </script>
 
 <template>
-  <div class="home-page">
-    <HomeHero />
+  <div ref="homeEl" class="home-page">
+    <HomeHero :latest-article="latest[0]" />
 
     <div id="home-body" class="home">
-      <dl class="home__stats">
+      <dl class="home__stats" data-home-reveal>
         <div><dt>文章</dt><dd>{{ articles?.length ?? 0 }}</dd></div>
         <div><dt>分类</dt><dd>{{ categories?.length ?? 0 }}</dd></div>
         <div><dt>标签</dt><dd>{{ tags?.length ?? 0 }}</dd></div>
         <div><dt>写下</dt><dd>{{ Math.round(totalWords / 1000) }}k 字</dd></div>
       </dl>
 
-      <section class="home__observatory" aria-labelledby="home-observatory-title">
+      <section class="home__observatory" aria-labelledby="home-observatory-title" data-home-reveal>
         <div class="home__observatory-orbit" aria-hidden="true"><i></i><i></i><i></i><span>✦</span></div>
         <div class="home__observatory-copy">
           <p class="home__eyebrow">A PERSONAL OBSERVATORY · EST. 2024</p>
@@ -99,7 +124,7 @@ onMounted(hydrateReadingTrail);
       </ClientOnly>
 
       <!-- 微光：短记录比长文更适合日常更新，也让首页永远有新东西可读。 -->
-      <section v-if="glints?.length" class="home__glints" aria-labelledby="home-glints-title">
+      <section v-if="glints?.length" class="home__glints" aria-labelledby="home-glints-title" data-home-reveal>
         <div class="home__section-head">
           <h2 id="home-glints-title">微光</h2>
           <NuxtLink to="/glints">全部微光 →</NuxtLink>
@@ -109,33 +134,34 @@ onMounted(hydrateReadingTrail);
 
       <section class="home__latest" aria-labelledby="latest-articles-title">
         <div class="home__section-head">
-          <h2 id="latest-articles-title">最近写下的故事</h2>
+          <div class="home__latest-title">
+            <p class="home__eyebrow">FIELD NOTES / 观测手记</p>
+            <h2 id="latest-articles-title">最近写下的故事</h2>
+          </div>
           <span class="home__section-links">
             <NuxtLink to="/desk" class="home__desk-link">我的书桌 ✦</NuxtLink>
             <NuxtLink to="/archive">查看全部 →</NuxtLink>
           </span>
         </div>
-        <div class="home__grid">
-          <ArticleCard v-for="article in latest" :key="article.id" :article="article" />
+        <div v-if="latest.length" class="home__story-toolbar">
+          <div class="home__story-filters" role="group" aria-label="筛选最近的故事">
+            <button type="button" :disabled="!filtersReady" :aria-pressed="!selectedCategory" aria-controls="home-stories" @click="selectCategory('')">全部故事 <span>{{ latest.length }}</span></button>
+            <button v-for="category in latestCategories" :key="category.name" type="button" :disabled="!filtersReady" :aria-pressed="selectedCategory === category.name" :aria-label="`只看${category.name}`" aria-controls="home-stories" @click="selectCategory(category.name)">{{ category.name }} <span>{{ category.count }}</span></button>
+          </div>
+          <p class="home__story-count" role="status" aria-live="polite" aria-atomic="true">显示 {{ visibleLatest.length }} / {{ latest.length }} 篇故事</p>
+        </div>
+        <div ref="storyStage" class="home__story-stage" :class="{ 'is-changing': changingStories }">
+          <div id="home-stories" ref="storyGrid" class="home__grid">
+            <ArticleCard v-for="(article, index) in visibleLatest" :key="article.slug" :article="article" :featured="index === 0" immersive data-home-reveal :data-reveal-order="index" />
+          </div>
         </div>
       </section>
 
       <hr class="bs-halftone-divider" aria-hidden="true" />
 
-      <!-- 星图漫游是首页到内容发现之间的“任意门”：它不复制文章列表，
-           而是把心情、时间和随机抽取组合成一条不同的浏览路径。 -->
-      <section class="home__explore" aria-labelledby="home-explore-title">
-        <div class="home__explore-copy">
-          <h2 id="home-explore-title">去星图漫游</h2>
-          <p class="home__explore-sub">按心情和年份，遇见下一篇刚好想读的故事。</p>
-        </div>
-        <NuxtLink to="/explore" class="home__explore-link">
-          <span class="home__explore-orbit" aria-hidden="true"><i></i><i></i></span>
-          <span class="home__explore-label">去星图漫游 <b aria-hidden="true">→</b></span>
-        </NuxtLink>
-      </section>
+      <HomeSignalStation data-home-reveal />
 
-      <section v-if="categories?.length" class="home__paths" aria-labelledby="home-paths-title">
+      <section v-if="categories?.length" class="home__paths" aria-labelledby="home-paths-title" data-home-reveal>
         <div class="home__section-head">
           <h2 id="home-paths-title">分类</h2>
           <NuxtLink to="/categories">全部分类 →</NuxtLink>
@@ -201,7 +227,19 @@ onMounted(hydrateReadingTrail);
 :root.bs-dark .home__continue-track { background: rgba(244, 236, 255, .16); }
 
 .home__latest, .home__paths { margin-top: 3.4rem; }
-.home__latest { margin-top: 3.4rem; }
+.home__latest { margin-top: 3.4rem; padding-top: 1.1rem; border-top: 3px double var(--bs-border-accent); }
+.home__latest-title h2 { margin: .2rem 0 0; font-size: clamp(1.35rem, 3.2vw, 1.85rem); }
+.home__latest-title .home__eyebrow { margin: 0; }
+.home__latest .home__section-head { flex-wrap: wrap; align-items: end; gap: .75rem; }
+.home__story-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem 1rem; margin-top: 1.15rem; padding-bottom: .8rem; border-bottom: 1px dashed var(--bs-border-accent); }
+.home__story-filters { display: flex; flex-wrap: wrap; gap: .4rem; min-width: 0; }
+.home__story-filters button { display: inline-flex; align-items: center; justify-content: center; gap: .45rem; min-height: 44px; max-width: 100%; box-sizing: border-box; padding: .4rem .7rem; border: 1px solid var(--bs-border); border-radius: .35rem .65rem .35rem .35rem; background: var(--bs-surface); color: var(--bs-ink-soft); font: inherit; font-size: .76rem; overflow-wrap: anywhere; cursor: pointer; transition: transform var(--bs-dur-quick) var(--bs-ease-pop), border-color var(--bs-dur-quick) ease, background-color var(--bs-dur-quick) ease; }
+.home__story-filters button[aria-pressed="true"] { border-color: var(--bs-ink-line); background: var(--bs-yellow); color: var(--bs-ink-on-accent); box-shadow: 2px 2px 0 var(--bs-ink-line); }
+.home__story-filters button:hover:not(:disabled) { border-color: var(--bs-border-accent); transform: translateY(-2px); }
+.home__story-filters button:focus-visible { outline: 3px solid var(--bs-link-strong); outline-offset: 3px; }
+.home__story-filters button:disabled { cursor: default; }
+.home__story-filters button span { flex: 0 0 auto; min-width: 1.15rem; padding: .02rem .2rem; border-radius: .2rem; background: rgba(57,45,79,.09); font-size: .62rem; font-variant-numeric: tabular-nums; }
+.home__story-count { flex: 0 0 auto; margin: 0; color: var(--bs-ink-muted); font-size: .7rem; font-variant-numeric: tabular-nums; }
 .home__glints { margin-top: 0; padding: 1.1rem 1.15rem 1.2rem; border: 1px dashed rgba(255, 189, 138, .55); border-radius: 1.4rem; background: linear-gradient(140deg, rgba(255, 228, 138, .14), rgba(255, 240, 247, .36)); }
 :root.bs-dark .home__glints { border-color: rgba(255, 201, 155, .32); background: linear-gradient(140deg, rgba(255, 233, 160, .07), rgba(44, 35, 68, .5)); }
 .home__glints .home__section-head { margin-bottom: .7rem; }
@@ -213,29 +251,20 @@ onMounted(hydrateReadingTrail);
 .home__section-head a.home__desk-link:hover { border-color: var(--bs-mint); background: rgba(158, 230, 208, .3); color: var(--bs-ink); transform: translateY(-2px) rotate(-1deg); }
 :root.bs-dark .home__section-head a.home__desk-link { border-color: rgba(158, 230, 208, .42); background: rgba(158, 230, 208, .12); }
 .home__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-top: 1.1rem; }
+.home__story-stage { display: flow-root; overflow-anchor: none; }
+.home__story-stage.is-changing { overflow: clip; }
+.home__grid > .article-card-wrap--featured { grid-column: 1 / -1; }
 .home__paths-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .7rem; margin-top: 1.1rem; }
-.home__explore { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 1.4rem; margin-top: 1rem; padding: clamp(1.1rem, 3vw, 1.6rem); overflow: hidden; border: 1px solid var(--bs-border); border-radius: 1.5rem; background: radial-gradient(circle at 88% 18%, rgba(255, 228, 138, .32), transparent 34%), linear-gradient(135deg, rgba(255, 240, 247, .7), rgba(246, 243, 255, .62)); box-shadow: var(--bs-shadow-soft); }
-.home__explore::after { position: absolute; top: -2.8rem; right: -2rem; width: 10rem; height: 10rem; border: 1px dashed rgba(185, 167, 255, .45); border-radius: 50%; content: ""; pointer-events: none; }
-.home__explore-copy { position: relative; z-index: 1; }
-.home__explore h2 { margin: 0 0 .3rem; color: var(--bs-ink); font-size: clamp(1.15rem, 2.6vw, 1.5rem); }
-.home__explore-sub { margin: 0; color: var(--bs-ink-soft); font-size: .88rem; line-height: 1.7; }
-.home__explore-link { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: .6rem; min-height: 3rem; padding: .55rem 1rem; border: 1.5px solid var(--bs-ink-line); border-radius: 999px; background: var(--bs-yellow); color: var(--bs-ink-on-accent); font-weight: 700; text-decoration: none; box-shadow: var(--bs-sticker-shadow); transition: transform var(--bs-dur-base) var(--bs-ease-pop), box-shadow var(--bs-dur-base) ease; }
-.home__explore-link b { color: inherit; }
-:root.bs-dark .home__explore { background: radial-gradient(circle at 88% 18%, rgba(255, 228, 138, .16), transparent 34%), linear-gradient(135deg, rgba(44, 35, 68, .82), rgba(33, 26, 54, .74)); }
-.home__explore-link:hover { transform: translate(-2px, -3px) rotate(-1deg); box-shadow: 5px 6px 0 var(--bs-ink-line); }
-.home__explore-orbit { position: relative; display: grid; place-items: center; width: 1.7rem; height: 1.7rem; border: 1px solid var(--bs-accent-ink); border-radius: 50%; }
-.home__explore-orbit i { position: absolute; width: .3rem; height: .3rem; border-radius: 50%; background: var(--bs-accent-strong); }
-.home__explore-orbit i:first-child { top: -.15rem; left: .55rem; }
-.home__explore-orbit i:last-child { right: -.1rem; bottom: .25rem; background: var(--bs-link); }
-.home__explore-label b { transition: transform var(--bs-dur-quick) ease; }
-.home__explore-link:hover .home__explore-label b { transform: translateX(3px); }
 .home__path { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .85rem 1rem; border-radius: 1rem; background: var(--bs-surface); color: var(--bs-ink-body); text-decoration: none; transition: var(--bs-dur-quick) ease; }
 .home__path strong { color: var(--bs-ink); }
 .home__path span { color: var(--bs-ink-muted); font-size: .8rem; }
 .home__path:hover { background: rgba(255,228,138,.3); transform: translateY(-3px); }
-@media (max-width: 700px) { .home__grid { grid-template-columns: 1fr; } .home__stats { grid-template-columns: repeat(2, 1fr); } .home__explore { grid-template-columns: 1fr; align-items: start; } }
+@media (max-width: 700px) { .home__grid { grid-template-columns: 1fr; } .home__stats { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 560px) { .home__observatory { grid-template-columns: auto minmax(0, 1fr); align-items: start; padding: 1rem; } .home__observatory-orbit { width: 4rem; height: 4rem; } .home__observatory-ledger { grid-column: 1 / -1; grid-template-columns: repeat(3, 1fr); min-width: 0; padding-top: .65rem; border-top: 1px dashed var(--bs-border-accent); } .home__observatory-ledger li { border-left: 0; border-top: 2px solid var(--bs-border-accent); padding-top: .25rem; } }
 @media (prefers-reduced-motion: reduce) { .home__observatory-actions a { transition: none; } .home__observatory-actions a:hover { transform: none; } }
 html.bs-reduced-motion .home__observatory-actions a { transition: none; }
 html.bs-reduced-motion .home__observatory-actions a:hover { transform: none; }
+@media (prefers-reduced-motion: reduce) { .home__story-filters button { transition: none; } .home__story-filters button:hover:not(:disabled) { transform: none; } }
+html.bs-reduced-motion .home__story-filters button { transition: none; }
+html.bs-reduced-motion .home__story-filters button:hover:not(:disabled) { transform: none; }
 </style>

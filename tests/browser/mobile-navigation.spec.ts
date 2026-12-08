@@ -133,35 +133,36 @@ test('settings handoff keeps scroll locked and restores the settings trigger foc
 });
 
 
-test('article chapter map stays readable without covering the title', async ({ page }) => {
+test('article bookmark stays readable across mobile and desktop widths', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/article/nuxt4-seo-checklist');
 
-  const compactToc = page.locator('.reading__toc-compact');
-  const fixedToc = page.locator('.reading__toc');
-  const summary = compactToc.getByText('章节星图', { exact: false });
-  await expect(compactToc).toBeVisible();
-  await expect(fixedToc).toBeHidden();
+  const bookmark = page.locator('.waypoint');
+  const disclosure = bookmark.locator('details');
+  const summary = bookmark.locator('summary');
+  await expect(bookmark).toBeVisible();
+  await expect(bookmark).toHaveClass(/is-ready/);
 
   await summary.click();
-  await expect(compactToc).toHaveAttribute('open', '');
-  const chapter = compactToc.locator('a').nth(1);
+  await expect(disclosure).toHaveAttribute('open', '');
+  const chapter = bookmark.getByRole('navigation', { name: '文章章节', exact: true }).locator('a').nth(1);
   const headingId = await chapter.getAttribute('href');
   expect(headingId).toMatch(/^#.+/);
   await chapter.click();
-  await expect.poll(() => page.evaluate(() => decodeURIComponent(location.hash))).toBe(headingId);
-  await expect(page.locator(headingId!)).toBeVisible();
+  await expect.poll(() => page.evaluate(() => decodeURIComponent(location.hash))).toBe(decodeURIComponent(headingId!));
+  await expect(page.locator(decodeURIComponent(headingId!))).toBeFocused();
+  await expect(disclosure).not.toHaveAttribute('open', '');
 
   await page.setViewportSize({ width: 1360, height: 900 });
-  await expect(fixedToc).toBeVisible();
-  await expect(compactToc).toBeHidden();
+  await expect(bookmark).toBeVisible();
   const bounds = await page.evaluate(() => {
-    const title = document.querySelector('.reading h1')?.getBoundingClientRect();
-    const toc = document.querySelector('.reading__toc')?.getBoundingClientRect();
-    return title && toc ? { titleRight: title.right, tocLeft: toc.left } : null;
+    const article = document.querySelector('.reading')?.getBoundingClientRect();
+    const toc = document.querySelector('.waypoint')?.getBoundingClientRect();
+    return article && toc ? { articleLeft: article.left, articleRight: article.right, tocLeft: toc.left, tocRight: toc.right } : null;
   });
   expect(bounds).not.toBeNull();
-  expect(bounds!.tocLeft).toBeGreaterThan(bounds!.titleRight);
+  expect(bounds!.tocLeft).toBeGreaterThanOrEqual(bounds!.articleLeft);
+  expect(bounds!.tocRight).toBeLessThanOrEqual(bounds!.articleRight + 1);
   await assertNoHorizontalOverflow(page);
 });
 

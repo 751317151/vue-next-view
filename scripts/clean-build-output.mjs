@@ -14,11 +14,14 @@ const root = path.resolve(process.cwd());
 // dist is what Cloudflare publishes; .output is Nitro's staging directory.
 // The Cloudflare preset copies .output/public into dist, so stale staging
 // files can reappear after dist is emptied. Nitro also caches prerendered
-// responses under its generated build directory; clear those too, or changed
-// metadata and crawler feeds can be silently copied from an earlier build.
-const targets = process.argv.slice(2).length
-  ? [...process.argv.slice(2), 'node_modules/.cache/nuxt/.nuxt/cache/nitro']
-  : ['dist', '.output', 'node_modules/.cache/nuxt/.nuxt/cache/nitro'];
+// responses under either the project or nested generated build directory;
+// clear both, or changed pages and feeds can come from an earlier build.
+const outputTargets = process.argv.slice(2);
+const targets = new Set([
+  ...(outputTargets.length ? outputTargets : ['dist', '.output']),
+  '.nuxt/cache/nitro',
+  'node_modules/.cache/nuxt/.nuxt/cache/nitro',
+]);
 
 for (const target of targets) {
   const resolved = path.resolve(root, target);

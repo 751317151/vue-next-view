@@ -30,9 +30,7 @@
         <NuxtLink to="/about">关于</NuxtLink>
         <NuxtLink to="/message">留言板</NuxtLink>
         <NuxtLink to="/search" class="site-shell__search">搜索</NuxtLink>
-        <button type="button" class="site-shell__ambient-toggle" :aria-pressed="ambientMotion === 'paused'" :title="ambientMotion === 'paused' ? '恢复环境动效' : '暂停环境动效'" @click="setAmbientMotion(ambientMotion === 'paused' ? 'on' : 'paused')">
-          <span aria-hidden="true">{{ ambientMotion === 'paused' ? 'Ⅱ' : '✦' }}</span><span>{{ ambientMotion === 'paused' ? '动效已暂停' : '环境动效' }}</span>
-        </button>
+        <AmbientMotionToggle compact />
         <ThemeToggle />
       </nav>
       <div class="site-shell__actions">
@@ -195,7 +193,7 @@ const onCompassShortcut = (event: KeyboardEvent) => {
 // Apply the stored theme as soon as the client takes over. The inline boot
 // script already set the class before paint; this hydrates the reactive state
 // so the Settings sheet shows the correct selection.
-const { init, ambientMotion, setAmbientMotion } = useAppearance();
+const { init } = useAppearance();
 onMounted(init);
 
 /**
@@ -369,9 +367,6 @@ watch([drawerOpen, settingsOpen, compassOpen, companionOpen, pocketOpen], (panel
 .site-shell__header nav .site-shell__glints::after { opacity: .45; transform: scaleX(1); background: linear-gradient(90deg, var(--bs-peach), var(--bs-yellow)); }
 .site-shell__header nav .site-shell__glints:hover::after,
 .site-shell__header nav .site-shell__glints.router-link-active::after { opacity: 1; }
-.site-shell__ambient-toggle { display: inline-flex; align-items: center; gap: .3rem; min-height: 2.35rem; padding: .35rem .6rem; border: 1px dashed rgba(185, 167, 255, .58); border-radius: 999px; background: var(--bs-surface-soft); color: var(--bs-ink-soft); font: inherit; font-size: .72rem; cursor: pointer; transition: transform var(--bs-dur-quick) var(--bs-ease-pop), background var(--bs-dur-quick) ease, color var(--bs-dur-quick) ease, border-color var(--bs-dur-quick) ease; }
-.site-shell__ambient-toggle:hover, .site-shell__ambient-toggle[aria-pressed='true'] { border-color: var(--bs-pink); background: var(--bs-tint-pink); color: var(--bs-ink); transform: translateY(-2px); }
-.site-shell__ambient-toggle[aria-pressed='true'] span:first-child { color: var(--bs-accent-ink); }
 
 .site-shell__actions { display: flex; align-items: center; gap: .4rem; }
 /* Keep teleported content visible until the media-query handler moves it.
@@ -420,7 +415,7 @@ watch([drawerOpen, settingsOpen, compassOpen, companionOpen, pocketOpen], (panel
 .site-shell--home { padding-top: 0; }
 
 @media (prefers-reduced-motion: reduce) {
-  .site-shell__header, .site-shell__ambient-toggle { transition: none; }
+  .site-shell__header { transition: none; }
 }
 .site-shell__header.is-tucked { pointer-events: none; }
 .site-shell__header:focus-within { transform:translateX(-50%); pointer-events:auto; }

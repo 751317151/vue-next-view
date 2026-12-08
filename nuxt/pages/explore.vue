@@ -208,7 +208,7 @@ const selectStar = (slug: string) => {
 
 
 <template>
-  <MigrationPage title="灵感星图" description="沿着心情、时间和主题漫游生活倒影：抽取一封今日小笺，或从星图里找到下一篇想读的故事。">
+  <MigrationPage class="atlas-page" title="灵感星图" description="沿着心情、时间和主题漫游生活倒影：抽取一封今日小笺，或从星图里找到下一篇想读的故事。">
     <div class="atlas">
       <section class="atlas__intro" aria-labelledby="atlas-title">
         <div class="atlas__intro-copy">
@@ -364,6 +364,7 @@ const selectStar = (slug: string) => {
 
 
 <style scoped>
+.atlas-page { max-width: 1080px; }
 .atlas { display: grid; gap: 1.2rem; }
 .atlas__eyebrow { margin: 0; color: var(--bs-ink-muted); font-size: .62rem; letter-spacing: .14em; }
 .atlas__sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }

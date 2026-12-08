@@ -3,10 +3,11 @@ import { siteConfig } from '../../../src/config/site';
 import type { PublicGlint } from '../../types/public';
 import { linkedGlintSlug } from '../../utils/glint-hash';
 
-const { data: glints } = await useAsyncData<PublicGlint[]>(
+const { data: glints, error } = await useAsyncData<PublicGlint[]>(
   'public-glints',
   () => $fetch<PublicGlint[]>('/api/glints'),
 );
+if (import.meta.server && error.value) setResponseStatus(503);
 
 useCollectionSeo({
   path: '/glints',
@@ -46,40 +47,56 @@ watch([() => route.hash, glints], showLinkedGlint, { flush: 'post' });
         <h1>微光</h1>
         <p class="glints-page__lede">不必每件事都写成文章。有些日子，记住一束光就够了。</p>
       </div>
-      <span class="glints-page__count">{{ total }} 则</span>
+      <span v-if="!error" class="glints-page__count">{{ total }} 则</span>
     </header>
 
-    <template v-if="glints?.length">
-      <div class="glints-page__view" role="group" aria-label="微光浏览方式">
-        <button
-          type="button"
-          class="glints-page__view-btn"
-          :class="{ 'is-active': view === 'calendar' }"
-          :aria-pressed="view === 'calendar'"
-          @click="view = 'calendar'"
-        >
-          <span aria-hidden="true">🗓</span> 拾光年历
-        </button>
-        <button
-          type="button"
-          class="glints-page__view-btn"
-          :class="{ 'is-active': view === 'list' }"
-          :aria-pressed="view === 'list'"
-          @click="view = 'list'"
-        >
-          <span aria-hidden="true">📜</span> 纸带清单
-        </button>
-      </div>
+    <section v-if="error" class="glints-page__unavailable" role="status">
+      <span aria-hidden="true">⌁</span>
+      <h2>微光暂时没有显影</h2>
+      <p>这次没能读到记录，稍后重新打开看看。</p>
+      <a href="/glints">重新看看 <span aria-hidden="true">↗</span></a>
+    </section>
+    <template v-else-if="glints?.length">
+      <GlintProjector :glints="glints" />
+      <div class="glints-page__browsing">
+        <div class="glints-page__view" role="group" aria-label="微光浏览方式">
+          <button
+            type="button"
+            class="glints-page__view-btn"
+            :class="{ 'is-active': view === 'calendar' }"
+            :aria-pressed="view === 'calendar'"
+            @click="view = 'calendar'"
+          >
+            <span aria-hidden="true">🗓</span> 拾光年历
+          </button>
+          <button
+            type="button"
+            class="glints-page__view-btn"
+            :class="{ 'is-active': view === 'list' }"
+            :aria-pressed="view === 'list'"
+            @click="view = 'list'"
+          >
+            <span aria-hidden="true">📜</span> 纸带清单
+          </button>
+        </div>
 
-      <GlintCalendar v-if="view === 'calendar'" :glints="glints" />
-      <GlintStrip v-else :glints="glints" :limit="999" />
+        <GlintCalendar v-if="view === 'calendar'" :glints="glints" />
+        <GlintStrip v-else :glints="glints" :limit="999" />
+      </div>
     </template>
     <p v-else class="glints-page__empty">第一束微光还在路上。</p>
   </div>
 </template>
 
 <style scoped>
-.glints-page { max-width: 780px; margin: 0 auto; padding: 1.6rem 0 6rem; }
+.glints-page { max-width: 1040px; margin: 0 auto; padding: 1.6rem 0 6rem; }
+.glints-page__browsing { max-width: 780px; margin-inline: auto; }
+.glints-page__unavailable { display: grid; justify-items: start; gap: .6rem; margin-top: 1.5rem; padding: 1.5rem; border: 1px dashed var(--bs-border-accent); border-radius: .6rem; background: var(--bs-paper-strong); }
+.glints-page__unavailable > span { color: var(--bs-accent-ink); font-size: 2rem; }
+.glints-page__unavailable h2 { margin: 0; color: var(--bs-ink); font-size: 1.2rem; }
+.glints-page__unavailable p { margin: 0; color: var(--bs-ink-soft); font-size: .85rem; line-height: 1.8; }
+.glints-page__unavailable a { display: inline-flex; align-items: center; gap: 1rem; min-height: 44px; padding: .4rem .7rem; border: 1px solid var(--bs-border-accent); border-radius: .3rem; color: var(--bs-ink-body); font-size: .8rem; text-decoration: none; }
+.glints-page__unavailable a:focus-visible { outline: 3px solid var(--bs-link-strong); outline-offset: 4px; }
 
 /* 页头是一盏挂在纸页边上的小灯：不是大标题海报，只是一个打开手账的动作。 */
 .glints-page__head {

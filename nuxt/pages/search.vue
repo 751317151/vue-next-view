@@ -10,6 +10,8 @@ const route = useRoute();
 const query = computed(() => normalizeSearchQuery(route.query.q));
 const searchInput = ref(query.value);
 const inputEl = ref<HTMLInputElement | null>(null);
+const { terms: recentTerms, ready: recentReady, problem: recentProblem, remember: rememberClue, clear: clearClues } = useSearchRevisit();
+const revisitReceipt = ref('');
 const pending = ref(false);
 const retrying = ref(false);
 const statusRegion = ref<HTMLElement | null>(null);
@@ -99,11 +101,15 @@ const submitSearch = async () => {
   searchInput.value = next;
   if (next === query.value && (options.value.page === 1 || error.value)) {
     if (error.value) await retrySearch();
+    if (next) rememberClue(next);
+    revisitReceipt.value = '';
     return;
   }
   pending.value = Boolean(next);
   try {
     await navigateTo(searchLocation(next ? { q: next } : { q: '', kind: 'all', sort: 'relevance' }));
+    if (next && query.value === next) rememberClue(next);
+    revisitReceipt.value = '';
   } finally {
     pending.value = false;
   }
@@ -112,6 +118,19 @@ const submitSearch = async () => {
 const clearInput = () => {
   searchInput.value = '';
   inputEl.value?.focus();
+};
+const onSearchKeydown = (event: KeyboardEvent) => {
+  if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing || event.keyCode === 229 || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || !searchInput.value) return;
+  event.preventDefault();
+  event.stopPropagation();
+  clearInput();
+};
+const revisitClue = (term: string) => { rememberClue(term); revisitReceipt.value = ''; };
+const clearRecentClues = async () => {
+  clearClues();
+  revisitReceipt.value = recentProblem.value ? '' : '已清空这个浏览器的回访线索。';
+  await nextTick();
+  inputEl.value?.focus({ preventScroll: true });
 };
 
 useSeoMeta({
@@ -157,14 +176,16 @@ useSeoMeta({
       <form class="search-form" role="search" method="get" action="/search" @submit.prevent="submitSearch">
         <div class="search-form__field">
           <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="6" stroke="currentColor" stroke-width="1.6" /><path d="M14.5 14.5L20 20" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
-          <input id="story-query" ref="inputEl" v-model="searchInput" type="search" name="q" :maxlength="MAX_SEARCH_LENGTH" placeholder="标题、标签，或记忆里的一个词…" aria-describedby="search-help" />
+          <input id="story-query" ref="inputEl" v-model="searchInput" type="search" name="q" :maxlength="MAX_SEARCH_LENGTH" placeholder="标题、标签，或记忆里的一个词…" aria-describedby="search-help" @keydown="onSearchKeydown" />
           <button v-if="searchInput" type="button" class="search-form__clear" aria-label="清空搜索词" @click="clearInput">×</button>
         </div>
         <input v-if="selectedKind !== 'all'" type="hidden" name="kind" :value="selectedKind" />
         <input v-if="sortBy === 'recent'" type="hidden" name="sort" value="recent" />
         <button type="submit" class="search-form__submit" :disabled="isSearching"><span>{{ isSearching ? '寻星中…' : '出发寻星' }}</span><span aria-hidden="true">↗</span></button>
       </form>
-      <p id="search-help" class="search-office__help">多个线索用空格隔开，试试「CSS 动画」。<span>长文与微光，都在这里。</span></p>
+      <p id="search-help" class="search-office__help">多个线索用空格隔开，试试「CSS 动画」。<span>长文与微光，都在这里。</span><span v-if="recentReady" class="search-office__keyboard"><kbd>Esc</kbd> 清空输入 <i aria-hidden="true">·</i> <kbd>Ctrl/⌘K</kbd> 星海罗盘</span></p>
+      <SearchRevisitTray v-if="recentReady && (recentTerms.length || recentProblem)" :terms="recentTerms" :problem="recentProblem" @revisit="revisitClue" @clear="clearRecentClues" />
+      <p class="search-office__revisit-receipt" role="status" aria-live="polite">{{ revisitReceipt }}</p>
     </div>
 
     <div class="search-office__workspace">
@@ -279,6 +300,11 @@ useSeoMeta({
 .search-office__workspace { display: grid; grid-template-columns: minmax(0, 1fr) 220px; align-items: start; gap: 2rem; margin-top: 2rem; }
 .search-office__main { min-width: 0; }
 .search-office__tools { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .7rem; padding-bottom: .7rem; border-bottom: 1px dashed var(--search-line); }
+.search-office__keyboard { display: inline-flex; align-items: center; flex-wrap: wrap; gap: .25rem; margin-left: 0 !important; }
+.search-office__keyboard kbd { padding: 0 .25rem; border: 1px solid var(--bs-border-accent); border-radius: .2rem; background: var(--bs-paper); color: var(--bs-ink-body); font: .65rem/1.5 ui-monospace, monospace; }
+.search-office__keyboard i { font-style: normal; margin: 0 .1rem; }
+.search-office__revisit-receipt { margin: .5rem 0 0; color: var(--bs-ink-soft); font-size: .7rem; line-height: 1.7; }
+.search-office__revisit-receipt:empty { margin: 0; }
 .search-filters { display: flex; flex-wrap: wrap; gap: .4rem; }
 .search-filters a { display: inline-flex; align-items: center; justify-content: center; gap: .3rem; box-sizing: border-box; min-height: 44px; padding: .4rem .7rem; border: 1px solid transparent; border-radius: .55rem; color: var(--bs-ink-soft); font-size: .82rem; text-decoration: none; transition: background var(--bs-dur-quick), transform var(--bs-dur-quick) var(--bs-ease-pop); }
 .search-filters a:hover { background: var(--bs-tint-lilac); transform: translateY(-2px); }

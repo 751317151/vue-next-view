@@ -122,14 +122,16 @@ const milestones = computed(() => {
       <div><dt>小房间</dt><dd>{{ totals.categories }}</dd></div>
     </dl>
 
-    <div class="growth__rings">
+    <GrowthSeasonDial :years="rings" />
+
+    <div id="growth-timeline" class="growth__rings" tabindex="-1" aria-label="完整创作年轮">
       <section v-for="ring in rings" :key="ring.year" class="growth__year" :style="{ '--ring-tone': ring.tone }">
         <header class="growth__year-head">
           <h3>{{ ring.year }}</h3>
           <span>{{ ring.total }} 次更新</span>
         </header>
         <ol class="growth__months">
-          <li v-for="month in ring.months" :key="month.key" class="growth__month">
+          <li v-for="month in ring.months" :id="`growth-month-${month.key}`" :key="month.key" class="growth__month" tabindex="-1" :aria-label="`${month.key} · ${month.total} 次更新`">
             <span class="growth__month-label">{{ month.label }}</span>
             <span class="growth__month-track" aria-hidden="true">
               <i :style="{ width: `${Math.max(8, (month.total / maxMonth) * 100)}%` }"></i>
@@ -201,6 +203,9 @@ const milestones = computed(() => {
 .growth__figures dd { margin: .1rem 0 0; color: var(--bs-ink); font-size: 1.02rem; font-weight: 700; }
 
 .growth__rings { display: grid; gap: .55rem; }
+.growth__rings, .growth__month { scroll-margin-top: 7rem; }
+.growth__rings:focus-visible, .growth__month:focus-visible { outline: 3px solid var(--bs-link-strong); outline-offset: 4px; }
+.growth__month:target { background: var(--bs-tint-yellow); }
 .growth__year { padding: .7rem .8rem .6rem; border-left: 3px solid var(--ring-tone); border-radius: .35rem .9rem .9rem .35rem; background: var(--bs-surface-soft); }
 .growth__year-head { display: flex; align-items: baseline; gap: .5rem; }
 .growth__year-head h3 { margin: 0; color: var(--bs-ink); font-size: 1rem; letter-spacing: .04em; }
@@ -215,6 +220,7 @@ const milestones = computed(() => {
 .growth__month-count { color: var(--bs-ink-muted); font-size: .66rem; text-align: right; }
 
 .growth__entries { grid-column: 2 / -1; display: grid; gap: .1rem; margin: .1rem 0 0; padding: 0; list-style: none; }
+.growth__entries a { min-width: 0; overflow-wrap: anywhere; }
 .growth__entries a { display: inline-flex; gap: .35rem; align-items: baseline; max-width: 100%; padding: .08rem .25rem; border-radius: .35rem; color: var(--bs-ink-body); font-size: .72rem; line-height: 1.55; text-decoration: none; transition: color var(--bs-dur-quick) ease, background var(--bs-dur-quick) ease; }
 .growth__entries a:hover { background: var(--bs-tint-yellow); color: var(--bs-ink); }
 .growth__entries a:focus-visible { outline: 2px solid rgba(185, 167, 255, .72); outline-offset: 1px; }

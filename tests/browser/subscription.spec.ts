@@ -1,5 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 
+// Local production Worker assets can settle after the initial HTML arrives.
+test.setTimeout(90_000);
+
 declare global {
   interface Window {
     __postCopy: { writes: string[]; resolvers: Array<() => void> };
@@ -28,7 +31,8 @@ const setup = async (page: Page, mode: 'success' | 'rejected' | 'missing' | 'pen
       },
     });
   }, { mode, dark });
-  await page.goto('/subscribe');
+  await page.goto('/subscribe', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#subscribe-delivery-kit')).toHaveAttribute('data-ready', 'true', { timeout: 60_000 });
   await expect(copy(page)).toBeEnabled();
 };
 
@@ -123,7 +127,7 @@ test('navigation during a pending copy leaves no stale notice on the next page',
   await setup(page, 'pending');
   await copy(page).click();
   await surface(page).getByRole('link', { name: '先捡一颗微光' }).click();
-  await expect(page).toHaveURL(/[/]glints[/]?$/);
+  await expect(page).toHaveURL(/[/]glints[/]?$/, { timeout: 30_000 });
   await page.evaluate(() => window.__postCopy.resolvers.shift()?.());
   await expect(page.locator('main')).not.toContainText('地址已复制');
   expect(errors).toEqual([]);
@@ -160,10 +164,10 @@ test('about and article endings offer the same subscription destination', async 
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => { if (/hydration.*mismatch/i.test(message.text())) errors.push(message.text()); });
   await page.goto('/about');
-  await expect(page.locator('.site-shell')).toHaveClass(/site-shell--tools-ready/);
+  await expect(page.locator('.site-shell')).toHaveClass(/site-shell--tools-ready/, { timeout: 30_000 });
   await expect(page.locator('main').getByRole('link', { name: 'RSS 订阅' })).toHaveAttribute('href', '/subscribe');
   await page.goto('/article/nuxt4-seo-checklist');
-  await expect(page.locator('.site-shell')).toHaveClass(/site-shell--tools-ready/);
+  await expect(page.locator('.site-shell')).toHaveClass(/site-shell--tools-ready/, { timeout: 30_000 });
   await expect(page.locator('.reading__finale').getByRole('link', { name: '订阅下一束星光' })).toHaveAttribute('href', '/subscribe');
   expect(errors).toEqual([]);
 });

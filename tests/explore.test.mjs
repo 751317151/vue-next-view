@@ -80,6 +80,17 @@ test('bounded Unicode previews contain no orphan half-emoji at truncation bounda
   assert.equal(toExplorePage([story(2, { summary: '`literal_code` **text**' })]).items[0].summary, '`literal_code` **text**');
 });
 
+test('public previews preserve literal HTML examples from inline code', () => {
+  const source = story(1, {
+    summary: '检查 <h1> 与 <script> 的代码字面量。',
+    articleContent: '页面需要唯一的 `<h1>`，并转义 `<script>` 示例。',
+  });
+  const page = toExplorePage([source]);
+  assert.equal(page.items[0].summary, source.summary);
+  assert.equal(page.items[0].excerpt, '页面需要唯一的 <h1>，并转义 <script> 示例。');
+  assert.equal(drawExploreArticle([source]).item.excerpt, page.items[0].excerpt);
+});
+
 test('moods use existing title/category/tag hints and the displayed fallback category', () => {
   assert.equal(exploreMoodMatches(story(1, { articleTitle: '普通一日', category: '', tags: [] }), 'quiet'), true);
   assert.equal(exploreMoodMatches(story(1, { articleTitle: '一路向前', category: '记录', tags: [] }), 'quiet'), true);

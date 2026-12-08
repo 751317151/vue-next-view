@@ -1,3 +1,5 @@
+import { useReaderCollection } from './useReaderCollection.ts';
+
 /**
  * 阅读足迹：记住读过哪些文章、读到什么程度。
  *
@@ -24,65 +26,18 @@ const KEY = 'blackstar-reading-trail';
 const MAX_ITEMS = 24;
 const isBrowser = () => typeof window !== 'undefined';
 
-const readAll = (): { items: ReadingTrailItem[]; raw: string | null | undefined } => {
-  if (!isBrowser()) return { items: [], raw: undefined };
-  try {
-    const raw = window.localStorage.getItem(KEY);
-    const parsed: unknown = JSON.parse(raw ?? '[]');
-    if (!Array.isArray(parsed)) return { items: [], raw: undefined };
-    const items = parsed.filter((item): item is ReadingTrailItem => Boolean(item)
-      && typeof (item as ReadingTrailItem).slug === 'string'
-      && typeof (item as ReadingTrailItem).title === 'string'
-      && typeof (item as ReadingTrailItem).progress === 'number'
-      && typeof (item as ReadingTrailItem).at === 'number'
-      // 旧版本没有小节字段，缺失或类型不对都只是少一个定位点，不该整条丢弃。
-      && ((item as ReadingTrailItem).headingId === undefined || typeof (item as ReadingTrailItem).headingId === 'string')
-      && ((item as ReadingTrailItem).headingText === undefined || typeof (item as ReadingTrailItem).headingText === 'string'))
-      .slice(0, MAX_ITEMS);
-    return { items, raw };
-  } catch {
-    return { items: [], raw: undefined };
-  }
-};
+const filterTrail = (entries: unknown[]) => entries.filter((item): item is ReadingTrailItem => Boolean(item)
+  && typeof (item as ReadingTrailItem).slug === 'string'
+  && typeof (item as ReadingTrailItem).title === 'string'
+  && typeof (item as ReadingTrailItem).progress === 'number'
+  && typeof (item as ReadingTrailItem).at === 'number'
+  // 旧版本缺少小节字段时仍可读取足迹。
+  && ((item as ReadingTrailItem).headingId === undefined || typeof (item as ReadingTrailItem).headingId === 'string')
+  && ((item as ReadingTrailItem).headingText === undefined || typeof (item as ReadingTrailItem).headingText === 'string'));
 
 export const useReadingTrail = () => {
-  const items = useState<ReadingTrailItem[]>('reading-trail', () => []);
-  const ready = useState<boolean>('reading-trail-ready', () => false);
-  const persisted = useState<boolean>('reading-trail-persisted', () => true);
-  const baseline = useState<string | null | undefined>('reading-trail-storage-baseline', () => undefined);
-
-  const hydrate = () => {
-    if (ready.value || !isBrowser()) return;
-    const stored = readAll();
-    items.value = stored.items;
-    baseline.value = stored.raw;
-    persisted.value = stored.raw !== undefined;
-    ready.value = true;
-  };
-
-  /** 未读到原始数据或其他标签页已改动时，不能用当前会话覆盖磁盘。 */
-  const storageStatus = (): 'unchanged' | 'changed' | 'unreadable' => {
-    if (!isBrowser()) return 'unreadable';
-    hydrate();
-    if (baseline.value === undefined) return 'unreadable';
-    try { return window.localStorage.getItem(KEY) === baseline.value ? 'unchanged' : 'changed'; }
-    catch { return 'unreadable'; }
-  };
-
-  const writeAll = (entries: ReadingTrailItem[]): boolean => {
-    if (!isBrowser() || baseline.value === undefined) return false;
-    try {
-      const storage = window.localStorage;
-      if (storage.getItem(KEY) !== baseline.value) return false;
-      const raw = JSON.stringify(entries);
-      storage.setItem(KEY, raw);
-      baseline.value = raw;
-      return true;
-    } catch {
-      // 保留共享会话与旧基线；配额恢复且原始值未变化时可重新保存完整集合。
-      return false;
-    }
-  };
+  const collection = useReaderCollection<ReadingTrailItem>({ stateKey: 'reading-trail', storageKey: KEY, limit: MAX_ITEMS, filter: filterTrail });
+  const { items, persisted, hydrate, write: writeAll } = collection;
 
   /** 同一篇只保留一条：进度取较大值，时间取最近一次。 */
   const track = (entry: Omit<ReadingTrailItem, 'at'>) => {
@@ -120,16 +75,6 @@ export const useReadingTrail = () => {
     persisted.value = writeAll([]);
   };
 
-  /** 恢复已经校验的足迹；返回持久保存结果，失败时仍保留全部会话数据。 */
-  const replace = (entries: ReadingTrailItem[]): boolean => {
-    if (!isBrowser()) return false;
-    hydrate();
-    items.value = entries.slice(0, MAX_ITEMS).map((item) => ({ ...item }));
-    ready.value = true;
-    persisted.value = writeAll(items.value);
-    return persisted.value;
-  };
-
   /** 读取单篇足迹；不依赖组件是否已经 hydrate，供文章页判断"上次读到哪"。 */
   const find = (slug: string) => {
     if (!isBrowser()) return undefined;
@@ -137,5 +82,5 @@ export const useReadingTrail = () => {
     return items.value.find((item) => item.slug === slug);
   };
 
-  return { items, ready, persisted, hydrate, storageStatus, track, remove, clear, replace, find };
+  return { ...collection, track, remove, clear, find };
 };

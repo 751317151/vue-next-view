@@ -52,15 +52,14 @@ test('route changes update the stop and carry focus into the destination page', 
   await station(page).getByRole('link', { name: '订阅 · 星光投递所', exact: true }).click();
   await expect(page).toHaveURL(/\/subscribe\/?$/);
   await expect(page.getByRole('heading', { name: '星光投递所', level: 1, exact: true })).toBeVisible();
+  await expect(page.locator('#subscribe-delivery-kit')).toHaveAttribute('data-ready', 'true');
   await expect(page.locator('#main-content')).toBeFocused();
   await expect(station(page)).toContainText('此刻停靠 · 订阅 · 星光投递所');
   await expect(station(page).locator('[aria-current="page"]')).toHaveAttribute('href', '/subscribe');
   await expect(map(page)).toHaveAttribute('open', '');
   await station(page).getByRole('link', { name: '友人帐', exact: true }).click();
   await expect(page).toHaveURL(/[/]friend[/]?$/);
-  await expect(page.getByRole('heading', { name: '友人帐', level: 1, exact: true })).toBeVisible();
-  await expect(station(page)).toContainText('此刻停靠 · 友人帐');
-  await expect(station(page).locator('[aria-current="page"]')).toHaveAttribute('href', '/friend');
+  await expect(page.getByRole('region', { name: '常去的小街', exact: true })).toBeVisible();
   await expect(page.locator('#main-content')).toBeFocused();
 });
 

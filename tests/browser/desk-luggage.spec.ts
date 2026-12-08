@@ -345,7 +345,7 @@ test('external changes after preview block confirmation and preserve the newer d
   expect((await disk(page)).stars).toEqual(external);
 });
 
-test('a storage event disables a prepared import before the reader can confirm it', async ({ page }) => {
+test('a clean storage event refreshes a prepared import without writing the received snapshot back', async ({ page }) => {
   await seed(page);
   await open(page);
   await choose(page, incoming());
@@ -356,9 +356,41 @@ test('a storage event disables a prepared import before the reader can confirm i
     localStorage.setItem(key, newValue);
     window.dispatchEvent(new StorageEvent('storage', { key, oldValue, newValue, storageArea: localStorage }));
   }, { key: keys[2]!, changed });
+  await expect(merge(page)).toBeEnabled();
+  await expect(temporary(page)).toHaveCount(0);
+  expect((await disk(page)).excerpts).toEqual(changed);
+  expect((await page.evaluate(() => window.__luggageTest.writes)).map((item) => item.key)).toEqual([keys[2]]);
+  await merge(page).click();
+  await expect(status(page)).toContainText('已保存到当前浏览器');
+  expect((await disk(page)).excerpts.map((item) => item.id).sort()).toEqual(['from-another-tab', 'incoming-quote']);
+});
+
+test('a storage event still protects failed session changes and blocks a prepared import', async ({ page }) => {
+  await seed(page, initial(), { rejectWrites: true });
+  await open(page);
+  await choose(page, incoming());
+  await merge(page).click();
+  await expect(temporary(page)).toBeVisible();
+  await choose(page, incoming());
+  const changed = [excerpt('from-another-tab')];
+  await page.evaluate(({ key, changed }) => {
+    window.__luggageTest.rejectWrites = false;
+    const oldValue = localStorage.getItem(key);
+    const newValue = JSON.stringify(changed);
+    localStorage.setItem(key, newValue);
+    window.__luggageTest.rejectWrites = true;
+    window.dispatchEvent(new StorageEvent('storage', { key, oldValue, newValue, storageArea: localStorage }));
+  }, { key: keys[2]!, changed });
   await expect(merge(page)).toBeDisabled();
   await expect(temporary(page)).toContainText('已暂停本页保存与导入');
+  await expect(page.locator('.desk__stats dd')).toHaveText(['2篇', '2颗星', '2句话']);
   expect((await disk(page)).excerpts).toEqual(changed);
+  const writesBefore = await page.evaluate(() => window.__luggageTest.writes.length);
+  await temporary(page).getByRole('button', { name: '重新保存书桌', exact: true }).click();
+  expect(await page.evaluate(() => window.__luggageTest.writes.length)).toBe(writesBefore);
+  expect((await disk(page)).excerpts).toEqual(changed);
+  const rescue = await download(page, temporary(page).getByRole('button', { name: '下载当前书桌备份', exact: true }));
+  expect(rescue.value.collections.excerpts.map((item) => item.id).sort()).toEqual(['incoming-quote', 'local-quote']);
 });
 
 test('an unreadable first hydrate stays protected after storage access recovers', async ({ page }) => {

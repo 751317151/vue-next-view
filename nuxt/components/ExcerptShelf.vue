@@ -8,7 +8,7 @@
       type="button"
       :aria-expanded="open"
       aria-controls="excerpt-shelf-panel"
-      :aria-label="items.length ? `摘抄本里有 ${items.length} 句话，点击查看` : '摘抄本还是空的'"
+      :aria-label="(items.length ? '摘抄本里有 ' + items.length + ' 句话，点击查看' : '摘抄本还是空的') + (!persisted || syncIssue ? '，保存状态需要确认' : '')"
       @click="toggleOpen"
     >
       <span class="excerpt-shelf__cover" aria-hidden="true">
@@ -16,6 +16,7 @@
         <b>“</b>
       </span>
       <span v-if="items.length" class="excerpt-shelf__count">{{ items.length }}</span>
+      <span v-if="!persisted || syncIssue" class="excerpt-shelf__pending" aria-hidden="true">!</span>
       <span v-if="compact" class="excerpt-shelf__label"><strong>摘抄本</strong><small>夹住心动的句子</small></span>
     </button>
 
@@ -29,8 +30,9 @@
           <button ref="closeButton" class="excerpt-shelf__close" type="button" aria-label="收起摘抄本" @click="closePanel(true)">×</button>
         </header>
 
-        <p v-if="!persisted" class="excerpt-shelf__storage-note" role="status">
-          浏览器暂时没能保存，这些改动只留在本次阅读里。刷新后可能丢失，可先复制喜欢的句子。
+        <p v-if="!persisted || syncIssue" class="excerpt-shelf__storage-note" role="status">
+          {{ syncIssue === 'changed' ? '另一窗口有了新变化，本页的摘抄也保留着。' : syncIssue === 'unreadable' ? '暂时无法确认原有记录，本页的摘抄还在。' : '浏览器暂时没能保存，这些改动只留在本次阅读里。刷新后可能丢失，可先复制喜欢的句子。' }}
+          <NuxtLink to="/desk#desk-luggage" @click="followDesk">到书桌带走备份 ↗</NuxtLink>
         </p>
         <p v-if="!items.length" class="excerpt-shelf__empty">
           读到喜欢的句子时，用鼠标选中它，会浮出一枚「夹进摘抄本 ✦」。<br />
@@ -44,7 +46,7 @@
               <NuxtLink
                 class="excerpt-shelf__source"
                 :to="sourceLink(item)"
-                @click="followSource(item, $event)"
+                @click.capture="followSource(item, $event)"
               >
                 <span aria-hidden="true">❝</span>
                 {{ item.title }}
@@ -71,11 +73,14 @@
 
 <script setup lang="ts">
 import { useExcerpts, type ExcerptItem } from '../composables/useExcerpts';
+import { useExcerptJump } from '../composables/useExcerptJump';
 import { useReadingPocket } from '../composables/useReadingPocket';
+import { useRemovedFocusRecovery } from '../composables/useRemovedFocusRecovery';
 import { announceDockPanel, DOCK_PANEL_EVENT } from '../utils/dock-panels';
 import { onReducedMotionChange, prefersReducedMotion } from '../utils/motion';
 
-const { items, persisted, hydrate, remove, clear } = useExcerpts();
+const { items, persisted, syncIssue, hydrate, remove, clear } = useExcerpts();
+const { request: requestExcerptJump } = useExcerptJump();
 const { compact, open: pocketOpen, restoreFocus: pocketRestoreFocus } = useReadingPocket();
 const route = useRoute();
 const open = ref(false);
@@ -113,6 +118,8 @@ const focusPanelClose = () => {
   });
 };
 
+useRemovedFocusRecovery(items, () => panelEl.value, focusPanelClose);
+
 const revealFocusedControl = () => {
   if (!panelIsVisible()) return;
   const panel = panelEl.value;
@@ -142,13 +149,21 @@ const closePanel = (returnFocus = false) => {
 };
 
 const followSource = (item: ExcerptItem, event: MouseEvent) => {
-  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-  rememberJumpTarget(item);
+  if (!requestExcerptJump({
+    slug: item.slug, text: item.text,
+    ...(typeof item.headingId === 'string' && item.headingId ? { headingId: item.headingId } : {}),
+  }, event)) return;
   closePanel();
   if (compact.value) {
     pocketRestoreFocus.value = false;
     pocketOpen.value = false;
   }
+};
+
+const followDesk = (event: MouseEvent) => {
+  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  closePanel();
+  if (compact.value) { pocketRestoreFocus.value = false; pocketOpen.value = false; }
 };
 
 const removeExcerpt = (id: string) => {
@@ -167,21 +182,8 @@ const clearExcerpts = () => {
 
 /** 回到原处：带 headingId 的锚点由文章页负责滚动，这里只负责导航。 */
 const sourceLink = (item: ExcerptItem) => {
-  if (!item.headingId) return `/article/${encodeURIComponent(item.slug)}`;
+  if (typeof item.headingId !== 'string' || !item.headingId) return `/article/${encodeURIComponent(item.slug)}`;
   return `/article/${encodeURIComponent(item.slug)}#${encodeURIComponent(item.headingId)}`;
-};
-
-/**
- * 点出处前把原句暂存到 sessionStorage：文章页据此在跳转后点亮那句话。
- * 不放进 URL，长句不会撑爆地址栏，也不会被分享出去。
- */
-const rememberJumpTarget = (item: ExcerptItem) => {
-  if (!item.headingId) return;
-  try {
-    window.sessionStorage.setItem('blackstar-excerpt-jump', item.text);
-  } catch {
-    // 隐私模式下跳过高亮即可。
-  }
 };
 
 const copy = async (item: ExcerptItem, event: Event) => {
@@ -391,6 +393,8 @@ onBeforeUnmount(() => {
 
 .excerpt-shelf__empty { margin: 0; padding: .5rem .2rem .3rem; color: var(--bs-ink-soft); font-size: .84rem; line-height: 1.9; }
 .excerpt-shelf__storage-note { margin: 0 0 .7rem; padding: .6rem .7rem; border: 1px dashed var(--bs-ink-line); border-radius: .7rem; background: var(--bs-tint-yellow); color: var(--bs-ink); font-size: .78rem; line-height: 1.7; }
+.excerpt-shelf__pending { position: absolute; bottom: .05rem; right: -.1rem; display: grid; place-items: center; width: 1.15rem; height: 1.15rem; border: 1px solid var(--bs-ink-line); border-radius: 50%; background: var(--bs-yellow); color: var(--bs-ink-on-accent); font: 700 .75rem/1 ui-monospace, monospace; }
+.excerpt-shelf__storage-note a { display: inline-flex; align-items: center; min-height: 44px; color: var(--bs-link-strong); }
 
 .excerpt-shelf__list { display: grid; gap: .65rem; margin: 0; padding: 0; list-style: none; }
 .excerpt-shelf__item { padding: .7rem .8rem .6rem; border: 1px solid var(--bs-hairline); border-left: 3px solid var(--bs-mint); border-radius: .35rem .9rem .9rem .35rem; background: var(--bs-surface); }

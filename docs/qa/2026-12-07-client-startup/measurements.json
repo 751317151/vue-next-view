@@ -1,0 +1,1054 @@
+{
+  "date": "2026-12-07",
+  "route": "/article/nuxt4-seo-checklist",
+  "environment": "Local built Pages Worker; headless Chromium; each round uses a fresh 390x844 mobile/touch context; no concurrent build or browser suite",
+  "readiness": "ReadingStudio, ReadingWaypoint and global layout tools observed ready together, sampled from navigation start; diagnostic observation is not a release timing assertion or field CWV",
+  "runs": {
+    "baseline": [
+      {
+        "round": 1,
+        "status": 200,
+        "ready": true,
+        "observedReadyMs": 2580,
+        "domContentLoadedMs": 1195,
+        "scriptRequests": 19,
+        "decodedScriptBytes": 374740,
+        "errors": []
+      },
+      {
+        "round": 2,
+        "status": 200,
+        "ready": true,
+        "observedReadyMs": 1672,
+        "domContentLoadedMs": 592,
+        "scriptRequests": 19,
+        "decodedScriptBytes": 374740,
+        "errors": []
+      },
+      {
+        "round": 3,
+        "status": 200,
+        "ready": true,
+        "observedReadyMs": 3024,
+        "domContentLoadedMs": 578,
+        "scriptRequests": 19,
+        "decodedScriptBytes": 374740,
+        "errors": []
+      },
+      {
+        "round": 4,
+        "status": 200,
+        "ready": true,
+        "observedReadyMs": 3062,
+        "domContentLoadedMs": 534,
+        "scriptRequests": 19,
+        "decodedScriptBytes": 374740,
+        "errors": []
+      },
+      {
+        "round": 5,
+        "status": 200,
+        "ready": true,
+        "observedReadyMs": 4702,
+        "domContentLoadedMs": 2799,
+        "scriptRequests": 19,
+        "decodedScriptBytes": 374740,
+        "errors": []
+      },
+      {
+        "round": 6,
+        "status": 200,
+        "ready": true,
+        "observedReadyMs": 1958,
+        "domContentLoadedMs": 578,
+        "scriptRequests": 19,
+        "decodedScriptBytes": 374740,
+        "errors": []
+      }
+    ],
+    "grouped": [
+      {
+        "round": 1,
+        "status": 200,
+        "ready": true,
+        "observedReadyMs": 1484,
+        "domContentLoadedMs": 594,
+        "scriptRequests": 15,
+        "decodedScriptBytes": 374418,
+        "errors": []
+      },
+      {
+        "round": 2,
+        "status": 200,
+        "ready": true,
+        "observedReadyMs": 1316,
+        "domContentLoadedMs": 732,
+        "scriptRequests": 15,
+        "decodedScriptBytes": 374418,
+        "errors": []
+      },
+      {
+        "round": 3,
+        "status": 200,
+        "ready": true,
+        "observedReadyMs": 1175,
+        "domContentLoadedMs": 620,
+        "scriptRequests": 15,
+        "decodedScriptBytes": 374418,
+        "errors": []
+      },
+      {
+        "round": 4,
+        "status": 200,
+        "ready": true,
+        "observedReadyMs": 1105,
+        "domContentLoadedMs": 472,
+        "scriptRequests": 15,
+        "decodedScriptBytes": 374418,
+        "errors": []
+      },
+      {
+        "round": 5,
+        "status": 200,
+        "ready": true,
+        "observedReadyMs": 2671,
+        "domContentLoadedMs": 570,
+        "scriptRequests": 15,
+        "decodedScriptBytes": 374418,
+        "errors": []
+      },
+      {
+        "round": 6,
+        "status": 200,
+        "ready": true,
+        "observedReadyMs": 1091,
+        "domContentLoadedMs": 471,
+        "scriptRequests": 15,
+        "decodedScriptBytes": 374418,
+        "errors": []
+      }
+    ],
+    "runtime": [
+      {
+        "round": 1,
+        "status": 200,
+        "ready": true,
+        "observedReadyMs": 1897,
+        "domContentLoadedMs": 662,
+        "scriptRequests": 9,
+        "decodedScriptBytes": 372394,
+        "errors": []
+      },
+      {
+        "round": 2,
+        "status": 200,
+        "ready": true,
+        "observedReadyMs": 2035,
+        "domContentLoadedMs": 1327,
+        "scriptRequests": 9,
+        "decodedScriptBytes": 372394,
+        "errors": []
+      },
+      {
+        "round": 3,
+        "status": 200,
+        "ready": true,
+        "observedReadyMs": 3012,
+        "domContentLoadedMs": 874,
+        "scriptRequests": 9,
+        "decodedScriptBytes": 372394,
+        "errors": []
+      },
+      {
+        "round": 4,
+        "status": 200,
+        "ready": true,
+        "observedReadyMs": 2691,
+        "domContentLoadedMs": 1397,
+        "scriptRequests": 9,
+        "decodedScriptBytes": 372394,
+        "errors": []
+      },
+      {
+        "round": 5,
+        "status": 200,
+        "ready": true,
+        "observedReadyMs": 2321,
+        "domContentLoadedMs": 1279,
+        "scriptRequests": 9,
+        "decodedScriptBytes": 372394,
+        "errors": []
+      },
+      {
+        "round": 6,
+        "status": 200,
+        "ready": true,
+        "observedReadyMs": 2755,
+        "domContentLoadedMs": 815,
+        "scriptRequests": 9,
+        "decodedScriptBytes": 372394,
+        "errors": []
+      }
+    ]
+  },
+  "finalArtifact": {
+    "scripts": [
+      {
+        "resourceType": "script",
+        "module": true,
+        "prefetch": true,
+        "preload": true,
+        "file": "DxbTEDle.js",
+        "name": "entry",
+        "src": "../node_modules/nuxt/dist/app/entry.js",
+        "isEntry": true,
+        "dynamicImports": [
+          "layouts/default.vue"
+        ],
+        "css": [
+          "entry.DYSOjoK5.css"
+        ],
+        "bytes": 236433
+      },
+      {
+        "resourceType": "script",
+        "module": true,
+        "prefetch": true,
+        "preload": true,
+        "file": "zuTLivV_.js",
+        "name": "default",
+        "src": "layouts/default.vue",
+        "isDynamicEntry": true,
+        "imports": [
+          "../node_modules/nuxt/dist/app/entry.js",
+          "_CUBTbwW6.js",
+          "_BVSih-TE.js",
+          "_B3Xo7v_p.js",
+          "_D3AJz-qM.js"
+        ],
+        "css": [
+          "default.Cw4ZwjdC.css"
+        ],
+        "bytes": 59619
+      },
+      {
+        "resourceType": "script",
+        "module": true,
+        "prefetch": true,
+        "preload": true,
+        "file": "CUBTbwW6.js",
+        "name": "useAppearance",
+        "imports": [
+          "../node_modules/nuxt/dist/app/entry.js"
+        ],
+        "bytes": 1894
+      },
+      {
+        "resourceType": "script",
+        "module": true,
+        "prefetch": true,
+        "preload": true,
+        "file": "BVSih-TE.js",
+        "name": "dock-panels",
+        "imports": [
+          "../node_modules/nuxt/dist/app/entry.js"
+        ],
+        "bytes": 351
+      },
+      {
+        "resourceType": "script",
+        "module": true,
+        "prefetch": true,
+        "preload": true,
+        "file": "B3Xo7v_p.js",
+        "name": "useExcerptJump",
+        "imports": [
+          "../node_modules/nuxt/dist/app/entry.js"
+        ],
+        "bytes": 1655
+      },
+      {
+        "resourceType": "script",
+        "module": true,
+        "prefetch": true,
+        "preload": true,
+        "file": "D3AJz-qM.js",
+        "name": "reader-primitives",
+        "bytes": 3288
+      },
+      {
+        "resourceType": "script",
+        "module": true,
+        "prefetch": true,
+        "preload": true,
+        "file": "DvJeEf7D.js",
+        "name": "_slug_",
+        "src": "pages/article/[slug].vue",
+        "isDynamicEntry": true,
+        "imports": [
+          "../node_modules/nuxt/dist/app/entry.js",
+          "_BVSih-TE.js",
+          "_8wm43_7T.js",
+          "_D3AJz-qM.js",
+          "_BjrUUfPm.js",
+          "_B3Xo7v_p.js"
+        ],
+        "css": [
+          "_slug_.Cz3dCZly.css"
+        ],
+        "bytes": 63190
+      },
+      {
+        "resourceType": "script",
+        "module": true,
+        "prefetch": true,
+        "preload": true,
+        "file": "8wm43_7T.js",
+        "name": "StarToggle",
+        "imports": [
+          "../node_modules/nuxt/dist/app/entry.js"
+        ],
+        "css": [
+          "StarToggle.BCepd5WC.css"
+        ],
+        "bytes": 982
+      },
+      {
+        "resourceType": "script",
+        "module": true,
+        "prefetch": true,
+        "preload": true,
+        "file": "BjrUUfPm.js",
+        "name": "CommunityReport",
+        "imports": [
+          "../node_modules/nuxt/dist/app/entry.js"
+        ],
+        "css": [
+          "CommunityReport.D7qm8cMr.css"
+        ],
+        "bytes": 4982
+      }
+    ],
+    "total": 372394
+  },
+  "summary": {
+    "baseline": {
+      "rounds": 6,
+      "readyRounds": 6,
+      "scriptRequests": [
+        19
+      ],
+      "decodedScriptBytes": [
+        374740
+      ],
+      "medianObservedReadyMs": 2802,
+      "maxObservedReadyMs": 4702
+    },
+    "grouped": {
+      "rounds": 6,
+      "readyRounds": 6,
+      "scriptRequests": [
+        15
+      ],
+      "decodedScriptBytes": [
+        374418
+      ],
+      "medianObservedReadyMs": 1245.5,
+      "maxObservedReadyMs": 2671
+    },
+    "runtime": {
+      "rounds": 6,
+      "readyRounds": 6,
+      "scriptRequests": [
+        9
+      ],
+      "decodedScriptBytes": [
+        372394
+      ],
+      "medianObservedReadyMs": 2506,
+      "maxObservedReadyMs": 3012
+    }
+  },
+  "transportControl": {
+    "scope": "Local built Pages Worker versus native Node HTTP serving the same decoded dist assets from memory; six concurrent consumers; no browser, hydration or animations",
+    "limits": "The memory control bypasses file access, Worker simulation, compression and proxy paths together. It cannot isolate the exact delayed layer or establish production CDN performance. Memory gzip is independently precompressed, not a byte-for-byte copy of the Worker encoded stream.",
+    "scriptOnly": {
+      "assets": 9,
+      "rounds": 6,
+      "order": "Worker then memory control per round",
+      "phases": {
+        "worker": {
+          "allAssetsCompleteMs": [
+            783,
+            549,
+            2646,
+            702,
+            632,
+            557
+          ],
+          "maxSingleResponseHeadersToBodyMs": 2336,
+          "allStatus200": true,
+          "allDecodedSizesMatchArtifact": true
+        },
+        "memory-control": {
+          "allAssetsCompleteMs": [
+            21,
+            16,
+            9,
+            8,
+            8,
+            9
+          ],
+          "maxSingleResponseHeadersToBodyMs": 12,
+          "allStatus200": true,
+          "allDecodedSizesMatchArtifact": true
+        }
+      }
+    },
+    "scriptsAndCss": {
+      "assets": {
+        "scripts": 9,
+        "css": 5
+      },
+      "roundsPerPhase": 6,
+      "order": "Five phases, starting phase rotated each round",
+      "allDecodedContentsVerifiedEqual": true,
+      "phases": {
+        "worker-identity": {
+          "allAssetsCompleteMs": [
+            730,
+            639,
+            572,
+            705,
+            2177,
+            400
+          ],
+          "maxSingleResponseHeadersToBodyMs": 1665,
+          "observedContentEncoding": [
+            null
+          ],
+          "observedTransferEncoding": [
+            "chunked"
+          ],
+          "allStatus200": true,
+          "css": {
+            "entry.DYSOjoK5.css": {
+              "decodedBytes": 31739,
+              "totalMs": [
+                170,
+                122,
+                73,
+                61,
+                84,
+                103
+              ],
+              "headersToBodyMs": [
+                133,
+                112,
+                62,
+                51,
+                75,
+                93
+              ]
+            },
+            "default.Cw4ZwjdC.css": {
+              "decodedBytes": 83690,
+              "totalMs": [
+                359,
+                217,
+                238,
+                213,
+                296,
+                136
+              ],
+              "headersToBodyMs": [
+                186,
+                94,
+                101,
+                120,
+                156,
+                124
+              ]
+            },
+            "_slug_.Cz3dCZly.css": {
+              "decodedBytes": 60718,
+              "totalMs": [
+                241,
+                226,
+                257,
+                236,
+                1760,
+                119
+              ],
+              "headersToBodyMs": [
+                107,
+                70,
+                164,
+                68,
+                26,
+                54
+              ]
+            },
+            "StarToggle.BCepd5WC.css": {
+              "decodedBytes": 1196,
+              "totalMs": [
+                255,
+                279,
+                234,
+                374,
+                1787,
+                177
+              ],
+              "headersToBodyMs": [
+                152,
+                58,
+                58,
+                138,
+                74,
+                77
+              ]
+            },
+            "CommunityReport.D7qm8cMr.css": {
+              "decodedBytes": 6330,
+              "totalMs": [
+                266,
+                266,
+                265,
+                326,
+                264,
+                144
+              ],
+              "headersToBodyMs": [
+                66,
+                54,
+                55,
+                66,
+                91,
+                21
+              ]
+            }
+          }
+        },
+        "memory-identity": {
+          "allAssetsCompleteMs": [
+            28,
+            14,
+            11,
+            11,
+            11,
+            12
+          ],
+          "maxSingleResponseHeadersToBodyMs": 15,
+          "observedContentEncoding": [
+            null
+          ],
+          "observedTransferEncoding": [
+            null
+          ],
+          "allStatus200": true,
+          "css": {
+            "entry.DYSOjoK5.css": {
+              "decodedBytes": 31739,
+              "totalMs": [
+                12,
+                4,
+                5,
+                5,
+                3,
+                4
+              ],
+              "headersToBodyMs": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ]
+            },
+            "default.Cw4ZwjdC.css": {
+              "decodedBytes": 83690,
+              "totalMs": [
+                14,
+                6,
+                5,
+                6,
+                4,
+                4
+              ],
+              "headersToBodyMs": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ]
+            },
+            "_slug_.Cz3dCZly.css": {
+              "decodedBytes": 60718,
+              "totalMs": [
+                5,
+                7,
+                4,
+                3,
+                4,
+                4
+              ],
+              "headersToBodyMs": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ]
+            },
+            "StarToggle.BCepd5WC.css": {
+              "decodedBytes": 1196,
+              "totalMs": [
+                2,
+                6,
+                4,
+                3,
+                3,
+                4
+              ],
+              "headersToBodyMs": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ]
+            },
+            "CommunityReport.D7qm8cMr.css": {
+              "decodedBytes": 6330,
+              "totalMs": [
+                1,
+                2,
+                1,
+                2,
+                4,
+                4
+              ],
+              "headersToBodyMs": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ]
+            }
+          }
+        },
+        "worker-gzip": {
+          "allAssetsCompleteMs": [
+            902,
+            854,
+            688,
+            735,
+            639,
+            507
+          ],
+          "maxSingleResponseHeadersToBodyMs": 462,
+          "observedContentEncoding": [
+            "gzip"
+          ],
+          "observedTransferEncoding": [
+            "chunked"
+          ],
+          "allStatus200": true,
+          "css": {
+            "entry.DYSOjoK5.css": {
+              "decodedBytes": 31739,
+              "totalMs": [
+                150,
+                130,
+                90,
+                40,
+                154,
+                89
+              ],
+              "headersToBodyMs": [
+                133,
+                120,
+                77,
+                27,
+                79,
+                79
+              ]
+            },
+            "default.Cw4ZwjdC.css": {
+              "decodedBytes": 83690,
+              "totalMs": [
+                339,
+                380,
+                248,
+                139,
+                303,
+                136
+              ],
+              "headersToBodyMs": [
+                189,
+                250,
+                159,
+                96,
+                148,
+                44
+              ]
+            },
+            "_slug_.Cz3dCZly.css": {
+              "decodedBytes": 60718,
+              "totalMs": [
+                322,
+                317,
+                243,
+                436,
+                209,
+                173
+              ],
+              "headersToBodyMs": [
+                69,
+                96,
+                89,
+                380,
+                26,
+                73
+              ]
+            },
+            "StarToggle.BCepd5WC.css": {
+              "decodedBytes": 1196,
+              "totalMs": [
+                327,
+                321,
+                300,
+                518,
+                253,
+                256
+              ],
+              "headersToBodyMs": [
+                57,
+                84,
+                98,
+                109,
+                92,
+                115
+              ]
+            },
+            "CommunityReport.D7qm8cMr.css": {
+              "decodedBytes": 6330,
+              "totalMs": [
+                314,
+                253,
+                287,
+                187,
+                200,
+                199
+              ],
+              "headersToBodyMs": [
+                93,
+                75,
+                98,
+                36,
+                82,
+                54
+              ]
+            }
+          }
+        },
+        "memory-gzip": {
+          "allAssetsCompleteMs": [
+            11,
+            12,
+            13,
+            16,
+            11,
+            9
+          ],
+          "maxSingleResponseHeadersToBodyMs": 14,
+          "observedContentEncoding": [
+            "gzip"
+          ],
+          "observedTransferEncoding": [
+            null
+          ],
+          "allStatus200": true,
+          "css": {
+            "entry.DYSOjoK5.css": {
+              "decodedBytes": 31739,
+              "totalMs": [
+                5,
+                5,
+                4,
+                4,
+                4,
+                3
+              ],
+              "headersToBodyMs": [
+                2,
+                2,
+                2,
+                2,
+                1,
+                1
+              ]
+            },
+            "default.Cw4ZwjdC.css": {
+              "decodedBytes": 83690,
+              "totalMs": [
+                7,
+                8,
+                9,
+                8,
+                7,
+                5
+              ],
+              "headersToBodyMs": [
+                4,
+                5,
+                6,
+                6,
+                4,
+                3
+              ]
+            },
+            "StarToggle.BCepd5WC.css": {
+              "decodedBytes": 1196,
+              "totalMs": [
+                2,
+                3,
+                3,
+                7,
+                3,
+                3
+              ],
+              "headersToBodyMs": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+              ]
+            },
+            "_slug_.Cz3dCZly.css": {
+              "decodedBytes": 60718,
+              "totalMs": [
+                4,
+                5,
+                6,
+                9,
+                4,
+                4
+              ],
+              "headersToBodyMs": [
+                2,
+                3,
+                3,
+                7,
+                2,
+                2
+              ]
+            },
+            "CommunityReport.D7qm8cMr.css": {
+              "decodedBytes": 6330,
+              "totalMs": [
+                1,
+                2,
+                1,
+                1,
+                1,
+                1
+              ],
+              "headersToBodyMs": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ]
+            }
+          }
+        },
+        "memory-gzip-chunked": {
+          "allAssetsCompleteMs": [
+            12,
+            10,
+            14,
+            11,
+            12,
+            10
+          ],
+          "maxSingleResponseHeadersToBodyMs": 10,
+          "observedContentEncoding": [
+            "gzip"
+          ],
+          "observedTransferEncoding": [
+            "chunked"
+          ],
+          "allStatus200": true,
+          "css": {
+            "entry.DYSOjoK5.css": {
+              "decodedBytes": 31739,
+              "totalMs": [
+                5,
+                4,
+                7,
+                4,
+                4,
+                4
+              ],
+              "headersToBodyMs": [
+                2,
+                2,
+                2,
+                2,
+                2,
+                2
+              ]
+            },
+            "default.Cw4ZwjdC.css": {
+              "decodedBytes": 83690,
+              "totalMs": [
+                7,
+                6,
+                9,
+                7,
+                8,
+                7
+              ],
+              "headersToBodyMs": [
+                4,
+                3,
+                5,
+                4,
+                5,
+                5
+              ]
+            },
+            "_slug_.Cz3dCZly.css": {
+              "decodedBytes": 60718,
+              "totalMs": [
+                4,
+                3,
+                5,
+                4,
+                5,
+                4
+              ],
+              "headersToBodyMs": [
+                3,
+                3,
+                4,
+                3,
+                3,
+                3
+              ]
+            },
+            "StarToggle.BCepd5WC.css": {
+              "decodedBytes": 1196,
+              "totalMs": [
+                3,
+                2,
+                3,
+                3,
+                2,
+                2
+              ],
+              "headersToBodyMs": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+              ]
+            },
+            "CommunityReport.D7qm8cMr.css": {
+              "decodedBytes": 6330,
+              "totalMs": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+              ],
+              "headersToBodyMs": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ]
+            }
+          }
+        }
+      }
+    }
+  },
+  "testResults": {
+    "toolsOnlyReading": {
+      "planned": 101,
+      "passed": 95,
+      "failed": 6,
+      "completed": true
+    },
+    "toolsOnlyCopyAndRecovery": {
+      "planned": 30,
+      "passed": 30,
+      "failed": 0,
+      "completed": true
+    },
+    "finalRuntimeReading": {
+      "planned": 138,
+      "completedCases": 36,
+      "passed": 34,
+      "failed": 2,
+      "completed": false,
+      "reason": "Stopped to investigate repeated readiness failures; remaining cases were not run"
+    },
+    "earlierStartupCheck": {
+      "passed": 1,
+      "failed": 0,
+      "limitation": "Five-second poll began after entry checks, not exactly at DCL"
+    },
+    "latestStrictDclStartupCheck": {
+      "passed": 0,
+      "failed": 1,
+      "exitCode": 1,
+      "sharedDclDeadlineMs": 5000,
+      "observedRemainingPollBudgetMs": 4843
+    }
+  },
+  "finalChecks": {
+    "typecheckNuxt": {
+      "exitCode": 0,
+      "log": "logs/2026-12-07-startup-runtime-types.log"
+    },
+    "buildCf": {
+      "exitCode": 0,
+      "log": "logs/2026-12-07-startup-runtime-build.log"
+    },
+    "finalArtifactValidation": {
+      "scripts": [
+        "validate:nuxt",
+        "validate:pages",
+        "validate:seo",
+        "validate:rendered"
+      ],
+      "exitCode": 0,
+      "source": "Final sequential tool execution, after runtime build and before QA documentation"
+    },
+    "diffCheck": {
+      "exitCode": 0,
+      "warning": "Windows line-ending notices only"
+    },
+    "completeCheckStaticRerun": false
+  }
+}

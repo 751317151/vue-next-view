@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { siteConfig } from '../../src/config/site';
+import { createSubscriptionOpml, subscriptionLinks } from '../../src/utils/subscription-opml';
 
 const runtimeConfig = useRuntimeConfig();
 const requestUrl = useRequestURL();
 const origin = String(runtimeConfig.public.siteUrl || requestUrl.origin);
-const feedUrl = new URL('/rss.xml', origin).href;
+const feedUrl = subscriptionLinks(origin).feed;
+const opml = createSubscriptionOpml(origin, siteConfig.name);
 const title = '星光投递所 · RSS 订阅';
 const description = '把生活倒影的完整文章和生活微光，放进你喜欢的 RSS 阅读器。复制订阅地址，在阅读器中添加，就能按自己的节奏读到新故事。';
 
@@ -14,7 +16,7 @@ usePageSeo({
     '@context': 'https://schema.org',
     '@type': 'WebPage',
     name: title, description, inLanguage: siteConfig.locale,
-    dateModified: '2026-11-30',
+    dateModified: '2026-12-05',
     mainEntity: {
       '@type': 'DataFeed',
       name: `${siteConfig.name} · 文章与微光`,
@@ -25,50 +27,6 @@ usePageSeo({
   },
 });
 
-const address = ref<HTMLInputElement | null>(null);
-const ready = ref(false);
-const copying = ref(false);
-const copied = ref(false);
-const copyCount = ref(0);
-const message = ref('');
-let active = false;
-let copyTimer = 0;
-
-const selectAddress = () => {
-  address.value?.focus({ preventScroll: true });
-  address.value?.select();
-  address.value?.setSelectionRange(0, feedUrl.length);
-};
-
-const copyAddress = async () => {
-  if (!active || copying.value) return;
-  copying.value = true;
-  copied.value = false;
-  message.value = '';
-  try {
-    if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
-    // Permission prompts can remain unanswered. Offer a manual path instead of
-    // leaving the only action busy forever; late settlements cannot claim success.
-    await Promise.race([
-      navigator.clipboard.writeText(feedUrl),
-      new Promise<never>((_, reject) => { copyTimer = window.setTimeout(() => reject(new Error('Clipboard timeout')), 3500); }),
-    ]);
-    if (!active) return;
-    copied.value = true;
-    copyCount.value += 1;
-    message.value = '地址已复制。还差一步：到阅读器中添加并确认订阅。';
-  } catch {
-    if (!active) return;
-    selectAddress();
-    message.value = '未能自动复制，已选中地址。请长按复制，或按 Ctrl+C / ⌘C，再到阅读器中添加。';
-  } finally {
-    window.clearTimeout(copyTimer);
-    if (active) copying.value = false;
-  }
-};
-
-onMounted(() => { active = true; ready.value = true; });
-onBeforeUnmount(() => { active = false; window.clearTimeout(copyTimer); });
 </script>
 
 <template>
@@ -98,23 +56,7 @@ onBeforeUnmount(() => { active = false; window.clearTimeout(copyTimer); });
         </details>
       </section>
 
-      <section class="post-address" aria-labelledby="post-address-title">
-        <div class="post-address__heading">
-          <div><p class="post-office__eyebrow">你的订阅地址</p><h2 id="post-address-title">把这条星光线路收好</h2></div>
-          <span class="post-address__badge" aria-hidden="true">RSS<br>全文</span>
-        </div>
-        <label for="post-feed-address">生活倒影 · 文章与微光</label>
-        <div class="post-address__controls">
-          <input id="post-feed-address" ref="address" :value="feedUrl" readonly type="text" inputmode="url" spellcheck="false" aria-describedby="post-feed-help" @click="selectAddress" />
-          <button type="button" :disabled="!ready || copying" :aria-busy="copying" aria-label="复制订阅地址" @click="copyAddress">{{ copying ? '正在复制…' : copied ? '再抄一次 ✦' : '复制订阅地址' }}</button>
-        </div>
-        <p id="post-feed-help" class="post-address__help">复制后，在阅读器里选择“添加订阅”，粘贴这个地址并确认。复制地址本身不会完成订阅。</p>
-        <div class="post-address__receipt">
-          <p role="status" aria-live="polite" aria-atomic="true">{{ message }}</p>
-          <span v-if="copied" :key="copyCount" class="post-address__stamp" aria-hidden="true">地址<br>收好啦</span>
-        </div>
-        <a :href="feedUrl" class="post-address__raw">查看原始 RSS 文件 <span aria-hidden="true">↗</span></a>
-      </section>
+      <SubscriptionDeliveryKit :feed-url="feedUrl" :opml="opml" />
 
       <section class="post-route" aria-labelledby="post-route-title">
         <h2 id="post-route-title">三小步，约好下次见</h2>
@@ -129,6 +71,7 @@ onBeforeUnmount(() => { active = false; window.clearTimeout(copyTimer); });
         <details><summary>第一次用 RSS，它是什么？<span aria-hidden="true">＋</span></summary><p>可以把 RSS 想成网站的公开更新清单。阅读器定期来看看，把新文章集中放在一起，你就不用反复打开每个网站。这里的订阅源同时包含文章和微光。</p></details>
         <details><summary>会给我发邮件或推送吗？<span aria-hidden="true">＋</span></summary><p>这里提供 RSS 地址，不发送订阅邮件，也不申请浏览器通知。提醒方式和刷新频率由你使用的阅读器决定；不想再收时，在阅读器里取消订阅即可。</p></details>
         <details><summary>点开是一页代码，正常吗？<span aria-hidden="true">＋</span></summary><p>正常。原始 RSS 是给阅读器识别的 XML 文件。把上面的地址添加到阅读器，而不是把文件内容粘贴进去，就可以阅读了。无需在本站注册账号。</p></details>
+        <details><summary>下载的 OPML 文件怎么用？<span aria-hidden="true">＋</span></summary><p>在支持 OPML 的阅读器里找到“导入订阅”，选择下载的小文件，再确认添加。它只包含本站的公开订阅信息；下载文件本身不会订阅，也不会带走你的阅读记录。找不到导入入口时，可以改用“复制地址”。</p></details>
       </div>
       <p class="post-office__signoff">在下次见面之前，愿你每天都有一点小小的光。 <span aria-hidden="true">✧</span><NuxtLink to="/glints">先捡一颗微光 →</NuxtLink></p>
     </div>
@@ -163,22 +106,6 @@ html.bs-dark .post-office { --post-ink-accent: var(--bs-accent-strong); }
 .post-envelope__letter p { margin: 0 0 .55rem; color: var(--bs-ink-soft); font-size: .72rem; line-height: 1.7; }
 .post-envelope__letter b { display: block; color: var(--bs-ink); }
 .post-envelope__letter small { display: block; color: var(--bs-ink-soft); font-size: .65rem; }
-.post-address { position: relative; padding: 1.2rem 1.3rem; border: 1px solid var(--bs-border-accent); border-radius: .8rem 1.2rem 1rem .8rem; background: radial-gradient(circle at 100% 0, var(--bs-tint-yellow), transparent 45%), var(--bs-surface-strong); }
-.post-address::before { position: absolute; top: -.5rem; left: 1.5rem; width: 3.6rem; height: .9rem; border: 1px solid var(--bs-border); background: var(--bs-tint-lilac); transform: rotate(-5deg); content: ''; }
-.post-address__heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: .9rem; }
-.post-address__heading h2 { margin: 0; color: var(--bs-ink); font-size: 1.12rem; }
-.post-address__badge { flex: 0 0 auto; display: grid; place-content: center; width: 2.7rem; height: 3rem; border: 1px dashed var(--bs-border-accent); background: var(--bs-tint-yellow); color: var(--post-ink-accent); font-size: .7rem; line-height: 1.4; text-align: center; transform: rotate(8deg); }
-.post-address label { display: block; margin-bottom: .35rem; color: var(--bs-ink-soft); font-size: .75rem; }
-.post-address__controls { display: flex; gap: .5rem; }
-.post-address input { width: 100%; min-width: 0; min-height: 2.8rem; padding: .6rem .65rem; border: 1px dashed var(--bs-border-accent); border-radius: .5rem; background: var(--bs-surface); color: var(--bs-ink); font-family: inherit; font-size: .8rem; }
-.post-address button { flex: 0 0 auto; min-height: 2.8rem; padding: .5rem .8rem; border: 1px solid var(--bs-border-accent); border-radius: .65rem; background: var(--bs-tint-pink); color: var(--post-ink-accent); font: inherit; font-size: .78rem; font-weight: 700; cursor: pointer; transition: transform var(--bs-dur-quick) var(--bs-ease-pop), box-shadow var(--bs-dur-quick) ease; }
-.post-address button:hover:enabled { transform: translateY(-2px) rotate(-2deg); box-shadow: var(--bs-shadow-soft); }
-.post-address button:disabled { cursor: default; opacity: .65; }
-.post-address__help { margin: .5rem 0 0; color: var(--bs-ink-soft); font-size: .7rem; line-height: 1.8; }
-.post-address__receipt { display: flex; align-items: center; gap: .6rem; min-height: 3.5rem; }
-.post-address__receipt p { flex: 1; min-width: 0; margin: .3rem 0; color: var(--bs-ink-soft); font-size: .73rem; line-height: 1.7; }
-.post-address__stamp { flex: 0 0 auto; display: grid; place-content: center; width: 3rem; height: 3rem; border: 2px solid var(--bs-accent-strong); border-radius: 50%; color: var(--post-ink-accent); font-size: .63rem; text-align: center; line-height: 1.4; transform: rotate(-12deg); animation: post-stamp var(--bs-dur-slow) var(--bs-ease-pop) both; }
-.post-address__raw { display: inline-flex; align-items: center; gap: .35rem; min-height: 2.75rem; color: var(--bs-ink-body); font-size: .74rem; text-decoration: underline dotted; text-underline-offset: 4px; }
 .post-route h2 { margin: 0 0 1rem; color: var(--bs-ink); font-size: 1rem; }
 .post-route ol { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
 .post-route li { position: relative; display: grid; grid-template-columns: 2.5rem minmax(0,1fr); gap: .9rem; padding-bottom: 1rem; }
@@ -201,20 +128,15 @@ html.bs-dark .post-office { --post-ink-accent: var(--bs-accent-strong); }
 .post-office__signoff a { display: block; width: fit-content; min-height: 2.75rem; margin: .35rem auto 0; padding: .3rem; color: var(--bs-ink-body); text-decoration: underline dotted; text-underline-offset: 4px; }
 .post-office :is(button,input,a,summary):focus-visible { outline: 2px solid var(--bs-accent-strong); outline-offset: 4px; }
 @keyframes post-letter-in { from { opacity: .2; translate: 0 -.5rem; } to { opacity: 1; translate: 0 0; } }
-@keyframes post-stamp { 0% { opacity: 0; transform: rotate(-22deg) scale(1.4); } 65% { opacity: 1; transform: rotate(-10deg) scale(.94); } 100% { transform: rotate(-12deg) scale(1); } }
 @media (max-width: 620px) {
   .post-office__welcome { grid-template-columns: 1fr; gap: 1.25rem; }
   .post-envelope { width: min(100% - 1rem, 19rem); margin: 0 auto .5rem; }
   .post-envelope summary { min-height: 12.5rem; }
-  .post-address { padding: 1rem; }
-  .post-address__heading h2 { font-size: 1rem; }
-  .post-address__controls { flex-direction: column; }
-  .post-address input { font-size: 16px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .post-office *, .post-office *::before, .post-office *::after { animation: none !important; transition: none !important; }
-  .post-envelope summary:hover, .post-address button:hover:enabled { transform: none; }
+  .post-envelope summary:hover { transform: none; }
 }
-html.bs-reduced-motion .post-office *, html.bs-reduced-motion .post-office *::before, html.bs-reduced-motion .post-office *::after { animation: none !important; transition: none !important; }
-html.bs-reduced-motion .post-envelope summary:hover, html.bs-reduced-motion .post-address button:hover:enabled { transform: none; }
+html.bs-reduced-motion .post-office *, html.bs-reduced-motion .post-office *::before, html.bs-reduced-motion .post-office *::after, html.bs-motion-paused .post-office *, html.bs-motion-paused .post-office *::before, html.bs-motion-paused .post-office *::after { animation: none !important; transition: none !important; }
+html.bs-reduced-motion .post-envelope summary:hover, html.bs-motion-paused .post-envelope summary:hover { transform: none; }
 </style>

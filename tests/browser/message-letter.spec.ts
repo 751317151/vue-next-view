@@ -1,0 +1,241 @@
+import { devices, expect, test, type Page, type Route } from '@playwright/test';
+
+test.setTimeout(60_000);
+const writer = (page: Page) => page.getByRole('region', { name: '折纸写信台', exact: true });
+const text = (page: Page) => page.locator('#message-text');
+const name = (page: Page) => page.locator('#message-name');
+const send = (page: Page) => page.locator('.note-form button[type="submit"]');
+const failures = new WeakMap<Page, string[]>();
+const note = { id: 'letter-posted', name: '星星旅人', text: '第一张信笺', emoji: '🌸', createdAt: '2026-12-06T08:00:00Z' };
+
+test.beforeEach(async ({ page }) => {
+  const errors: string[] = []; failures.set(page, errors);
+  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('console', (message) => { if (/hydration.*mismatch|mismatch.*hydration/i.test(message.text())) errors.push(message.text()); });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.addInitScript(() => {
+    localStorage.setItem('blackstar-motion', 'reduced');
+    localStorage.setItem('blackstar-theme', 'light');
+    sessionStorage.setItem('mochi-companion-hidden', '1');
+  });
+});
+test.afterEach(({ page }) => { expect(failures.get(page)).toEqual([]); });
+
+async function open(page: Page, shared = true) {
+  const posts: Route[] = [];
+  await page.route('**/api/messages', (route) => {
+    if (route.request().method() === 'POST') { posts.push(route); return; }
+    return route.fulfill({ json: { messages: [], shared } });
+  });
+  await page.goto('/message', { waitUntil: 'domcontentloaded' });
+  await page.locator('.letter-desk[data-ready="true"]').waitFor({ state: 'attached' });
+  await expect(page.locator('.board__empty')).toBeVisible({ timeout: 20_000 });
+  return posts;
+}
+async function finish(route: Route, overrides: Record<string, unknown> = {}) {
+  await route.fulfill({ json: { message: { ...note, ...overrides }, deleteToken: 'test-letter-receipt-token' } });
+}
+
+test('native writing before hydration is restored without mismatching the server preview', async ({ page }) => {
+  let released = false; const scripts: Route[] = [];
+  await page.route('**/api/messages', (route) => route.fulfill({ json: { messages: [], shared: true } }));
+  await page.route('**/*', (route) => {
+    if (!released && route.request().resourceType() === 'script') { scripts.push(route); return; }
+    return route.fallback();
+  });
+  const navigation = page.goto('/message', { waitUntil: 'domcontentloaded' });
+  await expect(text(page)).toBeVisible();
+  await expect(send(page)).toBeDisabled();
+  await name(page).fill('提前路过的旅人');
+  await text(page).fill('脚本还没有到，我已经写下这一句。');
+  expect(scripts.length).toBeGreaterThan(0);
+  released = true; await Promise.all(scripts.map((route) => route.continue())); await navigation;
+  await expect(writer(page)).toHaveAttribute('data-ready', 'true', { timeout: 20_000 });
+  await expect(text(page)).toHaveValue('脚本还没有到，我已经写下这一句。');
+  await expect(name(page)).toHaveValue('提前路过的旅人');
+  await expect(writer(page).locator('.letter-preview__text')).toHaveText('脚本还没有到，我已经写下这一句。');
+  await expect(writer(page).locator('.letter-preview__paper footer')).toContainText('提前路过的旅人');
+  await expect(send(page)).toBeEnabled();
+});
+
+test('the wall must finish loading before a typed letter can be submitted', async ({ page }) => {
+  let response: Route | undefined; let mutations = 0;
+  await page.route('**/api/messages', (route) => {
+    if (route.request().method() !== 'GET') { mutations++; return route.fulfill({ status: 500 }); }
+    response = route;
+  });
+  await page.goto('/message', { waitUntil: 'domcontentloaded' });
+  await page.locator('.letter-desk[data-ready="true"]').waitFor({ state: 'attached' });
+  await expect.poll(() => Boolean(response)).toBe(true);
+  await text(page).fill('先写好，等墙准备好再投递');
+  await expect(send(page)).toBeDisabled();
+  await page.locator('.note-form').dispatchEvent('submit');
+  expect(await page.evaluate(() => localStorage.getItem('message-board-v1'))).toBeNull();
+  expect(mutations).toBe(0);
+  await response!.fulfill({ json: { messages: [], shared: true } });
+  await expect(send(page)).toBeEnabled();
+  await expect(text(page)).toHaveValue('先写好，等墙准备好再投递');
+});
+
+test('a successful pending send preserves a newer body and nickname without stealing its focus', async ({ page }) => {
+  const posts = await open(page);
+  await name(page).fill('星星旅人'); await text(page).fill('第一张信笺'); await send(page).click();
+  await expect.poll(() => posts.length).toBe(1);
+  await expect(send(page)).toBeDisabled();
+  await text(page).fill('第二张还在写，不要清掉'); await name(page).fill('新称呼'); await text(page).focus();
+  expect(posts[0]!.request().postDataJSON()).toEqual({ name: '星星旅人', text: '第一张信笺' });
+  await finish(posts[0]!);
+  await expect(page.locator('.board__list > .note')).toHaveCount(1);
+  await expect(text(page)).toHaveValue('第二张还在写，不要清掉');
+  await expect(name(page)).toHaveValue('新称呼');
+  await expect(text(page)).toBeFocused();
+  await expect(page.locator('.note-form__live')).toContainText('正在写');
+  await expect(send(page)).toBeEnabled();
+});
+
+test('changing back to the submitted words still counts as newer writing', async ({ page }) => {
+  const posts = await open(page);
+  await text(page).fill('第一张信笺'); await send(page).click(); await expect.poll(() => posts.length).toBe(1);
+  await text(page).fill('改过一句'); await text(page).fill('第一张信笺');
+  await finish(posts[0]!);
+  await expect(page.locator('.board__list > .note')).toHaveCount(1);
+  await expect(text(page)).toHaveValue('第一张信笺');
+});
+
+test('an IME composition in progress survives the response before its final input event', async ({ page }) => {
+  const posts = await open(page);
+  await text(page).fill('第一张信笺'); await send(page).click(); await expect.poll(() => posts.length).toBe(1);
+  await text(page).focus(); await text(page).dispatchEvent('compositionstart');
+  await expect(send(page)).toBeDisabled();
+  await text(page).evaluate((element) => { (element as HTMLTextAreaElement).value = '正在输入的新一句'; });
+  await finish(posts[0]!);
+  await expect(page.locator('.board__list > .note')).toHaveCount(1);
+  await expect(text(page)).toHaveValue('正在输入的新一句');
+  await text(page).dispatchEvent('compositionend', { data: '正在输入的新一句' });
+  await expect(text(page)).toHaveValue('正在输入的新一句');
+  await expect(writer(page).locator('.letter-preview__text')).toHaveText('正在输入的新一句');
+  await expect(send(page)).toBeEnabled();
+  await send(page).click(); await expect.poll(() => posts.length).toBe(2);
+  expect(posts[1]!.request().postDataJSON().text).toBe('正在输入的新一句');
+  await finish(posts[1]!, { id: 'ime-letter-2', text: '正在输入的新一句' });
+});
+
+test('inspiration changes only the hint; explicit insertion focuses the editor and never replaces writing', async ({ page }) => {
+  const posts = await open(page);
+  const desk = writer(page);
+  await desk.getByRole('radio', { name: '分享小事', exact: true }).check();
+  await expect(text(page)).toHaveValue('');
+  await expect(desk.locator('.letter-desk__inspiration')).toContainText('今天');
+  await desk.getByRole('button', { name: '用这句开头', exact: true }).click();
+  await expect(text(page)).toBeFocused();
+  const start = await text(page).inputValue(); expect(start.length).toBeGreaterThan(0);
+  await desk.getByRole('radio', { name: '送句祝福', exact: true }).check();
+  await expect(text(page)).toHaveValue(start);
+  await expect(desk.getByRole('button', { name: '用这句开头', exact: true })).toBeDisabled();
+  await text(page).fill(' ');
+  await expect(desk.getByRole('button', { name: '用这句开头', exact: true })).toBeDisabled();
+  expect(posts).toHaveLength(0);
+  expect(await page.evaluate(() => localStorage.getItem('message-board-v1'))).toBeNull();
+});
+
+test('the native preview renders only plain text, keeps line breaks and does not publish on toggle', async ({ page }) => {
+  const posts = await open(page);
+  await name(page).fill('<img onerror=1>');
+  const draft = '<script>window.__letterInjected=1</script>\n这只是预览，不是留言。';
+  await text(page).fill(draft);
+  const preview = writer(page).locator('.letter-preview');
+  await expect(preview).toContainText(draft);
+  await expect(preview.locator('script, img')).toHaveCount(0);
+  await expect(preview.locator('.letter-preview__text')).toHaveCSS('white-space', 'pre-wrap');
+  await expect(preview).toContainText('未投递');
+  await writer(page).locator('summary').click(); await expect(preview).not.toBeVisible();
+  await writer(page).locator('summary').press('Enter'); await expect(preview).toBeVisible();
+  await expect(text(page)).toHaveValue(draft);
+  expect(posts).toHaveLength(0);
+  expect(await page.evaluate(() => (window as unknown as Record<string, unknown>).__letterInjected)).toBeUndefined();
+});
+
+test('native radio arrows move the inspiration and focus without inserting or publishing text', async ({ page }) => {
+  const posts = await open(page); const desk = writer(page);
+  await desk.getByRole('radio', { name: '路过一下', exact: true }).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(desk.getByRole('radio', { name: '分享小事', exact: true })).toBeChecked();
+  await expect(desk.getByRole('radio', { name: '分享小事', exact: true })).toBeFocused();
+  await expect(desk.locator('.letter-desk__inspiration')).toContainText('今天');
+  await page.keyboard.press('ArrowRight');
+  await expect(desk.getByRole('radio', { name: '送句祝福', exact: true })).toBeChecked();
+  await expect(desk.locator('.letter-desk__inspiration')).toContainText('下一位');
+  await expect(text(page)).toHaveValue('');
+  expect(posts).toHaveLength(0);
+});
+
+test('failed delivery leaves the current letter editable and retries only on an explicit submit', async ({ page }) => {
+  const posts = await open(page);
+  await text(page).fill('第一张信笺'); await send(page).click(); await expect.poll(() => posts.length).toBe(1);
+  await text(page).fill('失败时也要保留的这一句');
+  await posts[0]!.fulfill({ status: 429, json: { statusMessage: '请稍后再把纸条贴上来' } });
+  await expect(page.locator('.board__error')).toContainText('请稍后');
+  await expect(text(page)).toHaveValue('失败时也要保留的这一句');
+  await expect(send(page)).toBeEnabled();
+  expect(await page.evaluate(() => localStorage.getItem('message-board-v1'))).toBeNull();
+  expect(posts).toHaveLength(1);
+  await send(page).click(); await expect.poll(() => posts.length).toBe(2);
+  expect(posts[1]!.request().postDataJSON().text).toBe('失败时也要保留的这一句');
+  await finish(posts[1]!, { text: '失败时也要保留的这一句' });
+  await expect(text(page)).toHaveValue('');
+  await expect(page.locator('.board__list > .note')).toHaveCount(1);
+});
+
+test('a local note has an explicit local receipt and never sends a mutation request', async ({ page }) => {
+  const posts = await open(page, false);
+  await expect(writer(page).locator('.letter-desk__scope')).toContainText('本地');
+  await text(page).fill('只有本页看见的光'); await send(page).click();
+  await expect(page.locator('.board__list > .note')).toHaveCount(1);
+  await expect(page.locator('.note-form__live')).toContainText('未公开');
+  await expect(text(page)).toHaveValue('');
+  expect(posts).toHaveLength(0);
+});
+
+for (const dark of [false, true]) {
+  test(`320px ${dark ? 'dark' : 'light'} long letter and keyboard preview remain readable without overflow`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 740 });
+    await page.addInitScript((dark) => localStorage.setItem('blackstar-theme', dark ? 'dark' : 'light'), dark);
+    await open(page);
+    await name(page).fill('长长的名字'.repeat(4));
+    await text(page).fill('星'.repeat(500));
+    await expect(page.locator('.note-form__count')).toContainText('0');
+    await expect(send(page)).toBeEnabled();
+    await expect(writer(page).locator('.letter-preview__text')).toHaveText('星'.repeat(500));
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await writer(page).locator('summary').focus();
+    await writer(page).locator('summary').press('Space');
+    await expect(writer(page).locator('.letter-preview')).not.toBeVisible();
+    await expect(writer(page).locator('summary')).toBeFocused();
+    await expect(text(page)).toHaveValue('星'.repeat(500));
+  });
+}
+
+test.describe('letter motion', () => {
+  test.use({ userAgent: devices['Desktop Chrome'].userAgent, isMobile: false, hasTouch: false, deviceScaleFactor: 1, viewport: { width: 1280, height: 900 } });
+  test('paper-bird motion is finite and system, site and ambient preferences stop it live', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.addInitScript(() => localStorage.setItem('blackstar-motion', 'full'));
+    await open(page);
+    const choose = async (label: string) => { await writer(page).getByRole('radio', { name: label, exact: true }).check(); return writer(page).locator('.letter-desk__bird'); };
+    const bird = await choose('分享小事');
+    await expect(bird).not.toHaveCSS('animation-name', 'none');
+    await expect(bird).toHaveCSS('animation-iteration-count', '1');
+    await page.emulateMedia({ reducedMotion: 'reduce' }); await expect(bird).toHaveCSS('animation-name', 'none');
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.getByRole('button', { name: '主题与设置', exact: true }).first().click();
+    const settings = page.getByRole('dialog', { name: '设置', exact: true });
+    await settings.getByRole('radio', { name: '柔和', exact: true }).click();
+    await expect(bird).toHaveCSS('animation-name', 'none');
+    await settings.getByRole('radio', { name: '完整', exact: true }).click();
+    await settings.getByRole('button', { name: '关闭设置', exact: true }).click();
+    await page.getByRole('button', { name: /暂停环境动效/ }).click();
+    await choose('送句祝福'); await expect(writer(page).locator('.letter-desk__bird')).toHaveCSS('animation-name', 'none');
+    await text(page).fill('安静地写一句');
+    await expect(text(page)).toHaveValue('安静地写一句');
+  });
+});

@@ -22,6 +22,8 @@
             <button ref="closeButton" type="button" class="drawer__close" aria-label="关闭菜单" @click="close">×</button>
           </header>
 
+          <div class="drawer__ambient"><AmbientMotionToggle /></div>
+
           <nav aria-label="移动端导航">
             <ul class="drawer__list">
               <li
@@ -149,7 +151,8 @@ watch(() => props.modelValue, (open) => {
 .drawer__close { width: 2rem; height: 2rem; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--bs-ink-soft); font-size: 1.3rem; line-height: 1; cursor: pointer; transition: var(--bs-dur-quick) ease; }
 .drawer__close:hover { background: rgba(255, 143, 179, 0.18); color: var(--bs-ink); transform: rotate(90deg); }
 
-.drawer__list { display: grid; gap: .35rem; margin: 1.4rem 0 0; padding: 0; list-style: none; }
+.drawer__ambient { position: relative; margin-top: 1rem; }
+.drawer__list { display: grid; gap: .35rem; margin: .75rem 0 0; padding: 0; list-style: none; }
 .drawer__list li { animation: drawer-item-in 380ms cubic-bezier(.2, .9, .3, 1.2) forwards; animation-delay: calc(var(--i) * 45ms + 90ms); opacity: 0; }
 
 .drawer__link { display: grid; grid-template-columns: auto 1fr auto; gap: .75rem; align-items: center; padding: .7rem .8rem; border-radius: 1rem; color: var(--bs-ink); text-decoration: none; transition: var(--bs-dur-quick) var(--bs-ease-pop); }

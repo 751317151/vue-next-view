@@ -330,6 +330,267 @@ for (const config of collections) {
       assert.equal(storage.writes(config.key), 0);
     });
   }
+
+  test(config.name + ': a clean tab receives the latest whole snapshot without writing it back', (t) => {
+    const old = config.entry('old');
+    const next = config.entry('new-window');
+    const storage = mockEnvironment(t, { seed: { [config.key]: [old] } });
+    const store = config.hook();
+    const companion = config.hook();
+    store.hydrate();
+    storage.setRaw(config.key, JSON.stringify([next]));
+    assert.equal(store.syncFromStorage(), 'updated');
+    assert.deepEqual(list(companion), [next]);
+    assert.equal(store.persisted.value, true);
+    assert.equal(companion.received.value, 1);
+    assert.equal(store.syncIssue.value, '');
+    assert.equal(storage.writes(config.key), 0);
+    assert.equal(store.syncFromStorage(), 'unchanged');
+    assert.equal(store.received.value, 1, 'repeated focus/storage notifications do not replay the receipt');
+    const added = config.add(companion, 'after-sync');
+    assert.deepEqual(storage.read(config.key), serialized([added, next]), 'received snapshots advance the write baseline');
+  });
+
+  for (const empty of [null, '[]']) {
+    test(config.name + ': receiving deletion never unions the removed records back in: ' + empty, (t) => {
+      const storage = mockEnvironment(t, { seed: { [config.key]: [config.entry('deleted')] } });
+      const store = config.hook();
+      store.hydrate();
+      storage.setRaw(config.key, empty);
+      assert.equal(store.syncFromStorage(), 'updated');
+      assert.deepEqual(list(store), []);
+      assert.equal(storage.raw(config.key), empty);
+      assert.equal(storage.writes(config.key), 0);
+      assert.equal(store.persisted.value, true);
+    });
+  }
+
+  test(config.name + ': a failed local deletion stays deleted when another tab changes the disk', (t) => {
+    const old = config.entry('old');
+    const outside = config.entry('outside');
+    const options = { seed: { [config.key]: [old] }, writeError: true };
+    const storage = mockEnvironment(t, options);
+    const store = config.hook();
+    store.remove(config.id(old));
+    storage.setRaw(config.key, JSON.stringify([outside]));
+    assert.equal(store.syncFromStorage(), 'changed');
+    assert.equal(store.syncIssue.value, 'changed');
+    assert.deepEqual(list(store), []);
+    assert.deepEqual(storage.read(config.key), [outside]);
+    assert.equal(store.persisted.value, false);
+    assert.equal(store.received.value, 0);
+    options.writeError = false;
+    assert.equal(store.replace(list(store)), false, 'conflicts still block explicit retries');
+    assert.deepEqual(storage.read(config.key), [outside]);
+  });
+
+  test(config.name + ': synchronization never upgrades an unknown initial baseline to write authority', (t) => {
+    const options = { readError: true };
+    const storage = mockEnvironment(t, options);
+    const store = config.hook();
+    const local = config.add(store, 'session');
+    options.readError = false;
+    storage.setRaw(config.key, JSON.stringify([config.entry('outside')]));
+    assert.equal(store.syncFromStorage(), 'unreadable');
+    assert.deepEqual(list(store), [local]);
+    assert.equal(store.syncIssue.value, 'unreadable');
+    assert.equal(store.replace(list(store)), false);
+    assert.equal(storage.writes(config.key), 0);
+    assert.equal(storage.reads(config.key), 1);
+  });
+
+  for (const raw of ['{', '{}', 'null', '[{}]']) {
+    test(config.name + ': a damaged external snapshot preserves the last readable session: ' + raw, (t) => {
+      const old = config.entry('old');
+      const storage = mockEnvironment(t, { seed: { [config.key]: [old] } });
+      const store = config.hook();
+      store.hydrate();
+      storage.setRaw(config.key, raw);
+      assert.equal(store.syncFromStorage(), 'unreadable');
+      assert.equal(store.syncIssue.value, 'unreadable');
+      assert.deepEqual(list(store), [old]);
+      assert.equal(storage.writes(config.key), 0);
+      assert.equal(store.received.value, 0);
+      storage.setRaw(config.key, JSON.stringify([config.entry('recovered')]));
+      assert.equal(store.syncFromStorage(), 'updated');
+      assert.equal(store.syncIssue.value, '');
+      assert.equal(list(store)[0][config.field === 'stars' ? 'slug' : config.field === 'items' && config.name === 'excerpts' ? 'id' : 'slug'], 'recovered');
+    });
+  }
+
+  test(config.name + ': receiving notifications before hydration does not read private storage', (t) => {
+    const storage = mockEnvironment(t);
+    const store = config.hook();
+    assert.equal(store.syncFromStorage(), 'idle');
+    assert.equal(storage.storageAccesses, 0);
+    assert.equal(store.ready.value, false);
+  });
+
+  test(config.name + ': a temporary session can retry when its original disk is unchanged', (t) => {
+    const options = { writeError: true };
+    const storage = mockEnvironment(t, options);
+    const store = config.hook();
+    const local = config.add(store, 'local');
+    options.writeError = false;
+    assert.equal(store.syncFromStorage(), 'unchanged');
+    assert.equal(store.persisted.value, false, 'a notification cannot claim an unsaved session was saved');
+    assert.deepEqual(list(store), [local]);
+    assert.equal(store.replace(list(store)), true);
+    assert.equal(store.persisted.value, true);
+    assert.deepEqual(storage.read(config.key), serialized([local]));
+  });
+
+  for (const failure of ['getterError', 'readError']) {
+    test(config.name + ': synchronization retains a clean session through a later ' + failure + ' and receives after recovery', (t) => {
+      const old = config.entry('known-before-denial');
+      const outside = config.entry('arrived-during-denial');
+      const options = { seed: { [config.key]: [old] } };
+      const storage = mockEnvironment(t, options);
+      const store = config.hook();
+      store.hydrate();
+      options[failure] = true;
+      storage.setRaw(config.key, JSON.stringify([outside]));
+      assert.equal(store.syncFromStorage(), 'unreadable');
+      assert.equal(store.syncIssue.value, 'unreadable');
+      assert.equal(store.received.value, 0);
+      assert.equal(store.persisted.value, true, 'read denial is not a failed local write');
+      assert.deepEqual(list(store), [old]);
+      assert.equal(storage.writes(config.key), 0);
+      options[failure] = false;
+      assert.equal(config.hook().syncFromStorage(), 'updated');
+      assert.deepEqual(list(store), [outside]);
+      assert.equal(store.syncIssue.value, '');
+      assert.equal(store.received.value, 1);
+      assert.equal(store.persisted.value, true);
+      assert.deepEqual(storage.read(config.key), [outside]);
+      assert.equal(storage.writes(config.key), 0, 'recovering reads must not write the received snapshot back');
+    });
+  }
+
+  test(config.name + ': synchronization during SSR leaves all shared state untouched without storage access', (t) => {
+    const storage = mockEnvironment(t, { ssr: true });
+    const store = config.hook();
+    const before = config.entry('server-private-placeholder');
+    store[config.field].value = [before];
+    assert.equal(store.syncFromStorage(), 'idle');
+    assert.equal(store.ready.value, false);
+    // Even a pre-existing ready ref must not make an SSR call read the browser.
+    store.ready.value = true;
+    store.persisted.value = false;
+    store.syncIssue.value = 'changed';
+    store.received.value = 4;
+    assert.equal(config.hook().syncFromStorage(), 'idle');
+    assert.deepEqual(list(store), [before]);
+    assert.equal(store.ready.value, true);
+    assert.equal(store.persisted.value, false);
+    assert.equal(store.syncIssue.value, 'changed');
+    assert.equal(store.received.value, 4);
+    assert.equal(storage.storageAccesses, 0);
+    assert.equal(storage.reads(config.key), 0);
+    assert.equal(storage.writes(config.key), 0);
+  });
+
+  test(config.name + ': external snapshots are capped for the session without truncating their persisted source', (t) => {
+    const storage = mockEnvironment(t, { seed: { [config.key]: [config.entry('old')] } });
+    const store = config.hook();
+    const outside = Array.from({ length: config.limit + 5 }, (_, index) => config.entry('outside-' + index));
+    const raw = JSON.stringify(outside);
+    store.hydrate();
+    storage.setRaw(config.key, raw);
+    assert.equal(store.syncFromStorage(), 'updated');
+    assert.deepEqual(list(store), outside.slice(0, config.limit));
+    assert.equal(store.syncIssue.value, '');
+    assert.equal(store.persisted.value, true);
+    assert.equal(store.received.value, 1);
+    assert.equal(storage.raw(config.key), raw, 'receiving a capped view does not destroy excess source records');
+    assert.equal(storage.writes(config.key), 0);
+    assert.equal(store.storageStatus(), 'unchanged', 'the write baseline is the actual full snapshot');
+    assert.equal(store.syncFromStorage(), 'unchanged');
+    assert.equal(store.received.value, 1);
+    assert.equal(storage.writes(config.key), 0);
+  });
+
+  test(config.name + ': a write guard still blocks a new external change arriving after the last received snapshot', (t) => {
+    const first = config.entry('first-received');
+    const latest = config.entry('arrived-before-write');
+    const storage = mockEnvironment(t, { seed: { [config.key]: [] } });
+    const store = config.hook();
+    store.hydrate();
+    storage.setRaw(config.key, JSON.stringify([first]));
+    assert.equal(store.syncFromStorage(), 'updated');
+    storage.setRaw(config.key, JSON.stringify([latest]));
+    const local = config.add(store, 'local-after-receipt');
+    assert.deepEqual(list(store), [local, first]);
+    assert.equal(store.persisted.value, false);
+    assert.equal(store.syncIssue.value, 'changed');
+    assert.equal(store.received.value, 1);
+    assert.deepEqual(storage.read(config.key), [latest]);
+    assert.equal(storage.writes(config.key), 0);
+    assert.equal(store.syncFromStorage(), 'changed');
+    assert.deepEqual(list(store), [local, first]);
+    assert.equal(store.received.value, 1, 'a rejected external snapshot does not produce an acceptance receipt');
+    assert.equal(store.replace(list(store)), false);
+    assert.deepEqual(storage.read(config.key), [latest]);
+    assert.equal(storage.writes(config.key), 0);
+  });
+
+  test(config.name + ': a dirty local addition survives an external key deletion without reviving either side on disk', (t) => {
+    const old = config.entry('known-old');
+    const options = { seed: { [config.key]: [old] }, writeError: true };
+    const storage = mockEnvironment(t, options);
+    const store = config.hook();
+    const local = config.add(store, 'unsaved-new');
+    assert.equal(store.persisted.value, false);
+    assert.equal(storage.writes(config.key), 1);
+    storage.setRaw(config.key, null);
+    assert.equal(store.syncFromStorage(), 'changed');
+    assert.deepEqual(list(store), [local, old]);
+    assert.equal(store.persisted.value, false);
+    assert.equal(store.syncIssue.value, 'changed');
+    assert.equal(store.received.value, 0);
+    assert.equal(storage.raw(config.key), null);
+    assert.equal(storage.writes(config.key), 1, 'sync does not turn protected session data into an implicit restore');
+    options.writeError = false;
+    assert.equal(store.replace(list(store)), false);
+    assert.deepEqual(list(store), [local, old]);
+    assert.equal(storage.raw(config.key), null);
+    assert.equal(storage.writes(config.key), 1);
+  });
+
+  test(config.name + ': recovering problem status never labels an unsaved session as persisted', (t) => {
+    const old = config.entry('baseline');
+    const originalRaw = ' \n' + JSON.stringify([old]) + '\n';
+    const options = { rawSeed: { [config.key]: originalRaw }, writeError: true };
+    const storage = mockEnvironment(t, options);
+    const store = config.hook();
+    const local = config.add(store, 'session-only');
+    storage.setRaw(config.key, JSON.stringify([config.entry('outside')]));
+    assert.equal(store.syncFromStorage(), 'changed');
+    assert.equal(store.syncIssue.value, 'changed');
+    storage.setRaw(config.key, originalRaw);
+    assert.equal(store.syncFromStorage(), 'unchanged');
+    assert.equal(store.syncIssue.value, '');
+    assert.equal(store.persisted.value, false);
+    assert.deepEqual(list(store), [local, old]);
+    options.readError = true;
+    assert.equal(store.syncFromStorage(), 'unreadable');
+    assert.equal(store.syncIssue.value, 'unreadable');
+    options.readError = false;
+    assert.equal(store.syncFromStorage(), 'unchanged');
+    assert.equal(store.syncIssue.value, '');
+    assert.equal(store.persisted.value, false);
+    assert.equal(store.received.value, 0);
+    assert.deepEqual(list(store), [local, old]);
+    assert.equal(storage.raw(config.key), originalRaw);
+    assert.equal(storage.writes(config.key), 1);
+    options.writeError = false;
+    assert.equal(store.replace(list(store)), true);
+    assert.equal(store.persisted.value, true, 'only the explicit successful write clears temporary persistence');
+    assert.equal(store.syncIssue.value, '');
+    assert.equal(store.received.value, 0);
+    assert.equal(storage.writes(config.key), 2);
+    assert.deepEqual(storage.read(config.key), serialized([local, old]));
+  });
 }
 
 test('reading trail: failed writes preserve the furthest bookmark and make find use shared session data', (t) => {

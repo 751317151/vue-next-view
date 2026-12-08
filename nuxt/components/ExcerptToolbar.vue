@@ -76,6 +76,12 @@ const viewportBounds = (): ExcerptRect => {
   if (header && header.bottom > bounds.top && header.top < bounds.bottom) {
     bounds.top = header.bottom + 12;
   }
+  const bookmark = document.querySelector<HTMLElement>('.waypoint.is-ready');
+  if (bookmark && getComputedStyle(bookmark).position === 'sticky') {
+    const rect = bookmark.getBoundingClientRect();
+    const dockTop = Number.parseFloat(getComputedStyle(bookmark).top);
+    if (Math.abs(rect.top - dockTop) <= 1 && rect.bottom > bounds.top) bounds.top = rect.bottom + 12;
+  }
   return bounds;
 };
 

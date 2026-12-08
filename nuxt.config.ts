@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
 import { tryUseNuxt } from '@nuxt/kit';
+import { subscriptionOpmlHeaders } from './src/utils/subscription-opml';
 
 // The legacy Vite app uses root vue-router 4; resolve Nuxt imports through
 // Nuxt's nested router 5 so its server and client routers share one runtime.
@@ -45,11 +46,11 @@ if (isBuildCommand && !hasSiteUrl && process.env.NUXT_ALLOW_LOCAL_ORIGIN !== '1'
 // Crawler files are served by Nitro at request time by default. When a public
 // site URL exists they can be prerendered safely; without one, prerendering
 // would bake http://localhost into the sitemap and robots.txt.
-const crawlerRoutes = ['/robots.txt', '/sitemap.xml', '/rss.xml', '/llms.txt', '/llms-full.txt'];
+const crawlerRoutes = ['/robots.txt', '/sitemap.xml', '/rss.xml', '/rss.opml', '/llms.txt', '/llms-full.txt'];
 const crawlerRouteRules = Object.fromEntries(
   crawlerRoutes.map((route) => [
     route,
-    hasSiteUrl && !useD1Content ? { prerender: true } : { cache: false },
+    hasSiteUrl && !useD1Content ? { prerender: true } : { cache: false as const },
   ]),
 );
 
@@ -59,6 +60,7 @@ export default defineNuxtConfig({
   // Parallel migration mode: the Vite app is deployed separately while Nuxt
   // progressively takes over the public blog.
   srcDir: 'nuxt/',
+  modules: ['./modules/style-preloads'],
   // Legacy shared components and stores still import from the Vite root (`src/`).
   alias: {
     '@': fileURLToPath(new URL('./src', import.meta.url)),
@@ -101,6 +103,31 @@ export default defineNuxtConfig({
           return name !== 'vue-router/volar/sfc-route-blocks';
         });
       });
+    },
+  },
+  vite: {
+    $client: {
+      build: {
+        rolldownOptions: {
+          output: {
+            codeSplitting: {
+              groups: [{
+                // These import-side-effect-free tools used to create five
+                // tiny requests on the article's critical module graph.
+                // Keep these tools independent of the framework runtime.
+                name: 'reader-primitives',
+                test: /(?:^|[/\\])(?:nuxt[/\\]utils[/\\](?:article-art|clipboard|content-page-error)|src[/\\]utils[/\\](?:motion|reading-progress))\.ts$/,
+              }, {
+                // Consolidate the shared runtime instead of making the browser
+                // queue tiny framework chunks. Static dependencies stay with
+                // it; page/layout dynamic imports keep their lazy boundaries.
+                name: 'nuxt-runtime',
+                test: /[/\\]node_modules[/\\](?:@vue[/\\]|vue[/\\]|nuxt[/\\]dist[/\\]app[/\\])/,
+              }],
+            },
+          },
+        },
+      },
     },
   },
   devtools: { enabled: false },
@@ -173,6 +200,8 @@ export default defineNuxtConfig({
         'cache-control': 'public, max-age=300, s-maxage=900, stale-while-revalidate=3600',
       },
     },
+    // Preserve attachment, XML and noindex headers on the prerendered file too.
+    '/rss.opml': { ...crawlerRouteRules['/rss.opml'], headers: subscriptionOpmlHeaders },
     '/api/articles': { cache: { maxAge: 300 } },
     '/api/articles/**': { cache: { maxAge: 300 } },
     '/api/articles/**/comments': { cache: false },

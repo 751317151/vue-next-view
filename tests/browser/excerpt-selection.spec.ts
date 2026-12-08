@@ -80,9 +80,14 @@ const selectParagraph = async (page: Page, paragraph: Locator, edge: 'top' | 'bo
     // selection of the same paragraph after Escape or a viewport change.
     await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
     const rect = element.getBoundingClientRect();
-    const desiredTop = edge === 'top' ? 84 : edge === 'bottom'
-      ? Math.max(84, window.innerHeight - rect.height - 12)
-      : Math.max(84, (window.innerHeight - rect.height) / 2);
+    const bookmark = document.querySelector<HTMLElement>('.waypoint.is-ready');
+    const style = bookmark ? getComputedStyle(bookmark) : null;
+    const contentTop = bookmark && style?.position === 'sticky'
+      ? Math.max(84, Number.parseFloat(style.top) + bookmark.offsetHeight + 12) : 84;
+    // Select text at the first visible content line below both reading bars.
+    const desiredTop = edge === 'top' ? contentTop : edge === 'bottom'
+      ? Math.max(contentTop, window.innerHeight - rect.height - 12)
+      : Math.max(contentTop, (window.innerHeight - rect.height) / 2);
     window.scrollTo({ top: window.scrollY + rect.top - desiredTop + 8, behavior: 'instant' });
     await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
     // A small upward movement reveals the real header after article scrolling.
@@ -103,19 +108,24 @@ const expectToolbarFits = async (page: Page) => {
   await expect.poll(() => toolbar(page).evaluate((element) => {
     const rect = element.getBoundingClientRect();
     const header = document.querySelector('.site-shell__header')!.getBoundingClientRect();
+    const bookmark = document.querySelector<HTMLElement>('.waypoint.is-ready');
+    const paper = bookmark?.getBoundingClientRect();
+    const docked = bookmark && paper && getComputedStyle(bookmark).position === 'sticky'
+      && Math.abs(paper.top - Number.parseFloat(getComputedStyle(bookmark).top)) <= 1;
     const width = document.documentElement.clientWidth;
     const overlapsHeader = rect.left < header.right && rect.right > header.left && rect.top < header.bottom && rect.bottom > header.top;
     const buttons = Array.from(element.querySelectorAll('button'));
     return {
       inside: rect.left >= 0 && rect.top >= 0 && rect.right <= width + 1 && rect.bottom <= window.innerHeight + 1,
       separated: !overlapsHeader,
+      separatedBookmark: !docked || !paper || rect.bottom <= paper.top || rect.top >= paper.bottom,
       hitTargets: buttons.every((button) => {
         const box = button.getBoundingClientRect();
         return button.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
       }),
       documentFits: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) <= width + 1,
     };
-  })).toEqual({ inside: true, separated: true, hitTargets: true, documentFits: true });
+  })).toEqual({ inside: true, separated: true, separatedBookmark: true, hitTargets: true, documentFits: true });
 };
 
 const openPocket = async (page: Page) => {
@@ -252,7 +262,7 @@ test.describe('desktop keyboard selection', () => {
       await expect(toolbar(page).getByRole('button', { name: '复制中…', exact: true })).toBeFocused();
       const archive = page.locator('.site-shell__header').getByRole('link', { name: '归档', exact: true });
       await archive.focus();
-      await archive.press('Enter');
+      await Promise.all([page.waitForURL(/\/archive$/), archive.press('Enter')]);
       await expect(page).toHaveURL(/\/archive$/);
       await page.evaluate(async (result) => {
         const pending = window.__excerptPendingCopy;

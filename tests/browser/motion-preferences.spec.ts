@@ -114,6 +114,7 @@ test('phone message walls keep notes readable without starting decorative schedu
   await installProbe(page);
   await mockMessages(page);
   await page.goto('/message');
+  await page.locator('.letter-desk[data-ready="true"]').waitFor({ state: 'attached' });
   await expect(page.locator('.note')).toHaveCount(3);
   await expectScheduler(page, 0);
   await page.mouse.move(200, 200);
@@ -127,6 +128,7 @@ test.describe('desktop motion lifecycle', () => {
 
   test('pointer glow follows real controls and live site/system preferences', async ({ page }) => {
     await page.goto('/message');
+    await page.locator('.letter-desk[data-ready="true"]').waitFor({ state: 'attached' });
     await expect(page.locator('.note')).toHaveCount(3);
     await movePointerUntilVisible(page, 730, 75);
     await page.getByLabel('你的称呼', { exact: true }).hover();
@@ -149,6 +151,7 @@ test.describe('desktop motion lifecycle', () => {
 
   test('danmaku starts once, resets held lanes, and disposes on route leave', async ({ page }) => {
     await page.goto('/message');
+    await page.locator('.letter-desk[data-ready="true"]').waitFor({ state: 'attached' });
     await expect(page.locator('.note')).toHaveCount(3);
     const documentId = await page.evaluate(() => (window as unknown as MotionTestWindow).__motionProbe.documentId);
     await expectScheduler(page, 1);
@@ -196,6 +199,7 @@ test.describe('desktop motion lifecycle', () => {
       if (!localStorage.getItem('blackstar-motion')) localStorage.setItem('blackstar-motion', 'reduced');
     });
     await page.goto('/message');
+    await page.locator('.letter-desk[data-ready="true"]').waitFor({ state: 'attached' });
     await expect(page.locator('.note')).toHaveCount(3);
     await expectScheduler(page, 0);
     await page.mouse.move(700, 150);
@@ -207,6 +211,7 @@ test.describe('desktop motion lifecycle', () => {
     await expectScheduler(page, 1);
     await mockMessages(page, true);
     await page.reload();
+    await page.locator('.letter-desk[data-ready="true"]').waitFor({ state: 'attached' });
     await expect(page.locator('.board__empty')).toBeVisible();
     await expectScheduler(page, 0);
   });
@@ -235,16 +240,20 @@ test('archive page turns and glint jumps respect the site setting as well as the
   await allYears.click();
   await expect(page).toHaveURL((url) => url.pathname === '/archive' && !url.searchParams.has('year'));
   await expect(allYears).toBeFocused();
-  await expect(page.locator('.timeline__chapter').first()).toHaveCSS('animation-name', /^archive-unfold(?:-|$)/);
-  await expect(page.locator('.timeline__postmark').first()).toHaveCSS('animation-name', /^archive-stamp(?:-|$)/);
-  for (const selector of ['.timeline__chapter', '.timeline__postmark']) {
-    const motion = await page.locator(selector).first().evaluate((element) => {
-      const style = getComputedStyle(element);
-      return { duration: style.animationDuration, iterations: style.animationIterationCount };
-    });
-    expect(motion.iterations, 'A capsule turns once instead of running a decorative loop.').toBe('1');
-    expect(parseFloat(motion.duration)).toBeGreaterThan(0);
-    expect(parseFloat(motion.duration)).toBeLessThanOrEqual(.65);
+  for (const [selector, animation] of [['.timeline__chapter', /^archive-unfold(?:-|$)/], ['.timeline__postmark', /^archive-stamp(?:-|$)/]] as const) {
+    // A page turn may replace the chapter while a locator resolves. Retry
+    // one connected-node snapshot with all finite-animation bounds intact.
+    await expect(async () => {
+      const motion = await page.locator(selector).first().evaluate((element) => {
+        const style = getComputedStyle(element);
+        return { connected: element.isConnected, name: style.animationName, duration: style.animationDuration, iterations: style.animationIterationCount };
+      });
+      expect(motion.connected, 'Read animation properties from the current document.').toBe(true);
+      expect(motion.name).toMatch(animation);
+      expect(motion.iterations, 'A capsule turns once instead of running a decorative loop.').toBe('1');
+      expect(parseFloat(motion.duration)).toBeGreaterThan(0);
+      expect(parseFloat(motion.duration)).toBeLessThanOrEqual(.65);
+    }).toPass({ timeout: 5000 });
   }
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expectStillPage();
@@ -288,6 +297,69 @@ test('ambient motion can be paused independently, persists across reloads, and l
   await expect(page.getByRole('link', { name: '去星图漫游' })).toBeVisible();
 });
 
+test.describe('ambient pause controls', () => {
+  for (const theme of ['light', 'dark'] as const) {
+    test(`mobile ambient pause stays reachable and shares persisted state in ${theme} theme`, async ({ page }) => {
+      const errors: string[] = [];
+      page.on('console', (message) => {
+        if (message.type() === 'error' || /hydration/i.test(message.text())) errors.push(message.text());
+      });
+      page.on('pageerror', (error) => errors.push(error.message));
+      await page.addInitScript((theme) => {
+        localStorage.setItem('blackstar-theme', theme);
+        localStorage.setItem('blackstar-motion', 'full');
+      }, theme);
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await page.setViewportSize({ width: theme === 'light' ? 320 : 390, height: theme === 'light' ? 568 : 844 });
+      await page.goto('/');
+      await expect(page.locator('.site-shell')).toHaveClass(/site-shell--tools-ready/);
+      const menu = page.getByRole('button', { name: '打开菜单' });
+      await menu.click();
+      const drawer = page.getByRole('dialog', { name: /生活倒影/ });
+      const toggle = drawer.getByRole('button', { name: '暂停环境动效', exact: true });
+      await expect(toggle).toBeInViewport();
+      await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+      const bounds = await toggle.boundingBox();
+      expect(bounds!.height).toBeGreaterThanOrEqual(44);
+      await page.keyboard.press('Tab');
+      await expect(toggle).toBeFocused();
+      await page.keyboard.press('Space');
+      await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+      await expect(drawer).toBeVisible();
+      await expect(page.locator('body')).toHaveCSS('overflow', 'hidden');
+      await expect.poll(() => ambientState(page)).toMatchObject({ paused: true, bodyBefore: 'paused', heroTitle: 'paused' });
+      await expect(drawer.locator('.drawer__spark')).toHaveCount(2);
+      for (const spark of await drawer.locator('.drawer__spark').all()) {
+        await expect(spark).toHaveCSS('animation-play-state', 'paused');
+      }
+      await page.keyboard.press('Escape');
+      await expect(drawer).toHaveCount(0);
+      await expect(menu).toBeFocused();
+      await page.reload();
+      await expect(page.locator('.site-shell')).toHaveClass(/site-shell--tools-ready/);
+      await expect.poll(() => ambientState(page)).toMatchObject({ paused: true, bodyBefore: 'paused' });
+      await page.setViewportSize({ width: 1440, height: 900 });
+      const desktopToggle = page.getByRole('navigation', { name: '主导航', exact: true }).getByRole('button', { name: '暂停环境动效', exact: true });
+      await expect(desktopToggle).toHaveAttribute('aria-pressed', 'true');
+      await desktopToggle.click();
+      await expect(desktopToggle).toHaveAttribute('aria-pressed', 'false');
+      await openSettings(page);
+      await expect(settings(page).getByRole('radio', { name: '播放', exact: true })).toHaveAttribute('aria-checked', 'true');
+      await settings(page).getByRole('radio', { name: '暂停', exact: true }).click();
+      await settings(page).getByRole('button', { name: '关闭设置' }).click();
+      await expect(desktopToggle).toHaveAttribute('aria-pressed', 'true');
+      await desktopToggle.focus();
+      await page.keyboard.press('Enter');
+      await expect.poll(() => ambientState(page)).toMatchObject({ paused: false, bodyBefore: 'running', heroTitle: 'running' });
+      await page.setViewportSize({ width: 320, height: 568 });
+      await menu.click();
+      await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+      expect(errors).toEqual([]);
+    });
+  }
+});
+
 test('article chapter, finale and both resume paths share motion preferences', async ({ page }) => {
   await installProbe(page);
   await page.addInitScript(() => {
@@ -305,11 +377,12 @@ test('article chapter, finale and both resume paths share motion preferences', a
   await page.evaluate(() => { (window as unknown as MotionTestWindow).__motionProbe.scrolls.length = 0; });
   await page.locator('.reading__finale').getByRole('button', { name: '回到顶部 ☝' }).click();
   await expect.poll(lastWindowBehavior).toBe('auto');
-  await page.locator('.reading__toc-compact summary').click();
-  const chapter = page.locator('.reading__toc-compact a').first();
-  const chapterId = (await chapter.getAttribute('href'))!.slice(1);
+  await page.locator('.waypoint summary').click();
+  const chapter = page.locator('.waypoint__chapters a').first();
+  const chapterId = decodeURIComponent((await chapter.getAttribute('href'))!.slice(1));
   await chapter.click();
-  await expect.poll(() => page.evaluate((id) => (window as unknown as MotionTestWindow).__motionProbe.scrolls.filter((entry) => entry.target === id).at(-1)?.behavior, chapterId)).toBe('auto');
+  await expect.poll(() => page.evaluate(() => decodeURIComponent(location.hash))).toBe('#' + chapterId);
+  await expect.poll(() => page.evaluate((id) => document.activeElement?.id === id && getComputedStyle(document.documentElement).scrollBehavior === 'auto', chapterId)).toBe(true);
   await page.evaluate((headingId) => {
     localStorage.setItem('blackstar-reading-trail', JSON.stringify([{ slug: 'nuxt4-seo-checklist', title: 'Nuxt', emoji: '🌙', progress: .4, at: Date.now(), headingId }]));
     history.replaceState(null, '', location.pathname);
@@ -319,14 +392,91 @@ test('article chapter, finale and both resume paths share motion preferences', a
   await expect.poll(() => page.evaluate((id) => (window as unknown as MotionTestWindow).__motionProbe.scrolls.filter((entry) => entry.target === id).at(-1)?.behavior, chapterId)).toBe('auto');
 });
 
+test.describe('ambient pause feedback', () => {
+  test.use({ userAgent: devices['Desktop Chrome'].userAgent, isMobile: false, hasTouch: false, deviceScaleFactor: 1, viewport: { width: 1440, height: 900 }, reducedMotion: 'no-preference' });
+
+  test('ambient pause stops reading decorations and preserves the collection response', async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('blackstar-motion', 'full');
+      localStorage.setItem('blackstar-ambient-motion', 'paused');
+      sessionStorage.setItem('mochi-companion-hidden', '1');
+    });
+    await page.goto('/article/nuxt4-seo-checklist');
+    await expect(page.locator('.site-shell')).toHaveClass(/site-shell--tools-ready/);
+    await page.evaluate(() => window.scrollTo({ top: window.innerHeight, behavior: 'instant' }));
+    for (const selector of ['.reading-progress__star', '.article-comments__spark', '.mochi-companion__whisper-text']) {
+      await expect(page.locator(selector)).toHaveCSS('animation-play-state', 'paused');
+    }
+    // Capture the short response in the same browser turn as the real class
+    // change, so a slow assertion cannot miss the 700ms feedback window.
+    await page.evaluate(() => {
+      const orb = document.querySelector('.mochi-companion__orb')!;
+      const observer = new MutationObserver(() => {
+        if (!orb.classList.contains('is-reacting')) return;
+        const style = getComputedStyle(orb.querySelector('.mochi-companion__orb-inner')!);
+        (window as unknown as { __ambientReaction: unknown }).__ambientReaction = {
+          name: style.animationName, state: style.animationPlayState, iterations: style.animationIterationCount,
+        };
+        observer.disconnect();
+      });
+      observer.observe(orb, { attributes: true, attributeFilter: ['class'] });
+    });
+    await page.getByRole('button', { name: /收进星愿瓶/ }).first().click();
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __ambientReaction?: unknown }).__ambientReaction))
+      .toMatchObject({ name: expect.stringMatching(/^mochi-react(?:-|$)/), state: 'running', iterations: '1' });
+    await expect(page.locator('.mochi-companion__orb')).not.toHaveClass(/is-reacting/);
+    await expect(page.locator('.mochi-companion__orb-inner')).toHaveCSS('animation-play-state', 'paused');
+    await expect(page.locator('.mochi-companion__pip')).toHaveCSS('animation-play-state', 'paused');
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    await openSettings(page);
+    await settings(page).getByRole('radio', { name: '播放', exact: true }).click();
+    await settings(page).getByRole('button', { name: '关闭设置' }).click();
+    await expect(page.locator('.article-comments__spark')).toHaveCSS('animation-play-state', 'running');
+    await expect(page.locator('.mochi-companion__whisper-text')).toHaveCSS('animation-play-state', 'running');
+  });
+
+  test('ambient pause reaches the standalone recovery page and preserves encouragement', async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('blackstar-motion', 'full');
+      localStorage.setItem('blackstar-ambient-motion', 'paused');
+    });
+    const response = await page.goto('/__ambient-pause-missing-page__');
+    expect(response!.status()).toBe(404);
+    const sprite = page.locator('.lost-sprite');
+    const body = sprite.locator('.lost-sprite__body');
+    const encourage = page.getByRole('button', { name: '给小星星一点鼓励', exact: true });
+    await expect(encourage).toBeEnabled();
+    for (const [selector, count] of [['.lost-sprite__body', 1], ['.lost-sprite__eye', 2], ['.lost-sprite__brow', 2], ['.lost-sprite__question', 1], ['.lost-sprite__spark', 2]] as const) {
+      await expect(sprite.locator(selector)).toHaveCount(count);
+      for (const part of await sprite.locator(selector).all()) {
+        await expect(part).toHaveCSS('animation-play-state', 'paused');
+      }
+    }
+    await encourage.click();
+    await expect(body).toHaveCSS('animation-name', /^sprite-cheer(?:-|$)/);
+    await expect(body).toHaveCSS('animation-play-state', 'running');
+    await expect(body).toHaveCSS('animation-iteration-count', '1');
+    await expect(page.getByRole('status')).toContainText('收到鼓励啦');
+    await encourage.click();
+    await expect(body).toHaveCSS('animation-play-state', 'paused');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await encourage.click();
+    await expect(body).toHaveCSS('animation-name', 'none');
+    await expect(page.locator('meta[name=robots]')).toHaveAttribute('content', 'noindex, nofollow');
+  });
+});
+
 test.describe('excerpt highlight ownership', () => {
   test.use({ userAgent: devices['Desktop Chrome'].userAgent, isMobile: false, hasTouch: false, deviceScaleFactor: 1, viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
 
   for (const replaceHighlight of [false, true]) {
     test(`route leave clears its highlight timer and ${replaceHighlight ? 'preserves a replacement' : 'removes its own highlight'}`, async ({ page }) => {
       await installProbe(page, true);
-      await page.addInitScript(() => sessionStorage.setItem('blackstar-excerpt-jump', '纯客户端渲染的 SPA 对爬虫总是多一层不确定'));
+      await page.addInitScript(() => sessionStorage.setItem('blackstar-excerpt-jump', JSON.stringify({ slug: 'nuxt4-seo-checklist', text: '纯客户端渲染的 SPA 对爬虫总是多一层不确定' })));
       await page.goto('/article/nuxt4-seo-checklist');
+      // Permalinks are created by the article's mounted enhancement. The SSR
+      // load event alone does not establish client ownership of its highlight.
+      await page.locator('.reading__body .heading-permalink').first().waitFor({ state: 'attached' });
       const hasHighlight = () => page.evaluate(() => Boolean((CSS as unknown as { highlights: Map<string, unknown> }).highlights.get('excerpt-jump')));
       await expect.poll(hasHighlight).toBe(true);
       await expect.poll(() => page.evaluate(() => (window as unknown as MotionTestWindow).__motionProbe.highlightTimers())).toBe(1);
@@ -337,6 +487,7 @@ test.describe('excerpt highlight ownership', () => {
         });
       }
       const documentId = await page.evaluate(() => (window as unknown as MotionTestWindow).__motionProbe.documentId);
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
       await page.getByRole('navigation', { name: '主导航', exact: true }).getByRole('link', { name: '归档', exact: true }).click();
       await expect(page).toHaveURL((url) => url.pathname === '/archive');
       await expect.poll(() => page.evaluate(() => (window as unknown as MotionTestWindow).__motionProbe.highlightTimers())).toBe(0);

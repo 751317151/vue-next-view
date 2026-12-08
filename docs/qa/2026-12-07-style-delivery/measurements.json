@@ -1,0 +1,918 @@
+{
+  "date": "2026-12-07",
+  "origin": "http://127.0.0.1:8890",
+  "viewport": "390x844 touch Chromium",
+  "limits": "Local Pages Worker, small sequential groups, no simultaneous build/browser suites. Interleaved uses the same buffered document interception for both variants; not a real-user streaming navigation. No LCP, INP or deployed CDN claim.",
+  "groups": {
+    "inline-baseline": {
+      "samples": [
+        {
+          "round": 1,
+          "ready": true,
+          "readyMs": 1275.4000000003725,
+          "dclMs": 601.9000000003725,
+          "fcpMs": 548,
+          "htmlDecodedBytes": 199885,
+          "scriptRequests": 9,
+          "decodedScriptBytes": 372394,
+          "cssRequests": 5,
+          "decodedCssBytes": 183673,
+          "issues": [],
+          "lateStyles": [
+            {
+              "file": "StarToggle.BCepd5WC.css",
+              "startMs": 614.9000000003725,
+              "afterHtmlBodyMs": 493.30000000074506,
+              "ttfbMs": 160,
+              "receiveMs": 138.90000000037253
+            },
+            {
+              "file": "_slug_.Cz3dCZly.css",
+              "startMs": 615.0999999996275,
+              "afterHtmlBodyMs": 493.5,
+              "ttfbMs": 159.90000000037253,
+              "receiveMs": 138.80000000074506
+            },
+            {
+              "file": "default.Cw4ZwjdC.css",
+              "startMs": 1080.9000000003725,
+              "afterHtmlBodyMs": 959.3000000007451,
+              "ttfbMs": 16.90000000037253,
+              "receiveMs": 56.399999998509884
+            }
+          ]
+        },
+        {
+          "round": 2,
+          "ready": true,
+          "readyMs": 988.8999999985099,
+          "dclMs": 539.5,
+          "fcpMs": 496,
+          "htmlDecodedBytes": 199885,
+          "scriptRequests": 9,
+          "decodedScriptBytes": 372394,
+          "cssRequests": 5,
+          "decodedCssBytes": 183673,
+          "issues": [],
+          "lateStyles": [
+            {
+              "file": "StarToggle.BCepd5WC.css",
+              "startMs": 544.7999999988824,
+              "afterHtmlBodyMs": 470.5,
+              "ttfbMs": 160.30000000074506,
+              "receiveMs": 65.09999999962747
+            },
+            {
+              "file": "_slug_.Cz3dCZly.css",
+              "startMs": 544.8999999985099,
+              "afterHtmlBodyMs": 470.59999999962747,
+              "ttfbMs": 202.5,
+              "receiveMs": 52.90000000037253
+            },
+            {
+              "file": "default.Cw4ZwjdC.css",
+              "startMs": 845.5999999996275,
+              "afterHtmlBodyMs": 771.3000000007451,
+              "ttfbMs": 8.400000000372529,
+              "receiveMs": 58.69999999925494
+            }
+          ]
+        },
+        {
+          "round": 3,
+          "ready": true,
+          "readyMs": 889.7999999988824,
+          "dclMs": 549.5,
+          "fcpMs": 496,
+          "htmlDecodedBytes": 199885,
+          "scriptRequests": 9,
+          "decodedScriptBytes": 372394,
+          "cssRequests": 5,
+          "decodedCssBytes": 183673,
+          "issues": [],
+          "lateStyles": [
+            {
+              "file": "StarToggle.BCepd5WC.css",
+              "startMs": 557.5999999996275,
+              "afterHtmlBodyMs": 501.59999999962747,
+              "ttfbMs": 113,
+              "receiveMs": 65.59999999962747
+            },
+            {
+              "file": "_slug_.Cz3dCZly.css",
+              "startMs": 557.8999999985099,
+              "afterHtmlBodyMs": 501.8999999985099,
+              "ttfbMs": 113.09999999962747,
+              "receiveMs": 65.5
+            },
+            {
+              "file": "default.Cw4ZwjdC.css",
+              "startMs": 752.2999999988824,
+              "afterHtmlBodyMs": 696.2999999988824,
+              "ttfbMs": 6.900000000372529,
+              "receiveMs": 47.69999999925494
+            }
+          ]
+        },
+        {
+          "round": 4,
+          "ready": true,
+          "readyMs": 2516.9000000003725,
+          "dclMs": 554.5999999996275,
+          "fcpMs": 500,
+          "htmlDecodedBytes": 199885,
+          "scriptRequests": 9,
+          "decodedScriptBytes": 372394,
+          "cssRequests": 5,
+          "decodedCssBytes": 183673,
+          "issues": [],
+          "lateStyles": [
+            {
+              "file": "StarToggle.BCepd5WC.css",
+              "startMs": 561.4000000003725,
+              "afterHtmlBodyMs": 508.7000000011176,
+              "ttfbMs": 1677.7000000011176,
+              "receiveMs": 77.19999999925494
+            },
+            {
+              "file": "_slug_.Cz3dCZly.css",
+              "startMs": 561.6999999992549,
+              "afterHtmlBodyMs": 509,
+              "ttfbMs": 175.19999999925494,
+              "receiveMs": 1500.5999999996275
+            },
+            {
+              "file": "default.Cw4ZwjdC.css",
+              "startMs": 2333.9000000003725,
+              "afterHtmlBodyMs": 2281.2000000011176,
+              "ttfbMs": 7.900000000372529,
+              "receiveMs": 44.19999999925494
+            }
+          ]
+        },
+        {
+          "round": 5,
+          "ready": true,
+          "readyMs": 1130.9000000003725,
+          "dclMs": 491.40000000037253,
+          "fcpMs": 444,
+          "htmlDecodedBytes": 199885,
+          "scriptRequests": 9,
+          "decodedScriptBytes": 372394,
+          "cssRequests": 5,
+          "decodedCssBytes": 183673,
+          "issues": [],
+          "lateStyles": [
+            {
+              "file": "StarToggle.BCepd5WC.css",
+              "startMs": 497.5,
+              "afterHtmlBodyMs": 428.09999999962747,
+              "ttfbMs": 141.09999999962747,
+              "receiveMs": 163
+            },
+            {
+              "file": "_slug_.Cz3dCZly.css",
+              "startMs": 497.7000000011176,
+              "afterHtmlBodyMs": 428.30000000074506,
+              "ttfbMs": 306.09999999962747,
+              "receiveMs": 119.90000000037253
+            },
+            {
+              "file": "default.Cw4ZwjdC.css",
+              "startMs": 935,
+              "afterHtmlBodyMs": 865.5999999996275,
+              "ttfbMs": 37.19999999925494,
+              "receiveMs": 81.70000000111759
+            }
+          ]
+        },
+        {
+          "round": 6,
+          "ready": true,
+          "readyMs": 846.1999999992549,
+          "dclMs": 499.40000000037253,
+          "fcpMs": 452,
+          "htmlDecodedBytes": 199885,
+          "scriptRequests": 9,
+          "decodedScriptBytes": 372394,
+          "cssRequests": 5,
+          "decodedCssBytes": 183673,
+          "issues": [],
+          "lateStyles": [
+            {
+              "file": "StarToggle.BCepd5WC.css",
+              "startMs": 506.90000000037253,
+              "afterHtmlBodyMs": 437.09999999962747,
+              "ttfbMs": 116.89999999850988,
+              "receiveMs": 53.80000000074506
+            },
+            {
+              "file": "_slug_.Cz3dCZly.css",
+              "startMs": 507.09999999962747,
+              "afterHtmlBodyMs": 437.2999999988824,
+              "ttfbMs": 116.09999999962747,
+              "receiveMs": 86.40000000037253
+            },
+            {
+              "file": "default.Cw4ZwjdC.css",
+              "startMs": 724.8000000007451,
+              "afterHtmlBodyMs": 655,
+              "ttfbMs": 4.5,
+              "receiveMs": 37.90000000037253
+            }
+          ]
+        }
+      ],
+      "medianReadyMs": 1059.8999999994412,
+      "medianDclMs": 544.5,
+      "medianFcpMs": 496
+    },
+    "external": {
+      "samples": [
+        {
+          "round": 1,
+          "ready": true,
+          "readyMs": 1415,
+          "dclMs": 968.6999999992549,
+          "fcpMs": 812,
+          "htmlDecodedBytes": 42816,
+          "scriptRequests": 9,
+          "decodedScriptBytes": 372394,
+          "cssRequests": 5,
+          "decodedCssBytes": 183673,
+          "issues": [],
+          "lateStyles": [
+            {
+              "file": "default.Cw4ZwjdC.css",
+              "startMs": 101.90000000037253,
+              "afterHtmlBodyMs": 1.599999999627471,
+              "ttfbMs": 21.59999999962747,
+              "receiveMs": 253.69999999925494
+            },
+            {
+              "file": "_slug_.Cz3dCZly.css",
+              "startMs": 102.09999999962747,
+              "afterHtmlBodyMs": 1.799999998882413,
+              "ttfbMs": 132.80000000074506,
+              "receiveMs": 285.30000000074506
+            },
+            {
+              "file": "StarToggle.BCepd5WC.css",
+              "startMs": 102.19999999925494,
+              "afterHtmlBodyMs": 1.8999999985098839,
+              "ttfbMs": 134.7000000011176,
+              "receiveMs": 175.19999999925494
+            }
+          ]
+        },
+        {
+          "round": 2,
+          "ready": true,
+          "readyMs": 1024.2000000011176,
+          "dclMs": 785.9000000003725,
+          "fcpMs": 680,
+          "htmlDecodedBytes": 42816,
+          "scriptRequests": 9,
+          "decodedScriptBytes": 372394,
+          "cssRequests": 5,
+          "decodedCssBytes": 183673,
+          "issues": [],
+          "lateStyles": [
+            {
+              "file": "default.Cw4ZwjdC.css",
+              "startMs": 64.59999999962747,
+              "afterHtmlBodyMs": 0.6999999992549419,
+              "ttfbMs": 76.69999999925494,
+              "receiveMs": 116.30000000074506
+            },
+            {
+              "file": "_slug_.Cz3dCZly.css",
+              "startMs": 64.70000000111759,
+              "afterHtmlBodyMs": 0.8000000007450581,
+              "ttfbMs": 79.20000000111759,
+              "receiveMs": 111.39999999850988
+            },
+            {
+              "file": "StarToggle.BCepd5WC.css",
+              "startMs": 64.80000000074506,
+              "afterHtmlBodyMs": 0.900000000372529,
+              "ttfbMs": 222.40000000037253,
+              "receiveMs": 142.90000000037253
+            }
+          ]
+        },
+        {
+          "round": 3,
+          "ready": true,
+          "readyMs": 898.8000000007451,
+          "dclMs": 591.8000000007451,
+          "fcpMs": 516,
+          "htmlDecodedBytes": 42816,
+          "scriptRequests": 9,
+          "decodedScriptBytes": 372394,
+          "cssRequests": 5,
+          "decodedCssBytes": 183673,
+          "issues": [],
+          "lateStyles": [
+            {
+              "file": "default.Cw4ZwjdC.css",
+              "startMs": 34.80000000074506,
+              "afterHtmlBodyMs": 0.8000000007450581,
+              "ttfbMs": 32.29999999888241,
+              "receiveMs": 96.90000000037253
+            },
+            {
+              "file": "_slug_.Cz3dCZly.css",
+              "startMs": 34.80000000074506,
+              "afterHtmlBodyMs": 0.8000000007450581,
+              "ttfbMs": 33.69999999925494,
+              "receiveMs": 95
+            },
+            {
+              "file": "StarToggle.BCepd5WC.css",
+              "startMs": 34.80000000074506,
+              "afterHtmlBodyMs": 0.8000000007450581,
+              "ttfbMs": 33.69999999925494,
+              "receiveMs": 129.19999999925494
+            }
+          ]
+        },
+        {
+          "round": 4,
+          "ready": true,
+          "readyMs": 2296.4000000003725,
+          "dclMs": 2030.5999999996275,
+          "fcpMs": 652,
+          "htmlDecodedBytes": 42816,
+          "scriptRequests": 9,
+          "decodedScriptBytes": 372394,
+          "cssRequests": 5,
+          "decodedCssBytes": 183673,
+          "issues": [],
+          "lateStyles": [
+            {
+              "file": "default.Cw4ZwjdC.css",
+              "startMs": 39.79999999888241,
+              "afterHtmlBodyMs": 0.7999999988824129,
+              "ttfbMs": 70.29999999888241,
+              "receiveMs": 63
+            },
+            {
+              "file": "_slug_.Cz3dCZly.css",
+              "startMs": 39.79999999888241,
+              "afterHtmlBodyMs": 0.7999999988824129,
+              "ttfbMs": 68.29999999888241,
+              "receiveMs": 62.80000000074506
+            },
+            {
+              "file": "StarToggle.BCepd5WC.css",
+              "startMs": 39.79999999888241,
+              "afterHtmlBodyMs": 0.7999999988824129,
+              "ttfbMs": 157.69999999925494,
+              "receiveMs": 187.09999999962747
+            }
+          ]
+        },
+        {
+          "round": 5,
+          "ready": true,
+          "readyMs": 920.3999999985099,
+          "dclMs": 699.5,
+          "fcpMs": 632,
+          "htmlDecodedBytes": 42816,
+          "scriptRequests": 9,
+          "decodedScriptBytes": 372394,
+          "cssRequests": 5,
+          "decodedCssBytes": 183673,
+          "issues": [],
+          "lateStyles": [
+            {
+              "file": "default.Cw4ZwjdC.css",
+              "startMs": 31.399999998509884,
+              "afterHtmlBodyMs": 1.199999999254942,
+              "ttfbMs": 81,
+              "receiveMs": 138.90000000037253
+            },
+            {
+              "file": "_slug_.Cz3dCZly.css",
+              "startMs": 31.399999998509884,
+              "afterHtmlBodyMs": 1.199999999254942,
+              "ttfbMs": 80.30000000074506,
+              "receiveMs": 138.5
+            },
+            {
+              "file": "StarToggle.BCepd5WC.css",
+              "startMs": 31.399999998509884,
+              "afterHtmlBodyMs": 1.199999999254942,
+              "ttfbMs": 217.90000000037253,
+              "receiveMs": 134.19999999925494
+            }
+          ]
+        },
+        {
+          "round": 6,
+          "ready": true,
+          "readyMs": 1590.8999999985099,
+          "dclMs": 1307.5,
+          "fcpMs": 564,
+          "htmlDecodedBytes": 42816,
+          "scriptRequests": 9,
+          "decodedScriptBytes": 372394,
+          "cssRequests": 5,
+          "decodedCssBytes": 183673,
+          "issues": [],
+          "lateStyles": [
+            {
+              "file": "default.Cw4ZwjdC.css",
+              "startMs": 28.699999999254942,
+              "afterHtmlBodyMs": 0.8000000007450581,
+              "ttfbMs": 31.90000000037253,
+              "receiveMs": 63.30000000074506
+            },
+            {
+              "file": "_slug_.Cz3dCZly.css",
+              "startMs": 28.699999999254942,
+              "afterHtmlBodyMs": 0.8000000007450581,
+              "ttfbMs": 30.5,
+              "receiveMs": 62.90000000037253
+            },
+            {
+              "file": "StarToggle.BCepd5WC.css",
+              "startMs": 28.699999999254942,
+              "afterHtmlBodyMs": 0.8000000007450581,
+              "ttfbMs": 125.30000000074506,
+              "receiveMs": 197.89999999850988
+            }
+          ]
+        }
+      ],
+      "medianReadyMs": 1219.6000000005588,
+      "medianDclMs": 877.2999999998137,
+      "medianFcpMs": 642
+    },
+    "preload": {
+      "samples": [
+        {
+          "round": 1,
+          "ready": true,
+          "readyMs": 20051.599999999627,
+          "dclMs": 11001.699999999255,
+          "fcpMs": 7708,
+          "htmlDecodedBytes": 200121,
+          "scriptRequests": 9,
+          "decodedScriptBytes": 372394,
+          "cssRequests": 5,
+          "decodedCssBytes": 183673,
+          "issues": [],
+          "lateStyles": [
+            {
+              "file": "default.Cw4ZwjdC.css",
+              "startMs": 1645,
+              "afterHtmlBodyMs": 39.80000000074506,
+              "ttfbMs": 4275.5999999996275,
+              "receiveMs": 2769.5999999996275
+            },
+            {
+              "file": "StarToggle.BCepd5WC.css",
+              "startMs": 1645.0999999996275,
+              "afterHtmlBodyMs": 39.90000000037253,
+              "ttfbMs": 1996.5999999996275,
+              "receiveMs": 2389.2000000011176
+            },
+            {
+              "file": "_slug_.Cz3dCZly.css",
+              "startMs": 1645.0999999996275,
+              "afterHtmlBodyMs": 39.90000000037253,
+              "ttfbMs": 3832.7999999988824,
+              "receiveMs": 4262.9000000003725
+            }
+          ]
+        },
+        {
+          "round": 2,
+          "ready": true,
+          "readyMs": 15245.89999999851,
+          "dclMs": 6720.5999999996275,
+          "fcpMs": 2404,
+          "htmlDecodedBytes": 200121,
+          "scriptRequests": 9,
+          "decodedScriptBytes": 372394,
+          "cssRequests": 5,
+          "decodedCssBytes": 183673,
+          "issues": [],
+          "lateStyles": [
+            {
+              "file": "default.Cw4ZwjdC.css",
+              "startMs": 1320.2999999988824,
+              "afterHtmlBodyMs": 8.799999998882413,
+              "ttfbMs": 1910.4000000003725,
+              "receiveMs": 2037.4000000003725
+            },
+            {
+              "file": "StarToggle.BCepd5WC.css",
+              "startMs": 1320.3999999985099,
+              "afterHtmlBodyMs": 8.899999998509884,
+              "ttfbMs": 1002.6999999992549,
+              "receiveMs": 1501.5
+            },
+            {
+              "file": "_slug_.Cz3dCZly.css",
+              "startMs": 1320.3999999985099,
+              "afterHtmlBodyMs": 8.899999998509884,
+              "ttfbMs": 1293.5,
+              "receiveMs": 3211.5
+            }
+          ]
+        },
+        {
+          "round": 3,
+          "ready": true,
+          "readyMs": 15969.199999999255,
+          "dclMs": 5527,
+          "fcpMs": 2912,
+          "htmlDecodedBytes": 200121,
+          "scriptRequests": 9,
+          "decodedScriptBytes": 372394,
+          "cssRequests": 5,
+          "decodedCssBytes": 183673,
+          "issues": [],
+          "lateStyles": [
+            {
+              "file": "default.Cw4ZwjdC.css",
+              "startMs": 467,
+              "afterHtmlBodyMs": 10.800000000745058,
+              "ttfbMs": 1362.9000000003725,
+              "receiveMs": 7482.200000001118
+            },
+            {
+              "file": "StarToggle.BCepd5WC.css",
+              "startMs": 467.19999999925494,
+              "afterHtmlBodyMs": 11,
+              "ttfbMs": 798.4000000003725,
+              "receiveMs": 2045.2999999988824
+            },
+            {
+              "file": "_slug_.Cz3dCZly.css",
+              "startMs": 467.19999999925494,
+              "afterHtmlBodyMs": 11,
+              "ttfbMs": 1357,
+              "receiveMs": 5644.5
+            }
+          ]
+        },
+        {
+          "round": 4,
+          "ready": true,
+          "readyMs": 18582.10000000149,
+          "dclMs": 8349.5,
+          "fcpMs": 3356,
+          "htmlDecodedBytes": 200121,
+          "scriptRequests": 9,
+          "decodedScriptBytes": 372394,
+          "cssRequests": 5,
+          "decodedCssBytes": 183673,
+          "issues": [],
+          "lateStyles": [
+            {
+              "file": "default.Cw4ZwjdC.css",
+              "startMs": 1585.300000000745,
+              "afterHtmlBodyMs": 7.5,
+              "ttfbMs": 1629.7000000011176,
+              "receiveMs": 4544.699999999255
+            },
+            {
+              "file": "StarToggle.BCepd5WC.css",
+              "startMs": 1585.4000000003725,
+              "afterHtmlBodyMs": 7.599999999627471,
+              "ttfbMs": 1296.4000000003725,
+              "receiveMs": 3267.800000000745
+            },
+            {
+              "file": "_slug_.Cz3dCZly.css",
+              "startMs": 1585.4000000003725,
+              "afterHtmlBodyMs": 7.599999999627471,
+              "ttfbMs": 1398.699999999255,
+              "receiveMs": 4683.800000000745
+            }
+          ]
+        },
+        {
+          "round": 5,
+          "ready": true,
+          "readyMs": 9907,
+          "dclMs": 5713.699999999255,
+          "fcpMs": 4192,
+          "htmlDecodedBytes": 200121,
+          "scriptRequests": 9,
+          "decodedScriptBytes": 372394,
+          "cssRequests": 5,
+          "decodedCssBytes": 183673,
+          "issues": [],
+          "lateStyles": [
+            {
+              "file": "default.Cw4ZwjdC.css",
+              "startMs": 1646.7999999988824,
+              "afterHtmlBodyMs": 9.5,
+              "ttfbMs": 1880,
+              "receiveMs": 1337.3999999985099
+            },
+            {
+              "file": "_slug_.Cz3dCZly.css",
+              "startMs": 1646.8999999985099,
+              "afterHtmlBodyMs": 9.599999999627471,
+              "ttfbMs": 1279.4000000003725,
+              "receiveMs": 1443.699999999255
+            },
+            {
+              "file": "StarToggle.BCepd5WC.css",
+              "startMs": 1647,
+              "afterHtmlBodyMs": 9.700000001117587,
+              "ttfbMs": 1279.199999999255,
+              "receiveMs": 1443.800000000745
+            }
+          ]
+        },
+        {
+          "round": 6,
+          "ready": true,
+          "readyMs": 3940.5999999996275,
+          "dclMs": 2120.0999999996275,
+          "fcpMs": 1180,
+          "htmlDecodedBytes": 200121,
+          "scriptRequests": 9,
+          "decodedScriptBytes": 372394,
+          "cssRequests": 5,
+          "decodedCssBytes": 183673,
+          "issues": [],
+          "lateStyles": [
+            {
+              "file": "default.Cw4ZwjdC.css",
+              "startMs": 161.7999999988824,
+              "afterHtmlBodyMs": 9.199999999254942,
+              "ttfbMs": 421.90000000037253,
+              "receiveMs": 407.90000000037253
+            },
+            {
+              "file": "_slug_.Cz3dCZly.css",
+              "startMs": 162.09999999962747,
+              "afterHtmlBodyMs": 9.5,
+              "ttfbMs": 834.8000000007451,
+              "receiveMs": 680
+            },
+            {
+              "file": "StarToggle.BCepd5WC.css",
+              "startMs": 162.19999999925494,
+              "afterHtmlBodyMs": 9.599999999627471,
+              "ttfbMs": 834.5999999996275,
+              "receiveMs": 680
+            }
+          ]
+        }
+      ],
+      "medianReadyMs": 15607.549999998882,
+      "medianDclMs": 6217.149999999441,
+      "medianFcpMs": 3134
+    },
+    "interleaved": {
+      "samples": [
+        {
+          "round": 1,
+          "preloadEnabled": false,
+          "ready": true,
+          "readyMs": 11498.599999999627,
+          "dclMs": 5258.0999999996275,
+          "fcpMs": 3316,
+          "htmlDecodedBytes": 199885,
+          "scriptRequests": 9,
+          "decodedScriptBytes": 372394,
+          "cssRequests": 5,
+          "decodedCssBytes": 183673,
+          "issues": [],
+          "lateStyles": [
+            {
+              "file": "StarToggle.BCepd5WC.css",
+              "startMs": 5286.0999999996275,
+              "afterHtmlBodyMs": 4754.39999999851,
+              "ttfbMs": 1977,
+              "receiveMs": 1549
+            },
+            {
+              "file": "_slug_.Cz3dCZly.css",
+              "startMs": 5286.5999999996275,
+              "afterHtmlBodyMs": 4754.89999999851,
+              "ttfbMs": 1977.699999999255,
+              "receiveMs": 1548.0999999996275
+            },
+            {
+              "file": "default.Cw4ZwjdC.css",
+              "startMs": 10190.099999999627,
+              "afterHtmlBodyMs": 9658.39999999851,
+              "ttfbMs": 232.90000000037253,
+              "receiveMs": 913.2999999988824
+            }
+          ]
+        },
+        {
+          "round": 2,
+          "preloadEnabled": true,
+          "ready": true,
+          "readyMs": 9941.200000001118,
+          "dclMs": 6233.9000000003725,
+          "fcpMs": 2392,
+          "htmlDecodedBytes": 200121,
+          "scriptRequests": 9,
+          "decodedScriptBytes": 372394,
+          "cssRequests": 5,
+          "decodedCssBytes": 183673,
+          "issues": [],
+          "lateStyles": [
+            {
+              "file": "default.Cw4ZwjdC.css",
+              "startMs": 1034.7000000011176,
+              "afterHtmlBodyMs": 9.600000001490116,
+              "ttfbMs": 1327.699999999255,
+              "receiveMs": 4601.9000000003725
+            },
+            {
+              "file": "StarToggle.BCepd5WC.css",
+              "startMs": 1034.800000000745,
+              "afterHtmlBodyMs": 9.700000001117587,
+              "ttfbMs": 390.09999999962747,
+              "receiveMs": 3844.5999999996275
+            },
+            {
+              "file": "_slug_.Cz3dCZly.css",
+              "startMs": 1034.800000000745,
+              "afterHtmlBodyMs": 9.700000001117587,
+              "ttfbMs": 788.8000000007451,
+              "receiveMs": 4601.9000000003725
+            }
+          ]
+        },
+        {
+          "round": 3,
+          "preloadEnabled": true,
+          "ready": true,
+          "readyMs": 5417.700000001118,
+          "dclMs": 2898.800000000745,
+          "fcpMs": 2144,
+          "htmlDecodedBytes": 200121,
+          "scriptRequests": 9,
+          "decodedScriptBytes": 372394,
+          "cssRequests": 5,
+          "decodedCssBytes": 183673,
+          "issues": [],
+          "lateStyles": [
+            {
+              "file": "default.Cw4ZwjdC.css",
+              "startMs": 826.9000000003725,
+              "afterHtmlBodyMs": 6.900000000372529,
+              "ttfbMs": 929,
+              "receiveMs": 168.30000000074506
+            },
+            {
+              "file": "_slug_.Cz3dCZly.css",
+              "startMs": 827.0999999996275,
+              "afterHtmlBodyMs": 7.099999999627471,
+              "ttfbMs": 679.7999999988824,
+              "receiveMs": 547.5
+            },
+            {
+              "file": "StarToggle.BCepd5WC.css",
+              "startMs": 827.0999999996275,
+              "afterHtmlBodyMs": 7.099999999627471,
+              "ttfbMs": 679.5,
+              "receiveMs": 548.7000000011176
+            }
+          ]
+        },
+        {
+          "round": 4,
+          "preloadEnabled": false,
+          "ready": true,
+          "readyMs": 3078.10000000149,
+          "dclMs": 1634.800000000745,
+          "fcpMs": 1284,
+          "htmlDecodedBytes": 199885,
+          "scriptRequests": 9,
+          "decodedScriptBytes": 372394,
+          "cssRequests": 5,
+          "decodedCssBytes": 183673,
+          "issues": [],
+          "lateStyles": [
+            {
+              "file": "StarToggle.BCepd5WC.css",
+              "startMs": 1639.5,
+              "afterHtmlBodyMs": 1343.8999999985099,
+              "ttfbMs": 497.8999999985099,
+              "receiveMs": 282.90000000037253
+            },
+            {
+              "file": "_slug_.Cz3dCZly.css",
+              "startMs": 1639.7000000011176,
+              "afterHtmlBodyMs": 1344.0999999996275,
+              "ttfbMs": 290.5,
+              "receiveMs": 419.69999999925494
+            },
+            {
+              "file": "default.Cw4ZwjdC.css",
+              "startMs": 2794,
+              "afterHtmlBodyMs": 2498.39999999851,
+              "ttfbMs": 5.099999999627471,
+              "receiveMs": 203.5
+            }
+          ]
+        },
+        {
+          "round": 5,
+          "preloadEnabled": false,
+          "ready": true,
+          "readyMs": 3400.2999999988824,
+          "dclMs": 2398.199999999255,
+          "fcpMs": 1396,
+          "htmlDecodedBytes": 199885,
+          "scriptRequests": 9,
+          "decodedScriptBytes": 372394,
+          "cssRequests": 5,
+          "decodedCssBytes": 183673,
+          "issues": [],
+          "lateStyles": [
+            {
+              "file": "StarToggle.BCepd5WC.css",
+              "startMs": 2404.5,
+              "afterHtmlBodyMs": 2152.10000000149,
+              "ttfbMs": 251.5,
+              "receiveMs": 188.90000000037253
+            },
+            {
+              "file": "_slug_.Cz3dCZly.css",
+              "startMs": 2404.699999999255,
+              "afterHtmlBodyMs": 2152.300000000745,
+              "ttfbMs": 543.4000000003725,
+              "receiveMs": 122.80000000074506
+            },
+            {
+              "file": "default.Cw4ZwjdC.css",
+              "startMs": 3170.0999999996275,
+              "afterHtmlBodyMs": 2917.7000000011176,
+              "ttfbMs": 6.599999999627471,
+              "receiveMs": 131.09999999962747
+            }
+          ]
+        },
+        {
+          "round": 6,
+          "preloadEnabled": true,
+          "ready": true,
+          "readyMs": 2017.2000000011176,
+          "dclMs": 975.1000000014901,
+          "fcpMs": 576,
+          "htmlDecodedBytes": 200121,
+          "scriptRequests": 9,
+          "decodedScriptBytes": 372394,
+          "cssRequests": 5,
+          "decodedCssBytes": 183673,
+          "issues": [],
+          "lateStyles": [
+            {
+              "file": "default.Cw4ZwjdC.css",
+              "startMs": 98.40000000037253,
+              "afterHtmlBodyMs": 7.699999999254942,
+              "ttfbMs": 252.7999999988824,
+              "receiveMs": 389.5
+            },
+            {
+              "file": "StarToggle.BCepd5WC.css",
+              "startMs": 98.40000000037253,
+              "afterHtmlBodyMs": 7.699999999254942,
+              "ttfbMs": 454.19999999925494,
+              "receiveMs": 143.10000000149012
+            },
+            {
+              "file": "_slug_.Cz3dCZly.css",
+              "startMs": 98.40000000037253,
+              "afterHtmlBodyMs": 7.699999999254942,
+              "ttfbMs": 577.7000000011176,
+              "receiveMs": 198.90000000037253
+            }
+          ]
+        }
+      ],
+      "medianReadyMs": 4409,
+      "medianDclMs": 2648.5,
+      "medianFcpMs": 1770,
+      "byHint": {
+        "false": {
+          "medianReadyMs": 3400.2999999988824,
+          "medianDclMs": 2398.199999999255,
+          "medianFcpMs": 1396
+        },
+        "true": {
+          "medianReadyMs": 5417.700000001118,
+          "medianDclMs": 2898.800000000745,
+          "medianFcpMs": 2144
+        }
+      }
+    }
+  }
+}

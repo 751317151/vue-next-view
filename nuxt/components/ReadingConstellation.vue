@@ -92,6 +92,7 @@
 
 <script setup lang="ts">
 import type { ReadingTrailItem } from '../composables/useReadingTrail';
+import { isReadingFinished, readingPercent } from '../../src/utils/reading-progress';
 
 const props = defineProps<{ items: ReadingTrailItem[] }>();
 
@@ -121,7 +122,7 @@ const seeded = (seed: number) => {
   };
 };
 
-const percentOf = (progress: number) => Math.min(100, Math.max(1, Math.round(progress * 100)));
+const percentOf = readingPercent;
 
 const groups = computed(() => {
   const map = new Map<string, ReadingTrailItem[]>();
@@ -175,7 +176,7 @@ const clusters = computed(() => {
         title: item.title,
         category: label,
         percent: percentOf(item.progress),
-        finished: item.progress >= 0.995,
+        finished: isReadingFinished(item.progress),
         x,
         y,
         size: (0.86 + Math.min(1, item.progress) * 0.8).toFixed(2),
@@ -193,7 +194,7 @@ const stars = computed(() => clusters.value.flatMap((cluster) => cluster.stars))
 
 const subtitle = computed(() => {
   if (!props.items.length) return '读过的每一篇，都会在夜空里点亮一颗星。';
-  const finished = props.items.filter((item) => item.progress >= 0.995).length;
+  const finished = props.items.filter((item) => isReadingFinished(item.progress)).length;
   if (finished === props.items.length) return '你把这一整片夜空都读完了，真了不起。';
   return `按分类聚成星座，按阅读顺序连成星轨；已读完 ${finished} 篇。`;
 });

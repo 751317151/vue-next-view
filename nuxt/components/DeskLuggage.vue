@@ -55,9 +55,13 @@ const storageAdvice = computed(() => storageProblem.value === 'changed'
   ? '另一处书桌有了新变化，已暂停本页保存与导入。请先下载当前会话备份，再刷新页面，重新打开备份合并。'
   : '暂时无法确认原有的书桌，已暂停保存与导入。请先下载本次会话中可见的记录，再检查浏览器存储权限并刷新页面。');
 
-function onStorage(event: StorageEvent) {
-  if (event.key === null || ['blackstar-reading-trail', 'blackstar-star-jar', 'blackstar-excerpts'].includes(event.key)) inspectStorage();
-}
+// The app-level receiver reconciles clean drawers before this guard renders.
+// Keep failures and live import previews reactive without a second event listener.
+watch(() => [trail.items.value, jar.stars.value, excerpts.items.value,
+  trail.persisted.value, jar.persisted.value, excerpts.persisted.value,
+  trail.syncIssue.value, jar.syncIssue.value, excerpts.syncIssue.value], () => {
+  if (mounted) inspectStorage();
+});
 
 function resetFile() {
   fileRequest++;
@@ -175,19 +179,17 @@ onMounted(() => {
   jar.hydrate();
   excerpts.hydrate();
   inspectStorage();
-  window.addEventListener('storage', onStorage);
 });
 onBeforeUnmount(() => {
   mounted = false;
   fileRequest++;
-  window.removeEventListener('storage', onStorage);
   for (const [url, timer] of downloads) { window.clearTimeout(timer); URL.revokeObjectURL(url); }
   downloads.clear();
 });
 </script>
 
 <template>
-  <section class="desk-luggage" aria-label="书桌行李箱">
+  <section id="desk-luggage" class="desk-luggage" aria-label="书桌行李箱" tabindex="-1">
     <details ref="panel" class="desk-luggage__case" @toggle="onToggle">
       <summary class="desk-luggage__summary">
         <svg class="desk-luggage__drawing" viewBox="0 0 80 76" fill="none" aria-hidden="true">
@@ -241,7 +243,8 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.desk-luggage { margin: 1rem 0 1.4rem; color: var(--bs-ink); }
+.desk-luggage { margin: 1rem 0 1.4rem; color: var(--bs-ink); scroll-margin-top: 7rem; }
+.desk-luggage:focus-visible { outline: 2px solid var(--bs-link-strong); outline-offset: 4px; border-radius: 1.25rem; }
 .desk-luggage__case { border: 1px dashed var(--bs-border-accent); border-radius: 1.25rem; background: var(--bs-paper-strong); }
 .desk-luggage__summary { display: flex; align-items: center; gap: .7rem; padding: .65rem 1rem; border-radius: 1.25rem; list-style: none; cursor: pointer; transition: background var(--bs-dur-quick) ease; }
 .desk-luggage__summary::-webkit-details-marker { display: none; }

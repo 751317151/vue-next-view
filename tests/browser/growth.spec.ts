@@ -14,7 +14,7 @@ interface GrowthProfile {
 }
 
 const area = (page: Page) => page.locator('.about__growth');
-const retry = (page: Page) => area(page).getByRole('button');
+const retry = (page: Page) => area(page).locator('.growth-receipt__retry');
 const receipt = (page: Page) => page.locator('#growth-status');
 const errorsByPage = new WeakMap<Page, string[]>();
 const mixed: PublicGrowthSnapshot = {
@@ -36,6 +36,7 @@ test.afterEach(async ({ page }) => { expect(errorsByPage.get(page) || []).toEqua
 const setup = async (page: Page, dark = false, fullMotion = false) => {
   await page.emulateMedia({ colorScheme: dark ? 'dark' : 'light', reducedMotion: fullMotion ? 'no-preference' : 'reduce' });
   await page.addInitScript(({ dark, fullMotion }) => {
+    if (window.top !== window) return;
     localStorage.setItem('blackstar-theme', dark ? 'dark' : 'light');
     localStorage.setItem('blackstar-motion', fullMotion ? 'full' : 'reduced');
     sessionStorage.setItem('mochi-companion-hidden', '1');

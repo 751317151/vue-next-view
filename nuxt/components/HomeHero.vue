@@ -2,15 +2,16 @@
   <section
     ref="heroEl"
     class="home-hero"
+    :class="{ 'home-hero--has-letter': latestArticle, 'is-running': running }"
     aria-label="欢迎来到 BlackStar 的博客"
     @pointerenter="onPointerEnter"
     @pointermove.passive="onPointerMove"
     @pointerleave="onPointerLeave"
   >
     <div
+      ref="backgroundEl"
       class="home-hero__bg"
       :class="{ 'is-tracking': pointerTracking }"
-      :style="{ '--progress': progress, '--hero-shift': heroShift }"
       aria-hidden="true"
     >
       <!-- Keep the middle image beneath both side layers. Pointer position
@@ -20,7 +21,7 @@
         v-for="(image, index) in HERO_IMAGES"
         :key="image"
         class="home-hero__bg-layer"
-        :class="`home-hero__bg-layer--${index + 1}`"
+        :class="[`home-hero__bg-layer--${index + 1}`, { 'is-loaded': loadedScenes.includes(index) }]"
         :style="{ '--hero-image': `url('${image}')` }"
       ></span>
       <span class="home-hero__bg-tint" aria-hidden="true"></span>
@@ -28,16 +29,20 @@
       <span class="home-hero__blend"></span>
     </div>
 
+    <div class="home-hero__stage">
     <div class="home-hero__content">
-      <span class="home-hero__avatar">
-        <img src="/luffy.jpg" alt="" width="84" height="84" fetchpriority="high" />
-        <i class="home-hero__avatar-orbit" aria-hidden="true"></i>
-        <b class="home-hero__avatar-spark" aria-hidden="true">✦</b>
-      </span>
+      <p class="home-hero__eyebrow"><span aria-hidden="true">✦</span> A PERSONAL OBSERVATORY</p>
       <h1 class="home-hero__title">
         <span class="home-hero__title-text">{{ siteConfig.author }}</span>
       </h1>
-      <p class="home-hero__role">前端工程师 · 夜猫子写作者</p>
+      <p class="home-hero__manifesto">把日常写进宇宙。<span>也把宇宙，藏进日常。</span></p>
+      <div class="home-hero__identity">
+        <span class="home-hero__avatar">
+          <img src="/luffy.jpg" alt="" width="44" height="44" fetchpriority="high" />
+          <i class="home-hero__avatar-orbit" aria-hidden="true"></i>
+        </span>
+        <p class="home-hero__role">前端工程师 · 夜猫子写作者<small>技术 / 生活 / 偶尔脱离轨道</small></p>
+      </div>
       <div class="home-hero__hitokoto" :class="{ 'is-ready': hitokotoShown }">
         <p class="home-hero__hitokoto-text" aria-live="polite" aria-atomic="true" :aria-busy="hitokotoLoading">
           {{ typedHitokoto }}<span v-if="hitokotoFrom" class="home-hero__hitokoto-from"> ——「{{ hitokotoFrom }}」</span>
@@ -46,16 +51,27 @@
           type="button"
           class="home-hero__hitokoto-refresh"
           aria-label="换一句一言"
+          :disabled="hitokotoLoading || !ready"
           :class="{ 'is-busy': hitokotoLoading }"
           @click="refreshHitokoto"
         >
           <span aria-hidden="true">↻</span>
         </button>
       </div>
+      <HomeLatestLetter v-if="latestArticle" :article="latestArticle" />
+      <div class="home-hero__scene-bar">
+        <span class="home-hero__scene-label">换一幕风景</span>
+        <div class="home-hero__scenes" role="group" aria-label="首屏风景">
+          <button v-for="scene in scenes" :key="scene.index" type="button" class="home-hero__scene" :aria-label="`风景：${scene.name}`" :aria-pressed="(manualScene ?? 1) === scene.index" :disabled="!ready" @click="selectScene(scene.index)"><i aria-hidden="true"></i>{{ scene.name }}</button>
+        </div>
+        <button v-if="manualScene !== null && pointerAvailable && !motionReduced" type="button" class="home-hero__resume" aria-label="恢复鼠标漫游" @click="resumePointer">⤺ <span>鼠标漫游</span></button>
+      </div>
+    </div>
+    <HomeSkyPortal />
     </div>
 
     <button class="home-hero__scroll" type="button" aria-label="向下滚动，开始阅读" @click="scrollToContent">
-      <span aria-hidden="true">▾</span>
+      <span class="home-hero__scroll-label">翻开下一页</span><span aria-hidden="true">↓</span>
     </button>
   </section>
 </template>
@@ -64,6 +80,9 @@
 import type { Ref } from 'vue';
 import { siteConfig } from '../../src/config/site';
 import { onReducedMotionChange, prefersReducedMotion } from '../utils/motion';
+import type { PublicArticleListItem } from '../types/public';
+
+defineProps<{ latestArticle?: PublicArticleListItem }>();
 
 interface Quote {
   text: string;
@@ -81,6 +100,20 @@ const FALLBACK_HITOKOTO = [
 ];
 
 const heroEl = ref<HTMLElement | null>(null);
+const backgroundEl = ref<HTMLElement | null>(null);
+const { ambientMotion } = useAppearance();
+const ready = ref(false);
+const onScreen = ref(false);
+const foreground = ref(true);
+const motionReduced = ref(false);
+const pointerAvailable = ref(false);
+const running = computed(() =>
+  onScreen.value && foreground.value && !motionReduced.value && ambientMotion.value !== 'paused',
+);
+const scenes = [{ index: 1, name: '同途' }, { index: 0, name: '远行' }, { index: 2, name: '飞雪' }];
+const manualScene = ref<number | null>(null);
+const loadedScenes = ref<number[]>([]);
+let visibilityObserver: IntersectionObserver | undefined;
 const initialQuote = FALLBACK_HITOKOTO[0]!;
 const hitokotoShown = ref(true);
 const hitokotoLoading = ref(false);
@@ -185,8 +218,6 @@ const refreshHitokoto = async () => {
  * 鼠标“从屏幕外落到左侧/右侧”时，第一帧本身不是移动。画面必须先停在中间图，
  * 等指针相对进入点产生一小段横向位移后，才沿着方向和距离逐渐揭开侧图。
  */
-const progress = ref(0.5);
-const heroShift = ref(0);
 const pointerTracking = ref(false);
 const MOVE_THRESHOLD = 4;
 const POINTER_REVEAL_QUERY = '(any-hover: hover) and (any-pointer: fine)';
@@ -196,19 +227,22 @@ let pointerEntryY = 0;
 let pointerArmed = false;
 let pointerFrame = 0;
 let pendingShift = 0;
-
-const setProgress = (value: number) => {
-  // Clamp so a fast flick cannot overshoot the ends of the ramp.
-  progress.value = Math.min(1, Math.max(0, value));
-};
+let pendingY = 0;
 
 const applyShift = (shift: number) => {
-  heroShift.value = shift;
-  setProgress(0.5 + shift / 2);
+  // Frame updates touch only CSS variables, without rerendering the quote,
+  // article link or navigation. There is no continuously running JS loop.
+  backgroundEl.value?.style.setProperty('--hero-shift', String(shift));
+  backgroundEl.value?.style.setProperty('--progress', String(.5 + shift / 2));
 };
+const restingShift = () => manualScene.value === 0 ? -1 : manualScene.value === 2 ? 1 : 0;
+const interactiveTarget = (event: PointerEvent) =>
+  event.target instanceof Element && Boolean(event.target.closest('a,button,nav'));
+const canTrack = (event: PointerEvent) =>
+  event.pointerType !== 'touch' && pointerAvailable.value && running.value && manualScene.value === null;
 
 const onPointerEnter = (event: PointerEvent) => {
-  if (event.pointerType === 'touch' || !pointerMedia?.matches || prefersReducedMotion()) return;
+  if (!canTrack(event)) return;
   // 从页面外/导航栏进入时，以进入点为本次手势原点；此时绝不按绝对横坐标换图。
   pointerEntryX = event.clientX;
   pointerEntryY = event.clientY;
@@ -218,7 +252,8 @@ const onPointerEnter = (event: PointerEvent) => {
 };
 
 const onPointerMove = (event: PointerEvent) => {
-  if (event.pointerType === 'touch' || !pointerMedia?.matches || prefersReducedMotion()) return;
+  if (!canTrack(event)) return;
+  if (interactiveTarget(event)) { onPointerLeave(); return; }
   const distanceX = event.clientX - pointerEntryX;
   const distanceY = event.clientY - pointerEntryY;
   if (!pointerArmed) {
@@ -232,6 +267,7 @@ const onPointerMove = (event: PointerEvent) => {
   const next = Math.min(1, Math.max(-1, distanceX / travel));
   pointerTracking.value = true;
   pendingShift = next;
+  pendingY = Math.min(1, Math.max(-1, distanceY / 360));
   // Coalesce pointer updates to one style write per frame. Writing a reactive
   // value on every raw pointermove forces Vue to patch three full-screen
   // layers dozens of times per second, which is what made the hero feel sticky
@@ -239,6 +275,8 @@ const onPointerMove = (event: PointerEvent) => {
   if (pointerFrame) return;
   pointerFrame = window.requestAnimationFrame(() => {
     applyShift(pendingShift);
+    heroEl.value?.style.setProperty('--scene-x', `${pendingShift * 6}px`);
+    heroEl.value?.style.setProperty('--scene-y', `${pendingY * 4}px`);
     pointerFrame = 0;
   });
 };
@@ -251,18 +289,32 @@ const onPointerLeave = () => {
     window.cancelAnimationFrame(pointerFrame);
     pointerFrame = 0;
   }
-  applyShift(0);
+  applyShift(restingShift());
+  heroEl.value?.style.setProperty('--scene-x', '0px');
+  heroEl.value?.style.setProperty('--scene-y', '0px');
 };
 
 const onPointerCapabilityChange = () => {
-  if (!pointerMedia?.matches) onPointerLeave();
+  pointerAvailable.value = Boolean(pointerMedia?.matches);
+  if (!pointerAvailable.value) onPointerLeave();
 };
+const selectScene = (index: number) => {
+  // Keep deliberately loaded artwork in place while its opacity fades out.
+  // Removing background-image at selection time would snap back on touch.
+  if (!loadedScenes.value.includes(index)) loadedScenes.value.push(index);
+  manualScene.value = index;
+  onPointerLeave();
+};
+const resumePointer = () => { manualScene.value = null; onPointerLeave(); };
+const onVisibilityChange = () => { foreground.value = !document.hidden; if (!foreground.value) onPointerLeave(); };
+watch(running, (active) => { if (!active) onPointerLeave(); });
 
 const scrollToContent = () => {
   document.getElementById('home-body')?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
 };
 
 const applyMotionPreference = (reduced: boolean) => {
+  motionReduced.value = reduced;
   if (reduced) {
     onPointerLeave();
     quoteAnimation?.abort();
@@ -273,8 +325,21 @@ const applyMotionPreference = (reduced: boolean) => {
 onMounted(() => {
   pointerMedia = window.matchMedia(POINTER_REVEAL_QUERY);
   pointerMedia.addEventListener('change', onPointerCapabilityChange);
+  onPointerCapabilityChange();
   stopWatchingMotion = onReducedMotionChange(applyMotionPreference);
   applyMotionPreference(prefersReducedMotion());
+  document.addEventListener('visibilitychange', onVisibilityChange);
+  onVisibilityChange();
+  if (heroEl.value) {
+    if ('IntersectionObserver' in window) {
+      visibilityObserver = new IntersectionObserver(([entry]) => {
+        onScreen.value = Boolean(entry?.isIntersecting);
+        if (!onScreen.value) onPointerLeave();
+      }, { threshold: .01 });
+      visibilityObserver.observe(heroEl.value);
+    } else onScreen.value = true;
+  }
+  ready.value = true;
   // The first quote is complete in SSR. Fetching the remote service here made
   // the hero wait for a slow API and typed text grow into a late LCP candidate.
   // Remote quotes now load only after the visitor explicitly asks for another.
@@ -282,6 +347,8 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   pointerMedia?.removeEventListener('change', onPointerCapabilityChange);
+  visibilityObserver?.disconnect();
+  document.removeEventListener('visibilitychange', onVisibilityChange);
   stopWatchingMotion?.();
   quoteAnimation?.abort();
   quoteRequest?.abort();
@@ -291,236 +358,109 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.home-hero {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 100vw;
-  /* Fill the first screen edge to edge. svh (not dvh) keeps the height stable
-     while mobile browser chrome collapses, so scrolling does not resize the
-     hero on every frame. */
-  height: 100svh;
-  min-height: 30rem;
-  margin-inline: calc(50% - 50vw);
-  overflow: hidden;
-}
 
-/* The middle is the resting plate; each side slides in from its own edge.
-   A stationary pointer keeps the exact same blend and position. */
-.home-hero__bg {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  --progress: 0.5;
-  --left-reveal: clamp(0, (0.5 - var(--progress)) * 2, 1);
-  --right-reveal: clamp(0, (var(--progress) - 0.5) * 2, 1);
-  --hero-shift: 0;
-  --hero-travel: clamp(32px, 5vw, 72px);
-}
-
-.home-hero__bg-layer {
-  position: absolute;
-  /* Overscan keeps the viewport covered throughout the horizontal travel. */
-  inset: 0 calc(-1 * var(--hero-travel));
-  z-index: 1;
-  background-position: center;
-  background-size: cover;
-  will-change: transform;
-  transform: translateZ(0);
-  transition: opacity var(--bs-dur-mid) var(--bs-ease-glide), transform var(--bs-dur-mid) var(--bs-ease-glide);
-}
-
-.home-hero__bg.is-tracking .home-hero__bg-layer {
-  transition: none;
-}
-
-.home-hero__bg-layer--1 {
-  opacity: var(--left-reveal);
-  transform: translateX(calc((var(--left-reveal) - 1) * var(--hero-travel)));
-}
-
-.home-hero__bg-layer--2 {
-  background-image: var(--hero-image);
-  z-index: 0;
-  opacity: 1;
-  /* 中间图也吃同一份位移：向左偏时向左轻移，向右偏时向右轻移。 */
-  transform: translateX(calc(var(--hero-shift) * var(--hero-travel) * -.64));
-}
-
-.home-hero__bg-layer--3 {
-  opacity: var(--right-reveal);
-  transform: translateX(calc((1 - var(--right-reveal)) * var(--hero-travel)));
-}
-
-/* A URL stored in a custom property is fetched only when a background uses
-   it. Touch and reduced-motion visits keep the centre artwork without
-   downloading two side illustrations they cannot reveal. Match the pointer
-   handlers above so a hybrid device can still use its connected mouse. */
+.home-hero { position: relative; display: grid; place-items: center; width: 100vw; height: 100svh; min-height: 48rem; box-sizing: border-box; padding: 7.5rem 0 6rem; margin-inline: calc(50% - 50vw); overflow: hidden; isolation: isolate; --scene-x: 0px; --scene-y: 0px; }
+.home-hero::after { position: absolute; inset: 7.4rem 2rem 4.5rem; z-index: 0; border-inline: 1px solid rgba(255,241,223,.22); content: ''; pointer-events: none; mask-image: linear-gradient(transparent, #000 18%, #000 78%, transparent); }
+.home-hero__bg { position: absolute; inset: 0; z-index: -1; --progress: .5; --left-reveal: clamp(0,(.5 - var(--progress)) * 2,1); --right-reveal: clamp(0,(var(--progress) - .5) * 2,1); --hero-shift: 0; --hero-travel: clamp(32px,5vw,72px); }
+.home-hero__bg-layer { position: absolute; inset: 0 calc(-1 * var(--hero-travel)); z-index: 1; background-position: center; background-size: cover; transform: translateZ(0); transition: opacity 480ms var(--bs-ease-glide), transform 480ms var(--bs-ease-glide); }
+.home-hero__bg.is-tracking .home-hero__bg-layer { transition: none; }
+.home-hero__bg-layer--1 { opacity: var(--left-reveal); transform: translateX(calc((var(--left-reveal) - 1) * var(--hero-travel))); }
+.home-hero__bg-layer--2 { z-index: 0; background-image: var(--hero-image); opacity: 1; transform: translateX(calc(var(--hero-shift) * var(--hero-travel) * -.64)); }
+.home-hero__bg-layer--3 { opacity: var(--right-reveal); transform: translateX(calc((1 - var(--right-reveal)) * var(--hero-travel))); }
+/* Side images remain opt-in on touch and gentle-motion visits. A deliberate
+   scene choice can reveal them without enabling pointer-driven movement. */
+.home-hero__bg-layer.is-loaded { background-image: var(--hero-image); }
 @media (any-hover: hover) and (any-pointer: fine) and (prefers-reduced-motion: no-preference) {
   html:not(.bs-reduced-motion) .home-hero__bg-layer--1,
-  html:not(.bs-reduced-motion) .home-hero__bg-layer--3 {
-    background-image: var(--hero-image);
-  }
+  html:not(.bs-reduced-motion) .home-hero__bg-layer--3 { background-image: var(--hero-image); }
 }
-
-.home-hero__bg-tint,
-.home-hero__veil,
-.home-hero__blend {
-  z-index: 2;
-}
-
-/* Per-image colour wash that keeps the palette shifting as the art changes. */
-.home-hero__bg-tint {
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(circle at 18% 22%, rgba(255, 143, 179, .3), transparent 46%),
-    radial-gradient(circle at 82% 74%, rgba(185, 167, 255, .28), transparent 48%),
-    linear-gradient(120deg, rgba(158, 230, 208, .18), rgba(255, 228, 138, .16));
-  mix-blend-mode: soft-light;
-  pointer-events: none;
-  animation: hero-tint-drift 18s ease-in-out infinite;
-}
-
-/* Animate opacity only: scaling a blend-mode layer repaints the whole hero,
-   including all three photographs, and showed up as scroll jank. */
-@keyframes hero-tint-drift {
-  0%, 100% { opacity: .7; }
-  50% { opacity: .95; }
-}
-
-.home-hero__veil { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(37, 28, 54, .5), rgba(37, 28, 54, .16) 38%, rgba(37, 28, 54, .52)); }
-/* 渐变收口用主题 token，浅色/星空色随 bs-dark 一起切换。 */
-.home-hero__blend { position: absolute; inset: auto 0 0; height: 8.5rem; background: linear-gradient(180deg, transparent, var(--bs-blend-fade) 76%, var(--bs-page-bottom)); }
-
-.home-hero__content { position: relative; z-index: 1; display: grid; justify-items: center; gap: .45rem; padding: 2rem 1.2rem; color: #fffaf5; text-align: center; }
-/* 大图铺满后画面里有大片高明度区域，仅靠渐变遮罩文字会发灰。
-   在内容后面垫一层柔和的暗色晕影，保持插画完整，又让字始终读得清。 */
-.home-hero__content::before {
-  position: absolute;
-  inset: -2.5rem -3rem;
-  z-index: -1;
-  border-radius: 50%;
-  background: radial-gradient(ellipse at center, rgba(29, 21, 44, .62), rgba(29, 21, 44, .3) 52%, transparent 74%);
-  filter: blur(10px);
-  content: "";
-  pointer-events: none;
-}
-
-/* A small portrait anchored above the wordmark: the illustration carries the
-   scene, the avatar makes it feel like a person's corner of the web. */
-.home-hero__avatar {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 4.4rem;
-  height: 4.4rem;
-  margin-bottom: .15rem;
-  border: 2px solid rgba(255, 250, 245, .9);
-  border-radius: 50%;
-  background: rgba(43, 32, 62, .4);
-  box-shadow: 0 10px 30px rgba(24, 16, 38, .45), 0 0 0 4px rgba(255, 250, 245, .18);
-}
-.home-hero__avatar img {
-  width: 100%;
-  height: 100%;
-  border-radius: 50%;
-  object-fit: cover;
-}
-.home-hero__avatar-orbit {
-  position: absolute;
-  inset: -.55rem;
-  border: 1px dashed rgba(255, 228, 138, .65);
-  border-radius: 50%;
-  animation: hero-avatar-orbit 16s linear infinite;
-}
-.home-hero__avatar-spark {
-  position: absolute;
-  top: -.35rem;
-  right: -.4rem;
-  color: #ffe48a;
-  font-size: .95rem;
-  text-shadow: 0 0 10px rgba(255, 228, 138, .85);
-}
-@keyframes hero-avatar-orbit { to { transform: rotate(360deg); } }
-
-.home-hero__role {
-  margin: .15rem 0 0;
-  padding: .18rem .7rem;
-  border: 1px solid rgba(255, 250, 245, .28);
-  border-radius: 999px;
-  background: rgba(43, 32, 62, .38);
-  color: rgba(255, 250, 245, .92);
-  font-size: .72rem;
-  letter-spacing: .1em;
-  text-shadow: 0 1px 6px rgba(24, 16, 38, .5);
-}
-
-/* A wordmark, not a poster. Capped near 3rem so it reads as a name on top of
-   the artwork rather than a full-bleed headline. */
-.home-hero__title { margin: 0; font-size: clamp(1.9rem, 4.4vw, 3rem); line-height: 1.15; letter-spacing: .02em; }
-/* The name gets an animated gradient so the hero reads as alive even before the
-   visitor moves the pointer. */
-.home-hero__title-text {
-  background: linear-gradient(100deg, #ffe48a, #ff8fb3 28%, #b9a7ff 52%, #9ee6d0 74%, #ffe48a);
-  background-size: 260% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  -webkit-text-fill-color: transparent;
-  filter: drop-shadow(0 3px 12px rgba(24, 16, 38, .85)) drop-shadow(0 0 2px rgba(255, 250, 245, .6));
-  animation: hero-title-flow 9s linear infinite;
-}
-
-@keyframes hero-title-flow {
-  from { background-position: 0% 50%; }
-  to { background-position: 260% 50%; }
-}
-
-.home-hero__hitokoto { display: flex; align-items: center; gap: .55rem; max-width: 44rem; min-height: 4.8rem; margin: .8rem 0 0; padding: .5rem .6rem .5rem 1.1rem; border: 1px solid rgba(255, 250, 245, .38); border-radius: 1.1rem; background: rgba(43, 32, 62, .62); line-height: 1.75; text-shadow: 0 2px 10px rgba(37, 28, 54, .55); opacity: 0; transform: translateY(6px); transition: opacity var(--bs-dur-mid) ease, transform var(--bs-dur-mid) ease; }
+.home-hero__bg-tint, .home-hero__veil, .home-hero__blend { position: absolute; z-index: 2; pointer-events: none; }
+.home-hero__bg-tint { inset: 0; background: radial-gradient(ellipse at 80% 30%, rgba(255,219,163,.22), transparent 55%), linear-gradient(125deg,rgba(174,199,214,.15),rgba(240,165,184,.15)); mix-blend-mode: soft-light; animation: hero-tint-drift 18s ease-in-out infinite; }
+.home-hero__veil { inset: 0; background: linear-gradient(90deg,rgba(21,22,37,.84),rgba(28,25,43,.56) 38%,rgba(28,25,43,.25) 73%,rgba(28,25,43,.4)), linear-gradient(180deg,rgba(26,23,41,.22),transparent 40%,rgba(26,23,41,.35)); }
+.home-hero__blend { inset: auto 0 0; height: 7rem; background: linear-gradient(180deg,transparent,var(--bs-blend-fade) 86%,var(--bs-page-bottom)); }
+.home-hero__stage { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0,1.08fr) minmax(0,1fr); align-items: center; gap: clamp(1.5rem,4vw,4rem); width: min(calc(100% - 8rem),74rem); }
+.home-hero__content { min-width: 0; color: #fff4df; text-align: left; }
+.home-hero__eyebrow { display: flex; align-items: center; gap: .65rem; margin: 0 0 1rem; color: #f1deca; font-family: ui-monospace,monospace; font-size: .65rem; letter-spacing: .2em; }
+.home-hero__eyebrow > span { color: #ffe3a7; font-size: 1rem; }
+.home-hero__title { margin: 0 0 1rem -.04em; font-size: clamp(4.4rem,8vw,7rem); font-weight: 500; line-height: 1.05; letter-spacing: -.055em; }
+.home-hero__title-text { background: linear-gradient(110deg,#fff8e9 12%,#ffe3a7 43%,#f7c1cb 65%,#fff8e9 90%); background-size: 220% 100%; background-clip: text; -webkit-background-clip: text; color: transparent; -webkit-text-fill-color: transparent; filter: drop-shadow(0 3px 12px rgba(16,13,29,.3)); animation: hero-title-flow 24s ease-in-out infinite alternate; }
+.home-hero__manifesto { margin: 0; font-size: clamp(1.25rem,2.2vw,1.8rem); line-height: 1.65; letter-spacing: .04em; text-shadow: 0 2px 8px rgba(12,9,24,.3); }
+.home-hero__manifesto > span { display: block; color: #e9dce4; font-size: .7em; letter-spacing: .1em; }
+.home-hero__identity { display: flex; align-items: center; gap: .8rem; margin-top: 1.4rem; }
+.home-hero__avatar { position: relative; display: grid; place-items: center; flex: 0 0 auto; width: 2.6rem; height: 2.6rem; border: 1px solid #fff1dc; border-radius: 50%; background: #30263f; }
+.home-hero__avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+.home-hero__avatar-orbit { position: absolute; inset: -.3rem; border: 1px dashed rgba(255,227,167,.65); border-radius: 50%; animation: hero-avatar-orbit 30s linear infinite; }
+.home-hero__role { margin: 0; color: #fff4df; font-size: .78rem; line-height: 1.8; }
+.home-hero__role small { display: block; color: #e1d2df; font-size: .63rem; letter-spacing: .06em; }
+.home-hero__hitokoto { display: flex; align-items: center; gap: .55rem; width: min(100%,29rem); min-height: 4.8rem; box-sizing: border-box; margin: 1.3rem 0 0; padding: .7rem .65rem .7rem 1rem; border: 1px solid rgba(255,241,220,.32); border-left: 2px solid #ffe3a7; border-radius: .2rem .8rem .8rem .2rem; background: rgba(26,22,40,.66); color: #fff4df; opacity: 0; transform: translateY(5px); transition: opacity var(--bs-dur-mid) ease, transform var(--bs-dur-mid) ease; }
 .home-hero__hitokoto.is-ready { opacity: 1; transform: none; }
-.home-hero__hitokoto-text { flex: 1; min-width: 0; min-height: 3.5em; margin: 0; display: flex; align-items: center; justify-content: center; font-size: .92rem; }
-.home-hero__hitokoto-from { opacity: .85; }
-
-.home-hero__hitokoto-refresh { flex: 0 0 auto; display: grid; place-items: center; width: 2rem; height: 2rem; padding: 0; border: 1px solid rgba(255, 250, 245, .3); border-radius: 50%; background: rgba(255, 250, 245, .12); color: #fffaf5; font-size: .95rem; line-height: 1; cursor: pointer; transition: var(--bs-dur-quick) ease; }
-.home-hero__hitokoto-refresh:hover { background: rgba(255, 143, 179, .42); border-color: rgba(255, 250, 245, .6); transform: rotate(180deg); }
-.home-hero__hitokoto-refresh:focus-visible { outline: 3px solid rgba(255, 228, 138, .9); outline-offset: 2px; }
-.home-hero__hitokoto-refresh.is-busy { opacity: .55; cursor: wait; }
-@media (prefers-reduced-motion: no-preference) {
-  .home-hero__hitokoto-refresh.is-busy span { animation: hero-refresh-spin .9s linear infinite; }
+.home-hero__hitokoto-text { flex: 1; min-width: 0; margin: 0; font-size: .82rem; line-height: 1.85; }
+.home-hero__hitokoto-from { margin-left: .4em; color: #e4d1dd; font-size: .88em; }
+.home-hero__hitokoto-refresh { display: grid; place-items: center; flex: 0 0 auto; width: 44px; height: 44px; padding: 0; border: 1px solid rgba(255,241,220,.4); border-radius: 50%; background: rgba(255,241,220,.08); color: #fff4df; font-size: 1.2rem; cursor: pointer; transition: background-color var(--bs-dur-quick) ease, transform var(--bs-dur-mid) var(--bs-ease-soft); }
+.home-hero__hitokoto-refresh:hover:not(:disabled) { background: rgba(255,227,167,.2); transform: rotate(90deg); }
+.home-hero__hitokoto-refresh:disabled { cursor: default; }
+.home-hero__hitokoto-refresh.is-busy { opacity: .6; cursor: wait; }
+.home-hero__hitokoto-refresh.is-busy span { animation: hero-avatar-orbit 1s linear infinite; }
+.home-hero__content :deep(.latest-letter) { width: min(100%,29rem); margin-top: 1.15rem; background: rgba(255,248,231,.95); color: #392d4f; --bs-ink: #392d4f; --bs-ink-body: #4b3d60; --bs-accent-ink: #9b536e; --bs-paper-strong: #fff8e7; --bs-tint-yellow: #f4e4ba; --bs-border-accent: #d3bda2; }
+.home-hero__scene-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .75rem; margin-top: 1.35rem; }
+.home-hero__scene-label { color: #eadbcf; font-size: .65rem; white-space: nowrap; }
+.home-hero__scenes { display: inline-flex; gap: .3rem; }
+.home-hero__scene { display: inline-flex; align-items: center; justify-content: center; gap: .35rem; min-width: 3.6rem; min-height: 44px; box-sizing: border-box; padding: .35rem .55rem; border: 1px solid rgba(255,241,220,.3); border-radius: .2rem .5rem .2rem .2rem; background: rgba(26,22,40,.5); color: #ede0dd; font: inherit; font-size: .7rem; cursor: pointer; transition: border-color var(--bs-dur-quick) ease, background-color var(--bs-dur-quick) ease; }
+.home-hero__scene i { width: .3rem; height: .3rem; border: 1px solid currentColor; border-radius: 50%; }
+.home-hero__scene[aria-pressed='true'] { border-color: #ffe3a7; background: rgba(255,227,167,.15); color: #ffe3a7; }
+.home-hero__scene[aria-pressed='true'] i { background: currentColor; }
+.home-hero__scene:hover:not(:disabled) { border-color: #fff4df; background: rgba(255,241,220,.16); }
+.home-hero__scene:disabled { cursor: default; }
+.home-hero__resume { display: inline-flex; align-items: center; justify-content: center; gap: .3rem; min-height: 44px; padding: .3rem .4rem; border: 0; background: transparent; color: #f1deca; font: inherit; font-size: .7rem; cursor: pointer; }
+.home-hero__resume span { text-decoration: underline; text-underline-offset: .25em; }
+.home-hero__content :is(button):focus-visible { outline: 3px solid #ffe3a7; outline-offset: 4px; }
+.home-hero__stage > :deep(.sky-portal) { transform: translate3d(var(--scene-x),var(--scene-y),0); transition: transform 500ms var(--bs-ease-glide); }
+.home-hero__scroll { position: absolute; bottom: 1.4rem; left: 50%; z-index: 2; display: inline-flex; align-items: center; justify-content: center; gap: .8rem; min-height: 44px; padding: .4rem .8rem .4rem 1rem; border: 1px solid rgba(255,241,220,.58); border-radius: 999px; background: rgba(32,26,45,.86); color: #fff4df; font: inherit; cursor: pointer; transform: translateX(-50%); transition: background-color var(--bs-dur-quick) ease; }
+.home-hero__scroll:hover { background: rgba(62,43,62,.96); }
+.home-hero__scroll:focus-visible { outline: 3px solid #ffe3a7; outline-offset: 4px; }
+.home-hero__scroll-label { font-size: .7rem; letter-spacing: .08em; }
+.home-hero__scroll > span:last-child { display: inline-block; animation: hero-arrow-bounce 2.5s ease-in-out infinite; }
+.home-hero:not(.is-running) :is(.home-hero__bg-tint,.home-hero__title-text,.home-hero__avatar-orbit,.home-hero__scroll > span:last-child) { animation-play-state: paused; }
+@keyframes hero-tint-drift { 0%,100% { opacity: .6; } 50% { opacity: 1; } }
+@keyframes hero-title-flow { from { background-position: 0% 50%; } to { background-position: 100% 50%; } }
+@keyframes hero-avatar-orbit { to { transform: rotate(360deg); } }
+@keyframes hero-arrow-bounce { 0%,100% { transform: translateY(-2px); } 50% { transform: translateY(3px); } }
+@media (max-width: 1100px) and (min-width: 901px) {
+  .home-hero__stage { gap: 1rem; width: calc(100% - 5rem); }
+  .home-hero__title { font-size: 7.8vw; }
 }
-@keyframes hero-refresh-spin { to { transform: rotate(360deg); } }
-
-.home-hero__scroll { position: absolute; bottom: 1.6rem; left: 50%; z-index: 1; display: grid; place-items: center; width: 2.7rem; height: 2.7rem; padding: 0; border: 1px solid rgba(255, 250, 245, .5); border-radius: 999px; background: rgba(43, 32, 62, .42); color: #fffaf5; font-size: 1.05rem; cursor: pointer; transform: translateX(-50%); transition: var(--bs-dur-quick) ease; }
-.home-hero__scroll:hover { background: rgba(255, 143, 179, .38); transform: translateX(-50%) translateY(-3px); }
-@media (prefers-reduced-motion: no-preference) {
-  .home-hero__scroll span { animation: hero-arrow-bounce 2.2s ease-in-out infinite; }
+@media (max-width: 900px) {
+  .home-hero { height: auto; min-height: 100svh; padding: 6.7rem 0 6.2rem; }
+  .home-hero::after { inset-inline: 1rem; }
+  .home-hero__stage { grid-template-columns: minmax(0,1fr); gap: 1.4rem; width: min(calc(100% - 3rem),36rem); }
+  .home-hero__title { margin-bottom: .65rem; font-size: clamp(3rem,15vw,5.4rem); }
+  .home-hero__manifesto { font-size: 1.25rem; line-height: 1.55; }
+  .home-hero__identity { margin-top: 1rem; }
+  .home-hero__hitokoto { width: 100%; margin-top: 1rem; }
+  .home-hero__content :deep(.latest-letter) { width: 100%; margin-top: 1rem; }
+  .home-hero__scene-bar { margin-top: .9rem; }
+  .home-hero__veil { background: linear-gradient(90deg,rgba(21,22,37,.76),rgba(28,25,43,.48)), linear-gradient(180deg,rgba(26,23,41,.12),transparent 40%,rgba(26,23,41,.3)); }
+  .home-hero__stage > :deep(.sky-portal) { transform: none; }
 }
-@keyframes hero-arrow-bounce { 0%, 100% { transform: translateY(-2px); } 50% { transform: translateY(3px); } }
-
-@media (max-width: 640px) {
-  .home-hero__hitokoto { min-height: 6.6rem; flex-wrap: wrap; align-content: center; justify-content: center; padding: .5rem .9rem; }
-  .home-hero__hitokoto-text { min-height: 7em; font-size: .85rem; }
+@media (max-width: 400px) {
+  .home-hero__stage { width: calc(100% - 2.5rem); }
+  .home-hero__eyebrow { font-size: .55rem; letter-spacing: .12em; margin-bottom: .8rem; }
+  .home-hero__hitokoto { padding-left: .8rem; gap: .4rem; }
+  .home-hero__hitokoto-text { font-size: .78rem; }
+  .home-hero__scene-bar { column-gap: .5rem; }
+  .home-hero__scene-label { font-size: .6rem; }
+  .home-hero__scene { min-width: 3.4rem; padding-inline: .4rem; }
 }
-
-html.bs-reduced-motion .home-hero__bg-layer,
-html.bs-reduced-motion .home-hero__hitokoto,
-html.bs-reduced-motion .home-hero__hitokoto-refresh,
-html.bs-reduced-motion .home-hero__scroll { transition: none; }
-html.bs-reduced-motion .home-hero__bg-tint,
-html.bs-reduced-motion .home-hero__title-text,
-html.bs-reduced-motion .home-hero__avatar-orbit,
-html.bs-reduced-motion .home-hero__hitokoto-refresh span,
-html.bs-reduced-motion .home-hero__scroll span { animation: none; }
-html.bs-reduced-motion .home-hero__hitokoto-refresh:hover { transform: none; }
-html.bs-reduced-motion .home-hero__scroll:hover { transform: translateX(-50%); }
-
 @media (prefers-reduced-motion: reduce) {
-  .home-hero__bg-layer, .home-hero__hitokoto, .home-hero__hitokoto-refresh, .home-hero__scroll { transition: none; }
-  .home-hero__bg-tint, .home-hero__title-text, .home-hero__hitokoto-refresh span,
-  .home-hero__avatar-orbit,
-  .home-hero__scroll span { animation: none; }
-  .home-hero__hitokoto-refresh:hover { transform: none; }
-  .home-hero__scroll:hover { transform: translateX(-50%); }
+  .home-hero__bg-layer { transition: none; transform: none; }
+  .home-hero__bg-tint, .home-hero__title-text, .home-hero__avatar-orbit, .home-hero__hitokoto-refresh span, .home-hero__scroll > span { animation: none; }
+  .home-hero__hitokoto, .home-hero__hitokoto-refresh { transition: none; transform: none; }
+  .home-hero__hitokoto-refresh:hover:not(:disabled), .home-hero__stage > :deep(.sky-portal) { transform: none; }
 }
+html.bs-reduced-motion .home-hero__bg-layer { transition: none; transform: none; }
+html.bs-reduced-motion :is(.home-hero__bg-tint,.home-hero__title-text,.home-hero__avatar-orbit,.home-hero__hitokoto-refresh span,.home-hero__scroll > span) { animation: none; }
+html.bs-reduced-motion :is(.home-hero__hitokoto,.home-hero__hitokoto-refresh),
+html.bs-reduced-motion .home-hero__hitokoto-refresh:hover:not(:disabled),
+html.bs-reduced-motion .home-hero__stage > :deep(.sky-portal) { transition: none; transform: none; }
+
 </style>

@@ -4,6 +4,11 @@ import { articleArt, formatDate, readingMinutes } from '../../utils/article-art'
 import type { PublicArticle } from '../../types/public';
 import { prefersReducedMotion } from '../../utils/motion';
 import { getContentPageError } from '../../utils/content-page-error';
+import { canResumeReading } from '../../../src/utils/reading-progress';
+import { readingTypography } from '../../../src/utils/reading-typography';
+import { findExcerptRange } from '../../utils/excerpt-range';
+import { excerptJumpMatchesPath, type ExcerptJumpTarget } from '../../../src/utils/excerpt-jump';
+import { useRemovedFocusRecovery } from '../../composables/useRemovedFocusRecovery';
 
 const route = useRoute();
 const slug = String(route.params.slug || '');
@@ -82,24 +87,55 @@ const heroEmoji = hero.emoji;
 const heroStyle = hero.style;
 
 /** 自动记录阅读足迹：进入文章 4 秒或滚动后开始更新，读到结尾记满进度。 */
-const { track: trackReading, find: findReadingTrail } = useReadingTrail();
-const { fontSize: readingSize, leading: readingLeading, setFontSize, setLeading, init: initReadingPrefs } = useReadingPrefs();
+const { items: readingTrailItems, received: readingTrailReceived, track: trackReading, find: findReadingTrail } = useReadingTrail();
+const { fontSize: readingSize, leading: readingLeading, init: initReadingPrefs } = useReadingPrefs();
 const bodyEl = ref<HTMLElement | null>(null);
+const titleEl = ref<HTMLElement | null>(null);
 const finaleEl = ref<HTMLElement | null>(null);
 const resume = ref<{ progress: number; headingId?: string; headingText?: string } | null>(null);
 const resumeDismissed = ref(false);
+const resumeChapter = computed(() => {
+  const index = tocItems.value.findIndex((item) => item.id === resume.value?.headingId);
+  return index < 0 ? undefined : index + 1;
+});
+let restoreReadingFocus: (() => void) | undefined;
 let readingTrailReady = false;
 let readingTrailTimer = 0;
 let lastTrackedProgress = 0;
 let finaleObserver: IntersectionObserver | null = null;
+let hadCurrentFootprint = false;
+let readingRecordingSuspended = false;
 
-/** 当前读到的小节：和目录高亮用同一个 160px 判定线，两处不会互相打架。 */
+// A received deletion also withdraws this visit's pending automatic records.
+// Keep the page and comment draft alive; a fresh reading action can begin anew.
+watch(readingTrailReceived, () => {
+  const present = readingTrailItems.value.some((item) => item.slug === (articleData.slug || slug));
+  if (hadCurrentFootprint && !present) {
+    readingRecordingSuspended = true;
+    readingTrailReady = false;
+    window.clearTimeout(readingTrailTimer);
+    readingTrailTimer = 0;
+    resume.value = null;
+    resumeDismissed.value = true;
+  }
+  hadCurrentFootprint = present;
+});
+
+/** Read the same offset used by native heading anchors, including the bookmark. */
+const readingLine = () => {
+  const heading = bodyEl.value?.querySelector<HTMLElement>('h2[id], h3[id], h4[id]');
+  const offset = heading ? Number.parseFloat(getComputedStyle(heading).scrollMarginTop) : NaN;
+  return Number.isFinite(offset) && offset > 0 ? offset + 2 : 160;
+};
+
+/** 当前读到的小节和书签共用判定线，恢复阅读也落在相同的留白处。 */
 const currentHeading = () => {
   const body = bodyEl.value;
   if (!body) return null;
+  const line = readingLine();
   let current: { id: string; text: string } | null = null;
   for (const heading of body.querySelectorAll<HTMLElement>('h2[id], h3[id], h4[id]')) {
-    if (heading.getBoundingClientRect().top > 160) continue;
+    if (heading.getBoundingClientRect().top > line) continue;
     current = {
       id: heading.id,
       text: (heading.textContent || '').trim().slice(0, 48),
@@ -109,6 +145,7 @@ const currentHeading = () => {
 };
 
 const recordProgress = (force = false) => {
+  if (readingRecordingSuspended) return;
   if (!readingTrailReady && !force) return;
   const body = bodyEl.value;
   if (!body) return;
@@ -125,6 +162,7 @@ const recordProgress = (force = false) => {
 };
 
 const trackAt = (progress: number, heading: { id: string; text: string } | null) => {
+  if (readingRecordingSuspended) return;
   trackReading({
     slug: articleData.slug || slug,
     title: articleData.articleTitle,
@@ -134,11 +172,51 @@ const trackAt = (progress: number, heading: { id: string; text: string } | null)
     headingId: heading?.id,
     headingText: heading?.text,
   });
+  hadCurrentFootprint = true;
 };
 
 const onReadingScroll = () => {
+  if (readingRecordingSuspended) return;
   if (!readingTrailReady) readingTrailReady = true;
   recordProgress();
+};
+
+const resumeRecording = () => {
+  if (!readingRecordingSuspended) return;
+  readingRecordingSuspended = false;
+  readingTrailReady = true;
+  recordProgress(true);
+};
+
+const readingInputTarget = (event: Event) => {
+  const target = event.target;
+  if (!(target instanceof Element) || target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="textbox"], [role="combobox"], [role="slider"], [role="spinbutton"], [aria-modal="true"], .article-comments')) return null;
+  const articleRoot = bodyEl.value?.closest('.reading');
+  return target === document.body || target.id === 'main-content' || articleRoot?.contains(target) ? target : null;
+};
+const onReadingGesture = (event: WheelEvent | TouchEvent) => {
+  if (!readingRecordingSuspended || !event.isTrusted || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || !readingInputTarget(event)) return;
+  if (event instanceof WheelEvent && !event.deltaX && !event.deltaY) return;
+  resumeRecording();
+};
+const onReadingKeydown = (event: KeyboardEvent) => {
+  if (!readingRecordingSuspended || !event.isTrusted || event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+  if (!['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End', ' '].includes(event.key)) return;
+  const target = readingInputTarget(event);
+  if (!target || target.closest('a, button, summary, [role="button"]')) return;
+  resumeRecording();
+};
+const onReadingChapter = (event: MouseEvent) => {
+  if (!readingRecordingSuspended || !event.isTrusted || event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+  const target = readingInputTarget(event);
+  const link = target?.closest<HTMLAnchorElement>('a[href]');
+  if (!link) return;
+  try {
+    const destination = new URL(link.href, window.location.href);
+    if (destination.origin !== window.location.origin || destination.pathname !== window.location.pathname || !destination.hash) return;
+    const id = decodeURIComponent(destination.hash.slice(1));
+    if (Array.from(bodyEl.value?.querySelectorAll<HTMLElement>('h2[id], h3[id], h4[id]') || []).some((heading) => heading.id === id)) resumeRecording();
+  } catch { /* An invalid anchor still keeps its native browser behavior. */ }
 };
 
 // Re-create the page per article path so switching between stories never shows stale content.
@@ -155,13 +233,16 @@ const tocItems = computed(() => {
 });
 
 const activeHeadingId = ref('');
+const anchorOffset = ref<number | null>(null);
 let spyFrame = 0;
+let bodyObserver: ResizeObserver | null = null;
 
 const runSpy = () => {
   let current = '';
+  const line = readingLine();
   for (const item of tocItems.value) {
     const heading = document.getElementById(item.id);
-    if (heading && heading.getBoundingClientRect().top <= 140) current = item.id;
+    if (heading && heading.getBoundingClientRect().top <= line) current = item.id;
   }
   activeHeadingId.value = current;
 };
@@ -173,22 +254,23 @@ const onSpyScroll = () => {
     spyFrame = 0;
   });
 };
+const updateAnchorOffset = (offset: number | null) => {
+  anchorOffset.value = offset;
+  onSpyScroll();
+};
 
 /** The sharing island owns clipboard, native sharing and local card previews. */
 const articleUrl = computed(() => seo.canonical);
 useArticleBodyActions(bodyEl);
 
-const jumpToHeading = (id: string) => {
-  const target = document.getElementById(id);
-  if (!target) return;
-  target.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
-  window.history.replaceState(null, '', `#${id}`);
+const backToTop = () => {
+  resumeRecording();
+  window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
 };
 
-const backToTop = () => window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
-
 /** 摘抄本跳回原文时，把"要找的那句话"暂存一次，避免把长句塞进 URL。 */
-const PENDING_EXCERPT_KEY = 'blackstar-excerpt-jump';
+const excerptJump = useExcerptJump();
+let stopExcerptJump: (() => void) | undefined;
 let excerptJumpTimer = 0;
 let excerptGlanceTimer = 0;
 let removeExcerptGlance: (() => void) | undefined;
@@ -206,28 +288,17 @@ const clearExcerptGlance = () => {
  * 正文由 markdown 渲染，一句话可能被 <strong>/<code> 拆开，所以按纯文本
  * 查找比按 HTML 结构更稳。找不到就只停在对应小节，不影响阅读。
  */
-const flashExcerptTarget = (text: string) => {
+const flashExcerptTarget = (text: string, headingId?: string) => {
   clearExcerptGlance();
   const body = bodyEl.value;
   if (!body || !text) return;
-  const probe = text.slice(0, 40);
-  // `window.find` 是非标准 API，TypeScript 的 DOM 类型里没有它。
-  const findInPage = (window as unknown as {
-    find?: (text: string, caseSensitive?: boolean, backwards?: boolean, wrapAround?: boolean, wholeWord?: boolean, searchInFrames?: boolean, showDialog?: boolean) => boolean;
-  }).find;
-  const found = typeof findInPage === 'function'
-    ? findInPage(probe, false, false, true, false, true, false)
-    : false;
-  if (!found) return;
-  const selection = window.getSelection();
-  if (!selection || selection.rangeCount === 0) return;
-  const range = selection.getRangeAt(0);
-  // 只点亮确认落在正文里的选区，避免误标页面其它位置。
-  if (!body.contains(range.commonAncestorContainer)) {
-    selection.removeAllRanges();
-    return;
-  }
-  selection.removeAllRanges();
+  const range = findExcerptRange(body, text, headingId);
+  if (!range) return;
+  const block = (range.startContainer instanceof Element ? range.startContainer : range.startContainer.parentElement)
+    ?.closest<HTMLElement>('p, li, blockquote, td, pre, h2, h3, h4');
+  if (block) focusReadingTarget(block);
+  const top = range.getBoundingClientRect().top + window.scrollY - readingLine();
+  window.scrollTo({ top: Math.max(0, top), behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
   // CSS Custom Highlight 直接给文字上色，不需要插节点，也不会被正文背景盖住。
   const highlightCtor = (window as unknown as { Highlight?: new (r: Range) => unknown }).Highlight;
   const highlights = (CSS as unknown as { highlights?: Map<string, unknown> }).highlights;
@@ -243,54 +314,98 @@ const flashExcerptTarget = (text: string) => {
     return;
   }
   // 老浏览器退化为给所在段落加一层淡黄底，同样两秒多后撤掉。
-  const block = (range.startContainer instanceof Element ? range.startContainer : range.startContainer.parentElement)
-    ?.closest<HTMLElement>('p, li, blockquote, td');
   if (!block) return;
   block.classList.add('is-excerpt-glance');
   removeExcerptGlance = () => block.classList.remove('is-excerpt-glance');
   excerptGlanceTimer = window.setTimeout(clearExcerptGlance, 2600);
 };
 
-/** 从首页或罗盘回来时，把读者送回上次停下的段落。 */
-const resumeReading = () => {
+/** Only explicit navigation moves focus; remove our temporary tab stop on blur. */
+const focusReadingTarget = (target: HTMLElement) => {
+  restoreReadingFocus?.();
+  if (!target.hasAttribute('tabindex')) {
+    target.setAttribute('tabindex', '-1');
+    const restore = () => {
+      target.removeEventListener('blur', restore);
+      if (target.getAttribute('tabindex') === '-1') target.removeAttribute('tabindex');
+      if (restoreReadingFocus === restore) restoreReadingFocus = undefined;
+    };
+    restoreReadingFocus = restore;
+    target.addEventListener('blur', restore, { once: true });
+  }
+  target.focus({ preventScroll: true });
+};
+
+useRemovedFocusRecovery(resume,
+  () => bodyEl.value?.closest<HTMLElement>('.reading') || null,
+  () => { if (titleEl.value) focusReadingTarget(titleEl.value); });
+
+/** Remove the paper before measuring, so a disappearing card cannot shift the landing. */
+const resumeReading = async () => {
   const mark = resume.value;
   if (!mark) return;
+  resumeRecording();
   resumeDismissed.value = true;
+  await nextTick();
   const reduce = prefersReducedMotion();
-  const target = mark.headingId ? document.getElementById(mark.headingId) : null;
+  const target = Array.from(bodyEl.value?.querySelectorAll<HTMLElement>('h2[id], h3[id], h4[id]') || [])
+    .find((heading) => heading.id === mark.headingId);
   if (target) {
+    focusReadingTarget(target);
     target.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
     return;
   }
   const body = bodyEl.value;
   if (!body) return;
-  const top = body.getBoundingClientRect().top + window.scrollY + body.offsetHeight * mark.progress - 96;
+  focusReadingTarget(body);
+  const top = body.getBoundingClientRect().top + window.scrollY + body.offsetHeight * mark.progress - readingLine();
   window.scrollTo({ top: Math.max(0, top), behavior: reduce ? 'auto' : 'smooth' });
+};
+const startReading = async () => {
+  resumeRecording();
+  resumeDismissed.value = true;
+  await nextTick();
+  if (titleEl.value) {
+    focusReadingTarget(titleEl.value);
+    titleEl.value.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
+  }
+};
+const returnToExcerpt = (target: ExcerptJumpTarget) => {
+  resumeRecording();
+  resumeDismissed.value = true;
+  window.clearTimeout(excerptJumpTimer);
+  clearExcerptGlance();
+  // Let the native chapter link land and the pocket release its scroll lock.
+  excerptJumpTimer = window.setTimeout(() => {
+    excerptJumpTimer = 0;
+    if (!excerptJumpMatchesPath(target, window.location.pathname)) return;
+    try {
+      // A newer chapter choice owns the destination, even within this page.
+      if (decodeURIComponent(window.location.hash.slice(1)) !== (target.headingId || '')) return;
+    } catch { return; }
+    flashExcerptTarget(target.text, target.headingId);
+  }, 700);
 };
 
 onMounted(() => {
   initReadingPrefs();
-  // 从摘抄本跳回来时，等页面落位再把那句话点亮；读完即清，刷新不会重放。
-  try {
-    const pending = window.sessionStorage.getItem(PENDING_EXCERPT_KEY);
-    if (pending) {
-      window.sessionStorage.removeItem(PENDING_EXCERPT_KEY);
-      excerptJumpTimer = window.setTimeout(() => flashExcerptTarget(pending), 700);
-    }
-  } catch {
-    // 存储不可用时跳过高亮，跳转本身仍然有效。
-  }
+  stopExcerptJump = excerptJump.listen(() => route.path, returnToExcerpt);
+  const pending = excerptJump.consume(route.path);
+  if (pending) returnToExcerpt(pending);
   // 只在"读到一半"时提示；读完的、刚打开的文章不打扰。
   const saved = findReadingTrail(articleData.slug || slug);
-  if (saved && saved.progress >= 0.05 && saved.progress <= 0.97 && !window.location.hash) {
+  hadCurrentFootprint = Boolean(saved);
+  if (saved && canResumeReading(saved.progress) && !window.location.hash) {
     resume.value = { progress: saved.progress, headingId: saved.headingId, headingText: saved.headingText };
   }
   readingTrailTimer = window.setTimeout(() => {
+    if (readingRecordingSuspended) return;
     readingTrailReady = true;
     recordProgress(true);
   }, 4000);
   if (finaleEl.value) {
     finaleObserver = new IntersectionObserver((entries) => {
+      if (readingRecordingSuspended) return;
       if (!entries.some((entry) => entry.isIntersecting)) return;
       readingTrailReady = true;
       lastTrackedProgress = 1;
@@ -301,7 +416,16 @@ onMounted(() => {
     finaleObserver.observe(finaleEl.value);
   }
   window.addEventListener('scroll', onSpyScroll, { passive: true });
+  window.addEventListener('resize', onSpyScroll, { passive: true });
   window.addEventListener('scroll', onReadingScroll, { passive: true });
+  window.addEventListener('wheel', onReadingGesture, { passive: true });
+  window.addEventListener('touchmove', onReadingGesture, { passive: true });
+  window.addEventListener('keydown', onReadingKeydown);
+  window.addEventListener('click', onReadingChapter);
+  if (bodyEl.value) {
+    bodyObserver = new ResizeObserver(onSpyScroll);
+    bodyObserver.observe(bodyEl.value);
+  }
   runSpy();
 });
 
@@ -309,10 +433,18 @@ onBeforeUnmount(() => {
   finaleObserver?.disconnect();
   finaleObserver = null;
   window.removeEventListener('scroll', onSpyScroll);
+  window.removeEventListener('resize', onSpyScroll);
   window.removeEventListener('scroll', onReadingScroll);
+  window.removeEventListener('wheel', onReadingGesture);
+  window.removeEventListener('touchmove', onReadingGesture);
+  window.removeEventListener('keydown', onReadingKeydown);
+  window.removeEventListener('click', onReadingChapter);
+  bodyObserver?.disconnect();
   window.clearTimeout(readingTrailTimer);
   window.clearTimeout(excerptJumpTimer);
+  stopExcerptJump?.();
   clearExcerptGlance();
+  restoreReadingFocus?.();
   if (spyFrame) window.cancelAnimationFrame(spyFrame);
 });
 </script>
@@ -322,19 +454,6 @@ onBeforeUnmount(() => {
     <!-- The progress bar is rendered once by the layout, so every page has it. -->
 
     <ExcerptToolbar :body="bodyEl" :slug="articleData.slug || slug" :title="articleData.articleTitle" />
-
-    <aside v-if="tocItems.length >= 2" class="reading__toc" aria-label="文章目录">
-      <p class="reading__toc-title">目录 ✦</p>
-      <ul>
-        <li
-          v-for="item in tocItems"
-          :key="item.id"
-          :class="[`reading__toc-item--h${item.level}`, { 'is-active': item.id === activeHeadingId }]"
-        >
-          <a :href="`#${item.id}`" @click.prevent="jumpToHeading(item.id)">{{ item.text }}</a>
-        </li>
-      </ul>
-    </aside>
 
     <nav class="reading__crumbs" aria-label="面包屑">
       <NuxtLink to="/">首页</NuxtLink>
@@ -351,7 +470,7 @@ onBeforeUnmount(() => {
       <b class="reading__hero-emoji">{{ heroEmoji }}</b>
     </header>
 
-    <h1>{{ articleData.articleTitle }}</h1>
+    <h1 ref="titleEl">{{ articleData.articleTitle }}</h1>
     <div class="reading__meta">
       <span><time :datetime="articleData.createTime">{{ formatDate(articleData.createTime) }}</time></span>
       <a v-if="wasRevised" class="reading__revision-jump" :href="'#' + revisionAnchorId">{{ formatDate(latestRevision!.date) }} 有修订 <span aria-hidden="true">✦</span></a>
@@ -368,36 +487,7 @@ onBeforeUnmount(() => {
       />
     </div>
 
-    <details v-if="tocItems.length >= 2" class="reading__toc-compact">
-      <summary>
-        <span class="reading__toc-compact-label">章节星图 <span aria-hidden="true">✦</span></span>
-        <small>{{ tocItems.length }} 个章节</small>
-        <span class="reading__toc-compact-caret" aria-hidden="true" />
-      </summary>
-      <ul class="reading__toc-compact-list">
-        <li
-          v-for="item in tocItems"
-          :key="`compact-${item.id}`"
-          :class="[`reading__toc-item--h${item.level}`, { 'is-active': item.id === activeHeadingId }]"
-        >
-          <a :href="`#${item.id}`" @click.prevent="jumpToHeading(item.id)">{{ item.text }}</a>
-        </li>
-      </ul>
-    </details>
-
-    <!-- 回访提示：只在读到一半时出现，读完或刚打开都不打扰。 -->
-    <div v-if="resume && !resumeDismissed" class="reading__resume">
-      <span class="reading__resume-star" aria-hidden="true">✦</span>
-      <div class="reading__resume-copy">
-        <strong>欢迎回来，上次停在这里</strong>
-        <p v-if="resume.headingText">读到「{{ resume.headingText }}」 · {{ Math.round(resume.progress * 100) }}%</p>
-        <p v-else>读到 {{ Math.round(resume.progress * 100) }}% 的地方</p>
-      </div>
-      <div class="reading__resume-actions">
-        <button type="button" class="is-primary" @click="resumeReading">接着读 ✦</button>
-        <button type="button" class="is-ghost" @click="resumeDismissed = true">从头看</button>
-      </div>
-    </div>
+    <ReadingReturnTicket v-if="resume && !resumeDismissed" :progress="resume.progress" :heading-text="resume.headingText" :chapter="resumeChapter" :chapters="tocItems.length" @resume="resumeReading" @start="startReading" />
 
     <img
       v-if="articleData.articleCover"
@@ -428,12 +518,17 @@ onBeforeUnmount(() => {
       </ol>
     </aside>
 
-    <div
-      ref="bodyEl"
-      class="reading__body"
-      :style="{ '--bs-read-size': readingSize === 'sm' ? '.94rem' : readingSize === 'lg' ? '1.12rem' : '1rem', '--bs-read-leading': readingLeading === 'snug' ? '1.7' : readingLeading === 'loose' ? '2.15' : '1.9' }"
-      v-html="articleData.contentHtml"
-    ></div>
+    <ReadingStudio />
+
+    <div class="reading__journey" :class="{ 'reading__journey--charted': tocItems.length >= 2 }" :style="anchorOffset ? { '--reading-anchor-offset': `${anchorOffset}px` } : undefined">
+      <ReadingWaypoint v-if="tocItems.length >= 2" :items="tocItems" :active-id="activeHeadingId" :body="bodyEl" @offset="updateAnchorOffset" />
+      <div
+        ref="bodyEl"
+        class="reading__body"
+        :style="readingTypography(readingSize, readingLeading)"
+        v-html="articleData.contentHtml"
+      ></div>
+    </div>
 
     <ul v-if="articleData.tags?.length" class="reading__tags" aria-label="文章标签">
       <li v-for="tag in articleTags" :key="tag.name">
@@ -476,31 +571,6 @@ onBeforeUnmount(() => {
       />
     </section>
 
-    <!-- 阅读排版条：长文时把正文调成自己舒服的样子，偏好下次自动记住。 -->
-    <section class="reading__comfort" aria-label="阅读排版">
-      <div class="reading__comfort-copy">
-        <span aria-hidden="true">✎</span>
-        <div>
-          <strong>把这一段读舒服一点</strong>
-          <p>字号和行距会记住，下次打开还是你习惯的样子。</p>
-        </div>
-      </div>
-      <div class="reading__comfort-controls">
-        <div class="reading__comfort-group" role="radiogroup" aria-label="正文字号">
-          <span class="reading__comfort-label">字号</span>
-          <button type="button" role="radio" :aria-checked="readingSize === 'sm'" :class="{ 'is-active': readingSize === 'sm' }" @click="setFontSize('sm')">小</button>
-          <button type="button" role="radio" :aria-checked="readingSize === 'md'" :class="{ 'is-active': readingSize === 'md' }" @click="setFontSize('md')">中</button>
-          <button type="button" role="radio" :aria-checked="readingSize === 'lg'" :class="{ 'is-active': readingSize === 'lg' }" @click="setFontSize('lg')">大</button>
-        </div>
-        <div class="reading__comfort-group" role="radiogroup" aria-label="正文行距">
-          <span class="reading__comfort-label">行距</span>
-          <button type="button" role="radio" :aria-checked="readingLeading === 'snug'" :class="{ 'is-active': readingLeading === 'snug' }" @click="setLeading('snug')">紧</button>
-          <button type="button" role="radio" :aria-checked="readingLeading === 'cozy'" :class="{ 'is-active': readingLeading === 'cozy' }" @click="setLeading('cozy')">适中</button>
-          <button type="button" role="radio" :aria-checked="readingLeading === 'loose'" :class="{ 'is-active': readingLeading === 'loose' }" @click="setLeading('loose')">松</button>
-        </div>
-      </div>
-    </section>
-
     <!-- 评论是客户端小岛，正文与文章元数据仍然保持 SSR。 -->
     <ClientOnly>
       <ArticleComments :slug="articleData.slug || slug" />
@@ -509,18 +579,7 @@ onBeforeUnmount(() => {
       </template>
     </ClientOnly>
 
-    <section v-if="articleData.recommendations?.length" class="reading__next" aria-labelledby="recommendations-title">
-      <h2 id="recommendations-title">继续探索 ✦</h2>
-      <div class="reading__next-grid">
-        <NuxtLink v-for="recommendation in articleData.recommendations" :key="recommendation.id" :to="`/article/${recommendation.slug}`" class="reading__next-card">
-          <span class="reading__next-art" :style="articleArt(recommendation).style">
-            <b>{{ articleArt(recommendation).emoji }}</b>
-          </span>
-          <strong>{{ recommendation.articleTitle }}</strong>
-          <small>{{ formatDate(recommendation.createTime) }}</small>
-        </NuxtLink>
-      </div>
-    </section>
+    <ArticleNextBooks :current="articleData" :recommendations="articleData.recommendations" />
   </article>
 </template>
 
@@ -533,7 +592,7 @@ onBeforeUnmount(() => {
 .reading__hero { position: relative; display: grid; place-items: center; height: 11rem; margin-top: 1.4rem; border-radius: 1.8rem; box-shadow: 0 20px 55px rgba(95,66,118,.16); overflow: hidden; }
 .reading__hero::after { content: ''; position: absolute; inset: auto 1.2rem 0; height: 3px; border-radius: 999px; background: linear-gradient(90deg, var(--bs-pink), var(--bs-peach), var(--bs-lilac), var(--bs-mint)); }
 .reading__hero-emoji { font-size: 3.6rem; filter: drop-shadow(0 10px 22px rgba(57,45,79,.2)); }
-.reading h1 { margin: 1.5rem 0 1rem; color: var(--bs-ink); font-size: clamp(1.75rem, 4.6vw, 2.9rem); line-height: 1.22; }
+.reading h1 { margin: 1.5rem 0 1rem; color: var(--bs-ink); font-size: clamp(1.75rem, 4.6vw, 2.9rem); line-height: 1.22; scroll-margin-top: 7rem; }
 .reading__meta { display: flex; flex-wrap: wrap; gap: .55rem; }
 .reading__meta span { padding: .35rem .7rem; border-radius: 999px; background: rgba(185,167,255,.16); color: var(--bs-ink-body); font-size: .82rem; }
 .reading__star { align-self: center; margin-left: .1rem; }
@@ -565,19 +624,12 @@ onBeforeUnmount(() => {
 html.bs-reduced-motion .reading__revision-jump { transition: none; }
 
 /* 回访提示做成一枚贴纸：虚线边框 + 轻微倾斜，和站内其它便利贴语气一致。 */
-.reading__resume { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1rem; margin-top: 1.3rem; padding: .85rem 1rem; border: 1.5px dashed rgba(255, 143, 179, .55); border-radius: 1.15rem; background: linear-gradient(135deg, rgba(255, 228, 138, .24), rgba(185, 167, 255, .14)); transform: rotate(-.35deg); }
-.reading__resume-star { display: grid; place-items: center; width: 2.1rem; height: 2.1rem; flex: 0 0 auto; border: 1.5px solid var(--bs-ink-line); border-radius: 50%; background: linear-gradient(135deg, var(--bs-yellow), var(--bs-pink)); color: var(--bs-ink-on-accent); box-shadow: var(--bs-sticker-shadow); font-size: .95rem; }
-.reading__resume-copy { min-width: 0; flex: 1; }
-.reading__resume-copy strong { color: var(--bs-ink); font-size: .92rem; }
-.reading__resume-copy p { margin: .15rem 0 0; color: var(--bs-ink-soft); font-size: .8rem; line-height: 1.6; }
-.reading__resume-actions { display: flex; gap: .45rem; }
-.reading__resume-actions button { padding: .45rem .85rem; border: 1.5px solid var(--bs-ink-line); border-radius: 999px; font-family: inherit; font-size: .8rem; font-weight: 600; color: var(--bs-ink); cursor: pointer; transition: transform var(--bs-dur-quick) var(--bs-ease-pop), box-shadow var(--bs-dur-quick) ease; }
-.reading__resume-actions .is-primary { background: linear-gradient(135deg, var(--bs-yellow), var(--bs-pink)); box-shadow: 2px 2px 0 var(--bs-ink-line); }
-.reading__resume-actions .is-ghost { background: var(--bs-surface-strong); }
-.reading__resume-actions button:hover { transform: translate(-1px, -2px) rotate(-1deg); box-shadow: 4px 5px 0 var(--bs-ink-line); }
-.reading__resume-actions button:focus-visible { outline: 3px solid rgba(185, 167, 255, .72); outline-offset: 3px; }
 
 .reading__cover { display: block; width: 100%; max-height: 26rem; margin-top: 1.8rem; border-radius: 1.5rem; object-fit: cover; box-shadow: 0 18px 50px rgba(95,66,118,.16); }
+.reading__journey { display: flow-root; --reading-anchor-offset: 6rem; }
+.reading__journey--charted { --reading-anchor-offset: 11rem; }
+.reading__journey--charted .reading__body { margin-top: 1.1rem; }
+@media (max-height: 479px) { .reading__journey--charted { --reading-anchor-offset: 6rem; } }
 .reading__body { margin-top: 2rem; padding: 1.6rem 1.7rem; border: 1px solid var(--bs-border); border-radius: 1.5rem; background: var(--bs-surface); color: var(--bs-ink-body); line-height: 1.9; }
 .reading__body :deep(h2), .reading__body :deep(h3), .reading__body :deep(h4) { margin: 1.7rem 0 .7rem; color: var(--bs-ink); }
 .reading__body :deep(p) { margin: .85rem 0; }
@@ -588,55 +640,11 @@ html.bs-reduced-motion .reading__revision-jump { transition: none; }
 .reading__body :deep(img) { max-width: 100%; border-radius: .9rem; }
 .reading__body :deep(blockquote) { margin: 1.2rem 0; padding: .8rem 1.1rem; border-left: 4px solid var(--bs-pink); border-radius: .8rem; background: var(--bs-tint-yellow); color: var(--bs-ink-body); }
 .reading__tags { display: flex; flex-wrap: wrap; gap: .6rem; margin: 1.8rem 0 0; padding: 0; list-style: none; }
-.reading__tags li { padding: .45rem .8rem; border-radius: 999px; background: rgba(158,230,208,.26); color: #4f6d67; font-size: .84rem; transition: transform var(--bs-dur-quick) var(--bs-ease-pop), background-color var(--bs-dur-quick) ease; }
+.reading__tags li { min-width: 0; max-width: 100%; box-sizing: border-box; padding: .45rem .8rem; border-radius: 999px; background: rgba(158,230,208,.26); color: #4f6d67; font-size: .84rem; overflow-wrap: anywhere; transition: transform var(--bs-dur-quick) var(--bs-ease-pop), background-color var(--bs-dur-quick) ease; }
 .reading__tags a { display: inline-block; color: inherit; text-decoration: none; }
 .reading__tags li:hover { background: rgba(158,230,208,.44); transform: translateY(-2px) rotate(-1.5deg); }
 .reading__tags a:focus-visible { outline: 2px solid var(--bs-ink-line); outline-offset: 3px; border-radius: .4rem; }
 :root.bs-dark .reading__tags li { color: var(--bs-mint); }
-.reading__next { margin-top: 3.4rem; }
-.reading__next h2 { color: var(--bs-ink); }
-.reading__next-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .9rem; margin-top: 1rem; }
-.reading__next-card { display: grid; gap: .45rem; padding: .9rem; border-radius: 1.2rem; background: var(--bs-surface); color: var(--bs-ink-body); text-decoration: none; transition: var(--bs-dur-base) ease; }
-.reading__next-card:hover { transform: translateY(-4px) rotate(-.4deg); box-shadow: 0 16px 38px rgba(95,66,118,.16); }
-.reading__next-art { display: grid; place-items: center; height: 6.5rem; border-radius: .9rem; }
-.reading__next-art b { font-size: 2rem; filter: drop-shadow(0 6px 14px rgba(57,45,79,.18)); }
-.reading__next-card strong { color: var(--bs-ink); line-height: 1.45; }
-.reading__next-card small { color: var(--bs-ink-muted); }
-
-/* 目录：宽屏才配得上一条真正的侧栏。正文宽 820px，加目录 211.6px，
-   再留 24px 呼吸位；旧版 1240px 断点会让目录压住标题约 18px。 */
-.reading__toc { position: fixed; top: 50%; right: max(1rem, calc(50vw - 645px)); z-index: 5; display: none; width: 11.5rem; max-height: 62vh; overflow: auto; padding: .9rem .8rem .7rem; border: 1px solid var(--bs-border); border-radius: 1.1rem; background: rgba(255,250,245,.8); box-shadow: 0 14px 38px rgba(95,66,118,.14); backdrop-filter: blur(14px); transform: translateY(-50%); }
-:root.bs-dark .reading__toc { background: rgba(33, 26, 54, .86); box-shadow: 0 14px 38px rgba(0, 0, 0, .4); }
-@media (min-width: 1360px) { .reading__toc { display: block; } }
-
-/* 空间不够放侧栏时，目录折成一枚可以展开的“章节星图”。 */
-.reading__toc-compact { margin: 1.35rem 0 0; padding: 0; border: 1.5px dashed rgba(185, 167, 255, .5); border-radius: 1.15rem; background: linear-gradient(135deg, rgba(255, 228, 138, .16), rgba(185, 167, 255, .12)); }
-.reading__toc-compact summary { display: flex; align-items: center; gap: .45rem; min-height: 3rem; padding: .5rem .7rem .5rem .95rem; border-radius: 1.15rem; color: var(--bs-accent-ink); font-size: .88rem; font-weight: 700; cursor: pointer; list-style: none; }
-.reading__toc-compact summary::-webkit-details-marker { display: none; }
-.reading__toc-compact-label { display: inline-flex; align-items: center; gap: .25rem; }
-.reading__toc-compact summary small { margin-left: auto; color: var(--bs-ink-muted); font-size: .72rem; font-weight: 500; letter-spacing: .04em; }
-.reading__toc-compact-caret { display: grid; flex: 0 0 auto; place-items: center; width: 1.55rem; height: 1.55rem; border: 1px solid rgba(255, 143, 179, .42); border-radius: 50%; background: rgba(255, 143, 179, .12); transition: background-color var(--bs-dur-quick) ease; }
-.reading__toc-compact-caret::before { content: ''; width: .38rem; height: .38rem; border-right: 2px solid var(--bs-pink); border-bottom: 2px solid var(--bs-pink); transform: translateY(-.1rem) rotate(45deg); transition: transform var(--bs-dur-base) var(--bs-ease-pop); }
-.reading__toc-compact[open] .reading__toc-compact-caret::before { transform: translateY(.1rem) rotate(225deg); }
-.reading__toc-compact summary:hover .reading__toc-compact-caret { background: rgba(255, 143, 179, .2); }
-.reading__toc-compact summary:focus-visible { outline: 3px solid rgba(185, 167, 255, .72); outline-offset: 2px; }
-.reading__toc-compact-list { margin: 0; padding: .1rem .6rem .75rem; list-style: none; animation: toc-unfold var(--bs-dur-mid) var(--bs-ease-pop); }
-.reading__toc-compact-list li { margin: .08rem 0; }
-.reading__toc-compact-list a { display: flex; gap: .55rem; padding: .45rem .6rem; border-radius: .7rem; color: var(--bs-ink-soft); font-size: .85rem; line-height: 1.55; text-decoration: none; transition: background-color var(--bs-dur-quick) ease, color var(--bs-dur-quick) ease; }
-.reading__toc-compact-list a::before { content: '✧'; flex: 0 0 auto; color: var(--bs-pink); }
-.reading__toc-compact-list li.reading__toc-item--h3 a { padding-left: 1.55rem; }
-.reading__toc-compact-list a:hover { background: rgba(255, 143, 179, .14); color: var(--bs-ink); }
-.reading__toc-compact-list li.is-active a { background: rgba(255, 228, 138, .26); color: var(--bs-accent-ink); }
-.reading__toc-compact-list li.is-active a::before { content: '✦'; }
-@keyframes toc-unfold { from { opacity: 0; transform: translateY(-.35rem); } to { opacity: 1; transform: none; } }
-@media (min-width: 1360px) { .reading__toc-compact { display: none; } }
-.reading__toc-title { margin: 0 0 .45rem; color: var(--bs-accent-ink); font-size: .76rem; letter-spacing: .12em; }
-.reading__toc ul { margin: 0; padding: 0; list-style: none; }
-.reading__toc li { margin: .08rem 0; }
-.reading__toc a { display: block; padding: .28rem .55rem; border-left: 2px solid transparent; border-radius: .55rem; color: var(--bs-ink-soft); font-size: .8rem; line-height: 1.5; text-decoration: none; transition: var(--bs-dur-quick) ease; }
-.reading__toc li.reading__toc-item--h3 a { padding-left: 1.25rem; }
-.reading__toc a:hover { color: var(--bs-ink); background: rgba(255,143,179,.14); }
-.reading__toc li.is-active a { border-left-color: var(--bs-pink); background: rgba(255,228,138,.26); color: var(--bs-accent-ink); }
 
 /* Code copy buttons and heading anchors (progressive enhancement over v-html). */
 .reading__body :deep(pre) { position: relative; }
@@ -649,7 +657,8 @@ html.bs-reduced-motion .reading__revision-jump { transition: none; }
 .reading__body :deep(.code-receipt) { margin: .35rem 0 1rem; color: var(--bs-ink-soft); font-size: .78rem; }
 .reading__body :deep(.code-receipt:empty) { display: none; }
 @media (hover: none) { .reading__body :deep(.code-copy) { opacity: 1; } }
-.reading__body :deep(h2), .reading__body :deep(h3), .reading__body :deep(h4) { position: relative; scroll-margin-top: 6rem; }
+.reading__body :deep(h2), .reading__body :deep(h3), .reading__body :deep(h4) { position: relative; scroll-margin-top: var(--reading-anchor-offset); }
+.reading__body :deep(:is(h2, h3, h4):focus-visible) { outline: 2px dashed var(--bs-link-strong); outline-offset: .35rem; border-radius: .2rem; }
 .reading__body :deep(.heading-permalink) { position: absolute; inset: 0 auto auto -1.4rem; display: grid; place-items: center; width: 1.4rem; min-height: 2rem; border-radius: .3rem; color: var(--bs-accent-ink); text-decoration: none; opacity: 0; transition: opacity var(--bs-dur-base) ease; }
 .reading__body :deep(.heading-permalink)::before { content: '✦'; font-size: .8rem; }
 .reading__body :deep(h2:hover .heading-permalink), .reading__body :deep(h3:hover .heading-permalink), .reading__body :deep(h4:hover .heading-permalink), .reading__body :deep(.heading-permalink:focus-visible) { opacity: 1; }
@@ -668,34 +677,15 @@ html.bs-reduced-motion .reading__revision-jump { transition: none; }
 .reading__finale-actions .reading__finale-ghost { background: var(--bs-surface-strong); box-shadow: 0 10px 26px rgba(95,66,118,.1); }
 .reading__finale-actions button:hover, .reading__finale-actions a:hover { transform: translateY(-3px) rotate(-1deg); box-shadow: 0 14px 34px rgba(255,143,179,.28); }
 
-/* 阅读排版与手账纸张共用站点的色彩、尺寸偏好。 */
-.reading__comfort { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .8rem 1.2rem; margin-top: 1.6rem; padding: .9rem 1.05rem; border: 1px solid var(--bs-hairline); border-radius: 1.1rem; background: var(--bs-surface-soft); }
-.reading__comfort-copy { display: flex; align-items: center; gap: .65rem; min-width: 0; }
-.reading__comfort-copy > span { display: grid; place-items: center; width: 1.9rem; height: 1.9rem; flex: 0 0 auto; border-radius: .6rem; background: var(--bs-tint-lilac); color: var(--bs-accent-ink); }
-.reading__comfort-copy strong { display: block; color: var(--bs-ink); font-size: .86rem; }
-.reading__comfort-copy p { margin: .1rem 0 0; color: var(--bs-ink-soft); font-size: .74rem; line-height: 1.55; }
-.reading__comfort-controls { display: flex; flex-wrap: wrap; gap: .5rem 1rem; }
-.reading__comfort-group { display: inline-flex; align-items: center; gap: .2rem; padding: .18rem; border-radius: 999px; background: var(--bs-surface); }
-.reading__comfort-label { padding: 0 .35rem 0 .45rem; color: var(--bs-ink-muted); font-size: .7rem; }
-.reading__comfort-group button { min-width: 2rem; padding: .3rem .55rem; border: 0; border-radius: 999px; background: transparent; color: var(--bs-ink-soft); font-family: inherit; font-size: .76rem; cursor: pointer; transition: background var(--bs-dur-quick) ease, color var(--bs-dur-quick) ease, transform var(--bs-dur-quick) var(--bs-ease-pop); }
-.reading__comfort-group button:hover { color: var(--bs-ink); }
-.reading__comfort-group button.is-active { background: linear-gradient(135deg, var(--bs-yellow), var(--bs-pink)); color: var(--bs-ink-on-accent); font-weight: 600; box-shadow: 0 6px 14px rgba(255, 143, 179, .22); transform: translateY(-1px); }
-.reading__comfort-group button:focus-visible { outline: 3px solid rgba(185, 167, 255, .7); outline-offset: 2px; }
-
-/* 字号 / 行距偏好挂在 html 上，这里只读不写，切换不会触发 Markdown 重渲染。 */
-.reading__body { font-size: var(--bs-read-size, 1rem); transition: font-size var(--bs-dur-base) ease; }
+/* Apply typography immediately; only the studio decoration animates. */
+.reading__body { font-size: var(--bs-read-size, 1rem); }
 .reading__body :deep(p), .reading__body :deep(li) { line-height: var(--bs-read-leading, 1.9); }
-
-@media (prefers-reduced-motion: reduce) {
-  .reading__comfort-group button { transition: none; }
-}
-html.bs-reduced-motion .reading__comfort-group button { transition: none; }
 
 /* 从摘抄本跳回来时的一句话高亮：淡黄荧光笔，2.6 秒后退场。
    用 Custom Highlight 直接染文字，所以颜色要走 ::highlight() 伪元素。 */
 ::highlight(excerpt-jump) {
   background-color: rgba(255, 228, 138, .85);
-  color: inherit;
+  color: var(--bs-ink-on-accent);
   text-decoration: underline;
   text-decoration-color: rgba(255, 143, 179, .9);
   text-decoration-thickness: 2px;
@@ -720,5 +710,4 @@ html.bs-reduced-motion .reading__comfort-group button { transition: none; }
 .reading__step-link:focus-visible { outline: 3px solid rgba(185, 167, 255, .7); outline-offset: 3px; }
 @media (max-width: 560px) { .reading__step { grid-template-columns: 1fr; } .reading__step-link.is-empty { display: none; } }
 
-@media (max-width: 640px) { .reading__next-grid { grid-template-columns: 1fr; } }
 </style>

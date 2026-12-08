@@ -94,8 +94,8 @@
                   >
                     <span
                       class="compass__progress-fill"
-                      :class="{ 'is-complete': item.progress >= 0.995 }"
-                      :style="{ width: `${Math.round(item.progress * 100)}%` }"
+                      :class="{ 'is-complete': isReadingFinished(item.progress) }"
+                      :style="{ width: `${readingPercent(item.progress)}%` }"
                     ></span>
                   </span>
                 </span>
@@ -130,11 +130,12 @@
 
 <script setup lang="ts">
 import { nextTick } from 'vue';
-import { siteDestinations } from '../../src/config/navigation';
+import { canResumeReading, isReadingFinished, readingPercent } from '../../src/utils/reading-progress';
 import type { PublicArticleListItem, PublicSearchResult } from '../types/public';
 import { useFocusTrap } from '../composables/useFocusTrap';
 import { useReadingTrail, type ReadingTrailItem } from '../composables/useReadingTrail';
 import { recentSiteSignals, signalLabel, trackSiteSignal, type SiteSignal } from '../composables/useSiteSignals';
+import { siteDestinations } from '../../src/config/navigation';
 
 interface CompassCommand {
   id: string;
@@ -244,12 +245,13 @@ const readingTimeLabel = (at: number) => {
 };
 
 const continueCommands = computed<CompassCommand[]>(() => readingTrail.value
+  .filter((item) => canResumeReading(item.progress) || isReadingFinished(item.progress))
   .slice()
   .sort((a, b) => b.at - a.at)
   .slice(0, 3)
   .map((item: ReadingTrailItem) => {
-    const finished = item.progress >= 0.995;
-    const percent = Math.min(100, Math.max(1, Math.round(item.progress * 100)));
+    const finished = isReadingFinished(item.progress);
+    const percent = readingPercent(item.progress);
     return {
       id: `continue-${item.slug}`,
       kind: 'article',

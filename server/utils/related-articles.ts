@@ -1,3 +1,5 @@
+import { relatedReadingAffinity } from '../../src/utils/related-reading.ts';
+
 export interface RelatedArticleInput {
   id: number;
   slug: string;
@@ -20,21 +22,9 @@ export const rankRelatedArticles = <T extends RelatedArticleInput>(
   candidates: T[],
   limit = 4,
 ): T[] => {
-  const tags = new Set((current.tags || []).map((tag) => tag.trim().toLocaleLowerCase('zh-CN')));
   return candidates
     .filter((candidate) => candidate.id !== current.id && candidate.slug !== current.slug)
-    .map((candidate) => {
-      const candidateTags = new Set((candidate.tags || []).map((tag) => tag.trim().toLocaleLowerCase('zh-CN')));
-      let overlap = 0;
-      for (const tag of tags) if (candidateTags.has(tag)) overlap += 1;
-      const sameCategory = Boolean(current.category && candidate.category === current.category);
-      return {
-        candidate,
-        overlap,
-        sameCategory,
-        score: overlap * 4 + (sameCategory ? 2 : 0),
-      };
-    })
+    .map((candidate) => ({ candidate, score: relatedReadingAffinity(current, candidate).score }))
     .sort((left, right) => right.score - left.score
       || right.candidate.createTime.localeCompare(left.candidate.createTime)
       || left.candidate.slug.localeCompare(right.candidate.slug))

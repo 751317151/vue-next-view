@@ -1,3 +1,5 @@
+import { useReaderCollection } from './useReaderCollection.ts';
+
 /**
  * 星愿瓶：读者把喜欢的文章收进一个悬浮的小瓶子，之后可以回来再读。
  *
@@ -19,63 +21,12 @@ const MAX_STARS = 60;
 
 const isBrowser = () => typeof window !== 'undefined';
 
-/** 从 localStorage 读回收藏，过滤掉结构不完整的脏数据。 */
-const readStored = (): { items: StarItem[]; raw: string | null | undefined } => {
-  if (!isBrowser()) return { items: [], raw: undefined };
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    const parsed: unknown = JSON.parse(raw ?? '[]');
-    if (!Array.isArray(parsed)) return { items: [], raw: undefined };
-    const items = parsed
-      .filter((item): item is StarItem =>
-        Boolean(item) && typeof (item as StarItem).slug === 'string' && typeof (item as StarItem).title === 'string',
-      )
-      .slice(0, MAX_STARS);
-    return { items, raw };
-  } catch {
-    return { items: [], raw: undefined };
-  }
-};
+const filterStars = (entries: unknown[]) => entries.filter((item): item is StarItem =>
+  Boolean(item) && typeof (item as StarItem).slug === 'string' && typeof (item as StarItem).title === 'string');
 
 export const useStarJar = () => {
-  // 模块级共享状态，让卡片上的按钮和瓶子面板看到同一份数据。
-  const stars = useState<StarItem[]>('star-jar', () => []);
-  const ready = useState<boolean>('star-jar-ready', () => false);
-  const persisted = useState<boolean>('star-jar-persisted', () => true);
-  const baseline = useState<string | null | undefined>('star-jar-storage-baseline', () => undefined);
-
-  const hydrate = () => {
-    if (ready.value || !isBrowser()) return;
-    const stored = readStored();
-    stars.value = stored.items;
-    baseline.value = stored.raw;
-    persisted.value = stored.raw !== undefined;
-    ready.value = true;
-  };
-
-  /** 未读到原始数据或其他标签页已改动时，不能用当前会话覆盖磁盘。 */
-  const storageStatus = (): 'unchanged' | 'changed' | 'unreadable' => {
-    if (!isBrowser()) return 'unreadable';
-    hydrate();
-    if (baseline.value === undefined) return 'unreadable';
-    try { return window.localStorage.getItem(STORAGE_KEY) === baseline.value ? 'unchanged' : 'changed'; }
-    catch { return 'unreadable'; }
-  };
-
-  const writeStored = (entries: StarItem[]): boolean => {
-    if (!isBrowser() || baseline.value === undefined) return false;
-    try {
-      const storage = window.localStorage;
-      if (storage.getItem(STORAGE_KEY) !== baseline.value) return false;
-      const raw = JSON.stringify(entries);
-      storage.setItem(STORAGE_KEY, raw);
-      baseline.value = raw;
-      return true;
-    } catch {
-      // 保留共享会话与旧基线；配额恢复且原始值未变化时可重新保存完整集合。
-      return false;
-    }
-  };
+  const collection = useReaderCollection<StarItem>({ stateKey: 'star-jar', storageKey: STORAGE_KEY, limit: MAX_STARS, filter: filterStars });
+  const { items: stars, persisted, hydrate, write: writeStored } = collection;
 
   const has = (slug: string) => stars.value.some((star) => star.slug === slug);
 
@@ -114,17 +65,7 @@ export const useStarJar = () => {
     persisted.value = writeStored([]);
   };
 
-  /** 恢复已经校验的收藏；与其他书桌集合分别报告持久保存结果。 */
-  const replace = (entries: StarItem[]): boolean => {
-    if (!isBrowser()) return false;
-    hydrate();
-    stars.value = entries.slice(0, MAX_STARS).map((item) => ({ ...item }));
-    ready.value = true;
-    persisted.value = writeStored(stars.value);
-    return persisted.value;
-  };
-
-  return { stars, ready, persisted, hydrate, storageStatus, has, collect, remove, toggle, clear, replace };
+  return { ...collection, stars, has, collect, remove, toggle, clear };
 };
 
 /**

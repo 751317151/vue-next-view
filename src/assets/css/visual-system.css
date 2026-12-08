@@ -311,8 +311,8 @@ body.bs-home {
   background-color: var(--bs-page-bottom);
   /* A document-scrolled halftone replaces the fixed gradient: it is painted
      once instead of being recomposited under the hero on every scroll frame. */
-  background-image: var(--bs-halftone);
-  background-size: var(--bs-halftone-size);
+  background-image: radial-gradient(circle, var(--bs-home-dot) .7px, transparent 1px);
+  background-size: 12px 12px;
   background-attachment: scroll;
 }
 
@@ -468,6 +468,7 @@ a:focus-visible,
 
 /* In-app "reduce motion" toggle, for visitors whose OS setting they cannot
    change (shared device, kiosk) or who want calm without losing the styling. */
+html.bs-reduced-motion { scroll-behavior: auto !important; }
 html.bs-reduced-motion *,
 html.bs-reduced-motion *::before,
 html.bs-reduced-motion *::after {
@@ -486,6 +487,9 @@ html.bs-motion-paused .home-hero__bg-tint,
 html.bs-motion-paused .home-hero__title-text,
 html.bs-motion-paused .home-hero__avatar-orbit,
 html.bs-motion-paused .home-hero__scroll span,
+html.bs-motion-paused .drawer__spark,
+html.bs-motion-paused .reading-progress__star,
+html.bs-motion-paused .article-comments__spark,
 html.bs-motion-paused .constellation__dust,
 html.bs-motion-paused .constellation__core,
 html.bs-motion-paused .star-jar__stars i,
@@ -499,7 +503,13 @@ html.bs-motion-paused .compass__spark,
 html.bs-motion-paused .compass__rose b,
 html.bs-motion-paused .compass__field-icon,
 html.bs-motion-paused .compass__status-star,
-html.bs-motion-paused .mochi-companion__orb-inner,
+html.bs-motion-paused .mochi-companion__orb:not(.is-reacting) .mochi-companion__orb-inner,
+html.bs-motion-paused .mochi-companion__whisper-text,
+html.bs-motion-paused .lost-sprite:not(.is-cheered) .lost-sprite__body,
+html.bs-motion-paused .lost-sprite__eye,
+html.bs-motion-paused .lost-sprite__brow,
+html.bs-motion-paused .lost-sprite__question,
+html.bs-motion-paused .lost-sprite__spark,
 html.bs-motion-paused .mochi-companion__pip {
   animation-play-state: paused !important;
 }
@@ -511,6 +521,7 @@ html.bs-motion-paused .mochi-companion__pip {
    --------------------------------------------------------------------------- */
 :root {
   --bs-halftone: radial-gradient(circle, rgba(57, 45, 79, 0.16) 1px, transparent 1.4px);
+  --bs-home-dot: rgba(57, 45, 79, 0.09);
   --bs-halftone-size: 7px 7px;
   --bs-ink-line: #392d4f;
   --bs-sticker-shadow: 3px 3px 0 var(--bs-ink-line);
@@ -518,6 +529,7 @@ html.bs-motion-paused .mochi-companion__pip {
 
 :root.bs-dark {
   --bs-halftone: radial-gradient(circle, rgba(244, 238, 251, 0.14) 1px, transparent 1.4px);
+  --bs-home-dot: rgba(244, 238, 251, 0.08);
   --bs-ink-line: #f4eefb;
   --bs-sticker-shadow: 3px 3px 0 rgba(0, 0, 0, 0.55);
 }

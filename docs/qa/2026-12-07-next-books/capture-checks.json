@@ -1,0 +1,38 @@
+[
+  {
+    "name": "desktop-light",
+    "viewport": 1280,
+    "scrollWidth": 1280,
+    "width": 820,
+    "fonts": "loaded",
+    "books": 2,
+    "errors": []
+  },
+  {
+    "name": "desktop-dark",
+    "viewport": 1280,
+    "scrollWidth": 1280,
+    "width": 820,
+    "fonts": "loaded",
+    "books": 2,
+    "errors": []
+  },
+  {
+    "name": "mobile-light",
+    "viewport": 320,
+    "scrollWidth": 320,
+    "width": 300.8125,
+    "fonts": "loaded",
+    "books": 2,
+    "errors": []
+  },
+  {
+    "name": "mobile-dark",
+    "viewport": 320,
+    "scrollWidth": 320,
+    "width": 300.8125,
+    "fonts": "loaded",
+    "books": 2,
+    "errors": []
+  }
+]

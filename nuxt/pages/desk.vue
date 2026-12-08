@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { siteConfig } from '../../src/config/site';
+import { canResumeReading, isReadingFinished, readingPercent } from '../../src/utils/reading-progress';
 import { useReadingTrail } from '../composables/useReadingTrail';
 import { useStarJar } from '../composables/useStarJar';
 import { useExcerpts } from '../composables/useExcerpts';
+import { useRemovedFocusRecovery } from '../composables/useRemovedFocusRecovery';
 
 // 书桌是纯个人工作台，不需要被搜索引擎或生成式引擎当作公共内容收录。
 useHead({
@@ -15,24 +17,22 @@ useHead({
 
 const { items: trail, ready: trailReady, hydrate: hydrateTrail, remove: removeTrail, clear: clearTrail } = useReadingTrail();
 const { stars, ready: starsReady, hydrate: hydrateStars, remove: removeStar, clear: clearStars } = useStarJar();
-const { items: excerpts, ready: excerptsReady, hydrate: hydrateExcerpts, remove: removeExcerpt, clear: clearExcerpts } = useExcerpts();
+const { items: excerpts, ready: excerptsReady, persisted: excerptsPersisted, hydrate: hydrateExcerpts, remove: removeExcerpt, clear: clearExcerpts } = useExcerpts();
 
 const shelf = ref<'trail' | 'stars' | 'excerpts'>('trail');
-const copiedId = ref('');
 const exported = ref(false);
-let copyTimer = 0;
 let exportTimer = 0;
 
 const hydrated = computed(() => trailReady.value && starsReady.value && excerptsReady.value);
 
 const reading = computed(() => trail.value
-  .filter((item) => item.progress >= 0.03 && item.progress < 0.995)
+  .filter((item) => canResumeReading(item.progress))
   .sort((a, b) => b.at - a.at));
 const finished = computed(() => trail.value
-  .filter((item) => item.progress >= 0.995)
+  .filter((item) => isReadingFinished(item.progress))
   .sort((a, b) => b.at - a.at));
 
-const percentOf = (progress: number) => Math.min(100, Math.max(1, Math.round(progress * 100)));
+const percentOf = readingPercent;
 const totalRead = computed(() => trail.value.length);
 const totalStars = computed(() => stars.value.length);
 const totalExcerpts = computed(() => excerpts.value.length);
@@ -43,31 +43,15 @@ const excerptBySlug = computed(() => {
   return map;
 });
 
-const trayItems = computed(() => {
-  if (shelf.value === 'stars') return stars.value.map((star) => ({
-    id: star.slug,
-    title: star.title,
-    meta: star.category || '随笔',
-    emoji: star.emoji,
-    to: `/article/${encodeURIComponent(star.slug)}`,
-    note: '收进星愿瓶',
-  }));
-  if (shelf.value === 'excerpts') return excerpts.value.map((item) => ({
-    id: item.id,
-    title: item.text,
-    meta: `${item.title}${item.headingText ? ` · ${item.headingText}` : ''}`,
-    emoji: '❝',
-    to: `/article/${encodeURIComponent(item.slug)}${item.headingId ? `#${encodeURIComponent(item.headingId)}` : ''}`,
-    note: '',
-  }));
-  return [];
-});
-
 const isEmpty = computed(() => {
   if (shelf.value === 'trail') return !reading.value.length && !finished.value.length;
   if (shelf.value === 'stars') return !stars.value.length;
   return !excerpts.value.length;
 });
+
+useRemovedFocusRecovery(() => [trail.value, stars.value, excerpts.value],
+  () => document.getElementById('desk-panel'),
+  () => document.getElementById('desk-tab-' + shelf.value)?.focus({ preventScroll: true }));
 
 const timeLabel = (at: number) => {
   const diff = Math.max(0, Date.now() - at);
@@ -77,31 +61,6 @@ const timeLabel = (at: number) => {
   if (diff < 7 * 86_400_000) return `${Math.floor(diff / 86_400_000)} 天前`;
   const date = new Date(at);
   return `${date.getMonth() + 1} 月 ${date.getDate()} 日`;
-};
-
-const copy = async (value: string, id: string) => {
-  try {
-    await navigator.clipboard.writeText(value);
-  } catch {
-    const area = document.createElement('textarea');
-    area.value = value;
-    area.setAttribute('readonly', '');
-    area.style.position = 'fixed';
-    area.style.opacity = '0';
-    document.body.appendChild(area);
-    area.select();
-    document.execCommand('copy');
-    area.remove();
-  }
-  copiedId.value = id;
-  window.clearTimeout(copyTimer);
-  copyTimer = window.setTimeout(() => { copiedId.value = ''; }, 1600);
-};
-
-const copyExcerpt = (id: string) => {
-  const item = excerpts.value.find((entry) => entry.id === id);
-  if (!item) return;
-  void copy(`「${item.text}」\n—— ${item.title}${item.headingText ? ` · ${item.headingText}` : ''}`, id);
 };
 
 /**
@@ -136,10 +95,19 @@ const exportExcerpts = () => {
   exportTimer = window.setTimeout(() => { exported.value = false; }, 2400);
 };
 
-const clearCurrent = () => {
+const clearCurrent = async () => {
   if (shelf.value === 'trail') clearTrail();
   else if (shelf.value === 'stars') clearStars();
   else clearExcerpts();
+  await nextTick();
+  document.getElementById(`desk-tab-${shelf.value}`)?.focus({ preventScroll: true });
+};
+
+const removeDeskExcerpt = async (id: string) => {
+  removeExcerpt(id);
+  if (excerpts.value.length) return;
+  await nextTick();
+  document.getElementById('desk-tab-excerpts')?.focus({ preventScroll: true });
 };
 
 const removeCurrent = (id: string) => {
@@ -179,7 +147,6 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
-  window.clearTimeout(copyTimer);
   window.clearTimeout(exportTimer);
 });
 </script>
@@ -209,6 +176,7 @@ onBeforeUnmount(() => {
       </dl>
     </header>
 
+    <DeskSignal />
     <DeskLuggage />
 
     <div class="desk__tabs" role="tablist" aria-label="书桌抽屉" @keydown="onTabKeydown">
@@ -334,25 +302,7 @@ onBeforeUnmount(() => {
 
       <template v-else>
         <DeskFirstSteps v-if="isEmpty" :shelf="shelf" @choose="shelf = $event" />
-        <ul v-else class="desk__list">
-          <li v-for="item in excerpts" :key="item.id" class="desk__row desk__row--quote">
-            <div class="desk__quote-body">
-              <blockquote>{{ item.text }}</blockquote>
-              <small>
-                <NuxtLink :to="trayItems.find((entry) => entry.id === item.id)?.to || `/article/${item.slug}`">
-                  {{ item.title }}<template v-if="item.headingText"> · {{ item.headingText }}</template>
-                </NuxtLink>
-                <span> · {{ timeLabel(item.at) }}</span>
-              </small>
-            </div>
-            <div class="desk__quote-actions">
-              <button type="button" @click="copyExcerpt(item.id)">
-                {{ copiedId === item.id ? '复制好了 ✨' : '复制' }}
-              </button>
-              <button type="button" class="desk__remove" :aria-label="`删除这句摘抄：${item.text.slice(0, 16)}`" @click="removeExcerpt(item.id)">×</button>
-            </div>
-          </li>
-        </ul>
+        <DeskExcerptFolio v-else :items="excerpts" :persisted="excerptsPersisted" @remove="removeDeskExcerpt" />
       </template>
     </div>
 
@@ -423,22 +373,9 @@ onBeforeUnmount(() => {
 .desk__done { flex: 0 0 auto; color: var(--bs-mint); font-size: 1rem; }
 .desk__badge { flex: 0 0 auto; padding: .1rem .4rem; border-radius: 999px; background: var(--bs-tint-yellow); color: var(--bs-accent-ink); font-size: .66rem; }
 
-.desk__row--quote { border-left-color: var(--bs-lilac); }
-.desk__quote-body { display: grid; flex: 1; gap: .25rem; min-width: 0; padding: .7rem .8rem; }
-.desk__quote-body blockquote { margin: 0; color: var(--bs-ink-body); font-size: .86rem; line-height: 1.8; }
-.desk__quote-body blockquote::before { color: var(--bs-accent-ink); content: '「'; }
-.desk__quote-body blockquote::after { color: var(--bs-accent-ink); content: '」'; }
-.desk__quote-body small { overflow: hidden; color: var(--bs-ink-muted); font-size: .72rem; text-overflow: ellipsis; white-space: nowrap; }
-.desk__quote-body a { color: var(--bs-link); text-decoration: none; }
-.desk__quote-body a:hover { color: var(--bs-accent-strong); text-decoration: underline; }
-.desk__quote-actions { display: flex; flex: 0 0 auto; align-items: center; gap: .1rem; padding-right: .35rem; }
-.desk__quote-actions button { min-height: 2.5rem; padding: .25rem .55rem; border: 0; border-radius: 999px; background: transparent; color: var(--bs-ink-soft); font-family: inherit; font-size: .72rem; cursor: pointer; transition: var(--bs-dur-quick) ease; }
-.desk__quote-actions button:hover { background: var(--bs-surface-soft); color: var(--bs-ink); }
-
 .desk__remove { flex: 0 0 auto; width: 2.2rem; align-self: center; margin-right: .25rem; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--bs-ink-faint); font-size: 1rem; line-height: 1; cursor: pointer; opacity: 0; transition: var(--bs-dur-quick) ease; }
 .desk__row:hover .desk__remove, .desk__remove:focus-visible { opacity: 1; }
 .desk__remove:hover { background: var(--bs-tint-pink); color: var(--bs-accent-strong); transform: rotate(90deg); }
-.desk__quote-actions .desk__remove { opacity: 1; }
 
 .desk__foot { margin-top: 1.1rem; }
 .desk__foot p { margin: 0; padding: .7rem .9rem; border: 1px dashed var(--bs-hairline); border-radius: .9rem; color: var(--bs-ink-muted); font-size: .75rem; line-height: 1.7; }

@@ -46,17 +46,25 @@ const releaseDraws = (page: Page) => page.evaluate(() => (window as unknown as I
 const visualCount = (page: Page) => page.evaluate(() => (window as unknown as InteractionWindow).__interactionProbe.visualTimers());
 const documentId = (page: Page) => page.evaluate(() => (window as unknown as InteractionWindow).__interactionProbe.documentId);
 const navigate = async (page: Page, name: RegExp) => {
+  // A longer writing desk can leave the floating header tucked after the
+  // previous control scrolls into view. Reveal it with the same upward
+  // movement a reader uses; keep native clicks and client navigation.
+  await page.mouse.move(4, 100);
+  await page.mouse.wheel(0, -160);
+  await expect(page.locator('.site-shell__header')).not.toHaveClass(/is-tucked/);
   await page.getByRole('button', { name: '打开菜单' }).click();
   const link = page.getByRole('navigation', { name: '移动端导航' }).getByRole('link', { name });
   const href = await link.getAttribute('href');
   if (!href) throw new Error('Navigation link has no destination');
   // Client navigation loads a real route chunk before the fixture can render.
-  // Wait for that navigation milestone within the existing test timeout, then
-  // assert the interaction itself with the unchanged assertion timeout.
+  // Wait for both the URL and the old message component to leave. A committed
+  // URL can precede Suspense/transition unmounting; late-response assertions
+  // must target a disposed writing session, not the still-visible old page.
   await Promise.all([
     page.waitForURL((url) => url.pathname.replace(/\/$/, '') === href.replace(/\/$/, '')),
     link.click(),
   ]);
+  await expect(page.locator('.message-page')).toHaveCount(0);
 };
 
 const stories = [
@@ -105,12 +113,13 @@ const openExplore = async (page: Page) => {
   });
   // Real client navigation keeps the interaction fixture separate from SSR.
   await page.goto('/message');
+  await page.locator('.letter-desk[data-ready="true"]').waitFor({ state: 'attached' });
   await expect(page.locator('.mochi-companion__orb')).toBeVisible();
   await navigate(page, /灵感漫游/);
   await expect(page).toHaveURL((url) => url.pathname === '/explore');
   await expect(page.locator('.explore__result')).toHaveCount(4);
 };
-const drawButton = (page: Page) => page.locator('.explore__draw');
+const drawButton = (page: Page) => page.getByRole('button', { name: /替我摇一封|正在听风铃/ });
 const yearLink = (page: Page, year: string) => page.getByRole('navigation', { name: '按年份筛选', exact: true }).getByRole('link').filter({ hasText: year });
 const techLink = (page: Page) => page.getByRole('navigation', { name: '按分类筛选', exact: true }).getByRole('link', { name: /前端手记/ });
 const exploreMoodLink = (page: Page, mood: RegExp) => page.getByRole('navigation', { name: '按心情挑选', exact: true }).getByRole('link', { name: mood });
@@ -136,7 +145,7 @@ test('changing a year, category or mood cancels the old draw beat', async ({ pag
     () => techLink(page).click(),
     () => exploreMoodLink(page, /想学点东西/).click(),
   ]) {
-    const reset = page.locator('.explore__reset');
+    const reset = page.getByRole('link', { name: '收起筛选 ↺' });
     if (await reset.count()) {
       await reset.click();
       await expect(page.locator('.explore__result')).toHaveCount(4);
@@ -158,8 +167,8 @@ test('empty intersections disable drawing and reset brings the stories back', as
   await exploreMoodLink(page, /想安静一点/).click();
   await expect(page.locator('.explore__result')).toHaveCount(0);
   await expect(drawButton(page)).toBeDisabled();
-  await expect(page.locator('.explore__results')).toContainText('暂时没有星星');
-  await page.locator('.explore__reset').click();
+  await expect(page.locator('.atlas__empty')).toContainText('这一片天区，暂时很安静。');
+  await page.getByRole('link', { name: '收起筛选 ↺' }).click();
   await expect(page.locator('.explore__result')).toHaveCount(4);
   await expect(drawButton(page)).toBeEnabled();
   await expect(yearLink(page, '所有年份')).toHaveAttribute('aria-current', 'page');
@@ -197,6 +206,7 @@ const openSharedWall = async (page: Page) => {
     return route.fulfill({ json: { messages: notes, shared: true } });
   });
   await page.goto('/message');
+  await page.locator('.letter-desk[data-ready="true"]').waitFor({ state: 'attached' });
   await expect(page.locator('.note')).toHaveCount(3);
   return { deletes, posts };
 };
@@ -266,7 +276,7 @@ test('parallel retractions recover a failure without losing text, tokens or form
   await expect(note(page, 0).locator('.note__remove')).toBeEnabled();
   await expect(note(page, 0)).toHaveCSS('opacity', '1');
   await expect(page.locator('.board__error')).toContainText('暂时没有收好');
-  const draft = page.getByLabel('想说的悄悄话', { exact: true });
+  const draft = page.getByLabel('想留下的话', { exact: true });
   await draft.fill('请求等待时也能接着写。');
   await deletes[1].fulfill({ json: { ok: true } });
   await expect(note(page, 1)).toHaveCount(0);
@@ -289,12 +299,14 @@ test('local notes keep their retraction action after reload and update local sto
     return route.fulfill({ json: { messages: [], shared: false } });
   });
   await page.goto('/message');
+  await page.locator('.letter-desk[data-ready="true"]').waitFor({ state: 'attached' });
   await expect(page.locator('.board__empty')).toBeVisible();
   await page.getByLabel('你的称呼', { exact: true }).fill('本机旅人');
-  await page.getByLabel('想说的悄悄话', { exact: true }).fill('刷新以后也能收回的小纸条');
+  await page.getByLabel('想留下的话', { exact: true }).fill('刷新以后也能收回的小纸条');
   await page.getByRole('button', { name: /贴上留言墙/ }).click();
   await expect(page.locator('.note')).toHaveCount(1);
   await page.reload();
+  await page.locator('.letter-desk[data-ready="true"]').waitFor({ state: 'attached' });
   await expect(page.locator('.note')).toHaveCount(1);
   await page.locator('.note__remove').click();
   await expect(page.locator('.board__empty')).toBeVisible();
@@ -319,7 +331,7 @@ test('an already started retraction completes after route leave without a leftov
 test('a late publish response keeps its token but cannot start visual timers on the old page', async ({ page }) => {
   const { posts } = await openSharedWall(page);
   const initialDocument = await documentId(page);
-  await page.getByLabel('想说的悄悄话', { exact: true }).fill('已经递出的纸条会好好送达');
+  await page.getByLabel('想留下的话', { exact: true }).fill('已经递出的纸条会好好送达');
   await page.getByRole('button', { name: /贴上留言墙/ }).click();
   await expect.poll(() => posts.length).toBe(1);
   await navigate(page, /归档/);

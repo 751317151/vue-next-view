@@ -16,7 +16,7 @@
       :class="{ 'is-full': stars.length > 0, 'is-bump': bumping }"
       :aria-expanded="open"
       aria-controls="star-jar-panel"
-      :aria-label="stars.length ? `星愿瓶里有 ${stars.length} 颗星星，点击查看` : '星愿瓶还是空的'"
+      :aria-label="(stars.length ? '星愿瓶里有 ' + stars.length + ' 颗星星，点击查看' : '星愿瓶还是空的') + (!persisted || syncIssue ? '，保存状态需要确认' : '')"
       @click="toggleOpen"
     >
       <span class="star-jar__glass" aria-hidden="true">
@@ -26,6 +26,7 @@
         </span>
       </span>
       <b v-if="stars.length" class="star-jar__count">{{ stars.length }}</b>
+      <span v-if="!persisted || syncIssue" class="star-jar__pending" aria-hidden="true">!</span>
       <span v-if="compact" class="star-jar__label"><strong>星愿瓶</strong><small>收好喜欢的故事</small></span>
     </button>
 
@@ -39,6 +40,10 @@
           <button ref="closeButton" class="star-jar__close" type="button" aria-label="收起星愿瓶" @click="closePanel(true)">×</button>
         </header>
 
+        <p v-if="!persisted || syncIssue" class="star-jar__storage-note" role="status">
+          {{ syncIssue === 'changed' ? '另一窗口有了新变化，本页的改动也保留着。' : syncIssue === 'unreadable' ? '暂时无法确认原有记录，本页的星星还在。' : '这些改动暂时只留在本次阅读里，刷新后可能丢失。' }}
+          <NuxtLink to="/desk#desk-luggage" @click="followStory">到书桌带走备份 ↗</NuxtLink>
+        </p>
         <p v-if="!stars.length" class="star-jar__empty">
           点文章标题旁的星星，收藏会出现在这里。
         </p>
@@ -68,10 +73,11 @@
 <script setup lang="ts">
 import { useStarJar } from '../composables/useStarJar';
 import { useReadingPocket } from '../composables/useReadingPocket';
+import { useRemovedFocusRecovery } from '../composables/useRemovedFocusRecovery';
 import { onReducedMotionChange, prefersReducedMotion } from '../utils/motion';
 import { announceDockPanel, DOCK_PANEL_EVENT } from '../utils/dock-panels';
 
-const { stars, hydrate, remove, clear } = useStarJar();
+const { stars, persisted, syncIssue, hydrate, remove, clear } = useStarJar();
 const { compact, open: pocketOpen, restoreFocus: pocketRestoreFocus } = useReadingPocket();
 const route = useRoute();
 const open = ref(false);
@@ -107,6 +113,8 @@ const focusPanelClose = () => {
     revealControl(button, scroller);
   });
 };
+
+useRemovedFocusRecovery(stars, () => panelEl.value, focusPanelClose);
 
 const revealFocusedControl = () => {
   if (!panelIsVisible()) return;
@@ -286,6 +294,7 @@ onBeforeUnmount(() => {
 .star-jar__stars i:nth-child(3n) { --dy: -1.5px; }
 
 .star-jar__count { position: absolute; top: -0.1rem; right: -0.15rem; min-width: 1.1rem; height: 1.1rem; padding: 0 0.25rem; border-radius: 999px; background: linear-gradient(135deg, var(--bs-pink), var(--bs-peach)); color: #392d4f; font-size: 0.68rem; font-weight: 700; line-height: 1.1rem; text-align: center; box-shadow: 0 3px 8px rgba(255, 143, 179, 0.5); }
+.star-jar__pending { position: absolute; bottom: .05rem; right: -.1rem; display: grid; place-items: center; width: 1.15rem; height: 1.15rem; border: 1px solid var(--bs-ink-line); border-radius: 50%; background: var(--bs-yellow); color: var(--bs-ink-on-accent); font: 700 .75rem/1 ui-monospace, monospace; }
 
 .star-jar__panel { box-sizing: border-box; position: absolute; left: 0; bottom: calc(100% + 0.7rem); width: min(20rem, calc(100vw - 2rem)); max-height: min(24rem, calc(100vh - var(--bs-dock-edge) - 5.3rem)); max-height: min(24rem, calc(100dvh - var(--bs-dock-edge) - 5.3rem)); overflow: auto; overflow-wrap: anywhere; padding: 1rem 1.05rem 1.1rem; border: 1px solid var(--bs-border); border-radius: 1.3rem; background: var(--bs-paper-strong); box-shadow: var(--bs-shadow); backdrop-filter: blur(20px) saturate(1.1); }
 
@@ -296,6 +305,8 @@ onBeforeUnmount(() => {
 .star-jar__close:hover { background: var(--bs-tint-pink); color: var(--bs-ink); transform: rotate(90deg); }
 
 .star-jar__empty { margin: 0; padding: 0.6rem 0.2rem 0.3rem; color: var(--bs-ink-soft); font-size: 0.84rem; line-height: 1.8; }
+.star-jar__storage-note { margin: 0 0 .7rem; padding: .6rem .7rem; border: 1px dashed var(--bs-border-accent); border-radius: .7rem; background: var(--bs-tint-yellow); color: var(--bs-ink-soft); font-size: .75rem; line-height: 1.8; }
+.star-jar__storage-note a { display: inline-flex; align-items: center; min-height: 44px; color: var(--bs-link-strong); }
 
 .star-jar__list { display: grid; gap: 0.4rem; margin: 0; padding: 0; list-style: none; }
 .star-jar__item { display: flex; align-items: center; gap: 0.35rem; border-radius: 0.9rem; background: var(--bs-surface); transition: background var(--bs-dur-quick) ease; }

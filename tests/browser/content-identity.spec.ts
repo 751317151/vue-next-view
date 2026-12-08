@@ -11,6 +11,7 @@ const path = (slug: string) => '/glints/' + encodeURIComponent(slug);
 const card = (page: Page, slug: string) => page.locator('.glint[id="' + slug + '"]');
 const setup = async (page: Page, reduced = false) => {
   await page.addInitScript((reduce) => {
+    if (window.top !== window) return;
     sessionStorage.setItem('mochi-companion-hidden', '1');
     localStorage.setItem('blackstar-motion', reduce ? 'reduced' : 'full');
   }, reduced);

@@ -130,6 +130,22 @@ const requestJson = async (pathname) => {
     return undefined;
   }
 };
+const checkSubscriptionDownload = async (origin) => {
+  const { response, text } = await request('/rss.opml');
+  const fail = (message) => errors.push('/rss.opml: ' + message);
+  if (!response.ok) fail('returned HTTP ' + response.status);
+  if (response.headers.get('content-type') !== 'text/x-opml; charset=utf-8') fail('missing OPML UTF-8 content type');
+  if (!response.headers.get('content-disposition')?.includes("filename*=UTF-8''" + encodeURIComponent('生活倒影.opml'))) fail('missing UTF-8 attachment filename');
+  if (response.headers.get('x-content-type-options') !== 'nosniff') fail('missing nosniff');
+  if (response.headers.get('x-robots-tag') !== 'noindex') fail('missing noindex');
+  if (!/\bmax-age=300\b/.test(response.headers.get('cache-control') || '')) fail('missing bounded public cache');
+  if (!/<opml version="2\.0">/.test(text) || !/<head>\s*<title>[^<]+<\/title>\s*<\/head>/.test(text)) fail('missing OPML 2.0 title');
+  const outlines = tags(text, 'outline').map(attributes);
+  if (outlines.length !== 1) fail('expected exactly one public feed');
+  const feed = outlines[0];
+  if (!feed?.text || feed.type !== 'rss' || decodeXml(feed.xmlurl || '') !== new URL('/rss.xml', origin).href
+    || decodeXml(feed.htmlurl || '') !== new URL('/', origin).href) fail('outline does not match canonical RSS identity');
+};
 const checkArticleCollection = async () => {
   const articles = await requestJson('/api/articles');
   if (!Array.isArray(articles)) {
@@ -287,6 +303,12 @@ const checkArchive = async (publicOrigin) => {
 
 const checkExplore = async (publicOrigin) => {
   const checked = new Set();
+  const articles = await requestJson('/api/articles');
+  if (!Array.isArray(articles)) {
+    if (articles !== undefined) errors.push('explore: expected the public article collection');
+    return checked.size;
+  }
+  const published = new Map(articles.filter((item) => item && typeof item.slug === 'string').map((item) => [item.slug, item]));
   const moods = ['all', 'quiet', 'curious', 'brave'];
   const location = ({ mood = 'all', category = '', year = '', page = 1 } = {}) => {
     const query = new URLSearchParams();
@@ -305,8 +327,14 @@ const checkExplore = async (publicOrigin) => {
     for (const key of Object.keys(item)) if (!articleCollectionFields.includes(key)) errors.push(label + ': unexpected or detail field ' + key);
     if (!Number.isSafeInteger(item.id) || item.id <= 0 || typeof item.slug !== 'string' || !item.slug) errors.push(label + ': missing permanent article identity');
     for (const key of ['articleTitle', 'createTime', 'updateTime']) if (typeof item[key] !== 'string' || !item[key]) errors.push(label + ': missing ' + key);
+    const source = published.get(item.slug);
+    if (!source) errors.push(label + ': article is missing from the public collection');
     for (const [key, limit] of [['summary', 121], ['excerpt', 181]]) {
-      if (typeof item[key] !== 'string' || item[key].length > limit || /<[^>]*>/.test(item[key])) errors.push(label + ': invalid bounded plain-text ' + key);
+      if (typeof item[key] !== 'string' || item[key].length > limit || (key === 'excerpt' && !item[key].trim())) errors.push(label + ': invalid bounded plain-text ' + key);
+      // Inline code can contain literal <h1> text. Compare the shared public
+      // projection instead of mistaking angle brackets in JSON for HTML.
+      const expected = typeof source?.[key] === 'string' ? source[key].replace(/[\uD800-\uDBFF](?=…?$)/u, '') : undefined;
+      if (source && item[key] !== expected) errors.push(label + ': ' + key + ' differs from the public article collection');
     }
     if (!Number.isSafeInteger(item.wordCount) || item.wordCount < 0 || item.readingMinutes !== Math.max(1, Math.round(item.wordCount / 400))) errors.push(label + ': invalid reading estimate');
   };
@@ -548,6 +576,7 @@ try {
   if (!hasNoindex(search.text)) errors.push('/search?q=… should remain noindex');
 
   await checkArticleCollection();
+  await checkSubscriptionDownload(locations[0]?.origin || base.origin);
   const archiveChecks = await checkArchive(locations[0]?.origin || base.origin);
   const exploreChecks = await checkExplore(locations[0]?.origin || base.origin);
 
@@ -557,7 +586,7 @@ try {
     process.exitCode = 1;
   } else {
     console.log('Pages Worker returned crawlable, server-rendered HTML for ' + checked.length + ' sitemap routes.');
-    console.log('robots.txt, private-page exclusions, article and taxonomy JSON-LD, server-rendered search, article collection/detail contracts, ' + archiveChecks + ' archive variants, and ' + exploreChecks + ' query-addressable explore variants/full-pool draws also passed.');
+    console.log('robots.txt, private-page exclusions, article and taxonomy JSON-LD, server-rendered search, article collection/detail contracts, OPML attachment/identity, ' + archiveChecks + ' archive variants, and ' + exploreChecks + ' query-addressable explore variants/full-pool draws also passed.');
   }
 } catch (error) {
   console.error('Could not reach Pages Worker at ' + base.origin + ': ' + (error instanceof Error ? error.message : String(error)));
