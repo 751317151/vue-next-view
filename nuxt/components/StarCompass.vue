@@ -130,6 +130,7 @@
 
 <script setup lang="ts">
 import { nextTick } from 'vue';
+import { siteDestinations } from '../../src/config/navigation';
 import type { PublicArticleListItem, PublicSearchResult } from '../types/public';
 import { useFocusTrap } from '../composables/useFocusTrap';
 import { useReadingTrail, type ReadingTrailItem } from '../composables/useReadingTrail';
@@ -155,19 +156,10 @@ interface CompassGroup {
 const props = defineProps<{ open: boolean; source?: 'menu' | 'drawer' | 'pocket' }>();
 const emit = defineEmits<{ close: []; settings: [] }>();
 
-const PAGES = [
-  { id: 'home', label: '首页', hint: '回到故事开始的地方', emoji: '🌙', to: '/', keywords: 'home index start 首页' },
-  { id: 'explore', label: '灵感星图', hint: '让心情和运气带路', emoji: '🌠', to: '/explore', keywords: 'explore star map 漫游 星图 随机' },
-  { id: 'glints', label: '微光', hint: '生活里值得记一笔的小事', emoji: '🕯️', to: '/glints', keywords: 'glints micro moments 微光 日常 生活' },
-  { id: 'archive', label: '归档', hint: '按时间翻阅所有故事', emoji: '📚', to: '/archive', keywords: 'archive timeline 归档 时间' },
-  { id: 'categories', label: '分类', hint: '每间小房间的主题', emoji: '🏠', to: '/categories', keywords: 'categories 分类 目录' },
-  { id: 'tags', label: '标签', hint: '灵感串起的小线索', emoji: '🏷️', to: '/tags', keywords: 'tags 标签' },
-  { id: 'desk', label: '我的书桌', hint: '接着读、星愿瓶与摘抄本', emoji: '🕯️', to: '/desk', keywords: 'desk personal reading trail star jar excerpt 书桌 收藏 摘抄 足迹' },
-  { id: 'message', label: '留言板', hint: '贴上一张温柔的便利贴', emoji: '✉️', to: '/message', keywords: 'message guestbook 留言 留言板' },
-  { id: 'friend', label: '友人帐', hint: '一起发光的人', emoji: '🫧', to: '/friend', keywords: 'friends 友链 友人' },
-  { id: 'about', label: '关于', hint: '认识写这些字的人', emoji: '🌿', to: '/about', keywords: 'about profile 关于 作者' },
-  { id: 'search', label: '搜索页', hint: '打开完整搜索结果', emoji: '🔎', to: '/search', keywords: 'search 搜索 查找' },
-];
+const PAGES = siteDestinations.map((page) => ({
+  ...page,
+  label: page.id === 'search' ? '搜索页' : page.label,
+}));
 
 const router = useRouter();
 const query = ref('');

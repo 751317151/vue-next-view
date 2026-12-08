@@ -60,6 +60,7 @@
 <script setup lang="ts">
 import { useFocusTrap } from '../composables/useFocusTrap';
 import { trackSiteSignal } from '../composables/useSiteSignals';
+import { drawerDestinations } from '../../src/config/navigation';
 
 const props = defineProps<{ modelValue: boolean }>();
 const emit = defineEmits<{ 'update:modelValue': [boolean]; settings: []; compass: [] }>();
@@ -67,18 +68,7 @@ const emit = defineEmits<{ 'update:modelValue': [boolean]; settings: []; compass
 const drawerEl = ref<HTMLElement | null>(null);
 const closeButton = ref<HTMLButtonElement | null>(null);
 
-const items = [
-  { to: '/explore', label: '灵感漫游', hint: '让心情和运气带路', emoji: '🌠' },
-  { to: '/glints', label: '微光', hint: '生活里值得记一笔的小事', emoji: '🕯️' },
-  { to: '/archive', label: '归档', hint: '按时间翻阅所有故事', emoji: '📚' },
-  { to: '/categories', label: '分类', hint: '每间小房间的主题', emoji: '🏠' },
-  { to: '/tags', label: '标签', hint: '灵感串起的小线索', emoji: '🏷️' },
-  { to: '/desk', label: '我的书桌', hint: '接着读、收藏与摘抄', emoji: '🕯️' },
-  { to: '/search', label: '搜索', hint: '在星海里找一颗星', emoji: '🔍' },
-  { to: '/message', label: '留言板', hint: '贴上你的便利贴', emoji: '✉️' },
-  { to: '/friend', label: '友人帐', hint: '一起发光的人', emoji: '🫧' },
-  { to: '/about', label: '关于', hint: '认识写这些字的人', emoji: '🌿' },
-];
+const items = drawerDestinations;
 
 const restoreFocus = ref(true);
 const navigatingTo = ref('');

@@ -98,21 +98,10 @@
           <strong>🌙 {{ siteConfig.name }}</strong>
           <p>把技术、生活和灵感，写成会发光的小故事。</p>
         </div>
-        <nav class="site-shell__footer-links" aria-label="页脚导航">
-          <NuxtLink to="/explore">灵感星图</NuxtLink>
-          <NuxtLink to="/glints">微光</NuxtLink>
-          <NuxtLink to="/archive">归档</NuxtLink>
-          <NuxtLink to="/categories">分类</NuxtLink>
-          <NuxtLink to="/tags">标签</NuxtLink>
-          <NuxtLink to="/desk">我的书桌</NuxtLink>
-          <NuxtLink to="/about">关于</NuxtLink>
-          <NuxtLink to="/message">留言板</NuxtLink>
-          <NuxtLink to="/community-guidelines">社区小约定</NuxtLink>
-          <NuxtLink to="/subscribe">订阅 · 星光投递所</NuxtLink>
-          <a href="/sitemap.xml" target="_blank" rel="noopener">站点地图</a>
-        </nav>
+        <FooterWayfinder />
         <p class="site-shell__footer-note">
           © 2024–{{ new Date().getFullYear() }} {{ siteConfig.author }} · 用 Vue 与星光写成
+          <a href="/sitemap.xml" target="_blank" rel="noopener">站点地图</a>
         </p>
       </div>
     </footer>
@@ -402,10 +391,9 @@ watch([drawerOpen, settingsOpen, compassOpen, companionOpen, pocketOpen], (panel
 .site-shell__footer-inner { max-width: 1180px; margin: 0 auto; padding: 1.6rem 1.4rem 1.2rem; border: 1px solid var(--bs-hairline); border-radius: 1.6rem 1.6rem 0 0; background: var(--bs-paper-strong); box-shadow: 0 -12px 40px rgba(95, 66, 118, .08); backdrop-filter: blur(18px); }
 .site-shell__footer-brand strong { color: var(--bs-ink); }
 .site-shell__footer-brand p { margin: .3rem 0 0; color: var(--bs-ink-soft); font-size: .9rem; }
-.site-shell__footer-links { display: flex; flex-wrap: wrap; gap: .35rem .5rem; margin: .9rem 0 .5rem; }
-.site-shell__footer-links a { display: inline-flex; align-items: center; min-height: 2.75rem; padding: .3rem .55rem; border-radius: 999px; color: var(--bs-link); font-size: .88rem; text-decoration: none; transition: var(--bs-dur-quick) ease; }
-.site-shell__footer-links a:hover { color: var(--bs-accent-strong); background: var(--bs-tint-pink); transform: translateY(-2px); }
-.site-shell__footer-note { margin: 0; color: var(--bs-ink-soft); font-size: .8rem; }
+.site-shell__footer-note { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem .75rem; margin: 0; color: var(--bs-ink-soft); font-size: .75rem; }
+.site-shell__footer-note a { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--bs-ink-body); text-underline-offset: 3px; }
+.site-shell__footer-note a:focus-visible { outline: 2px solid var(--bs-ink-body); outline-offset: 3px; }
 
 @media (max-width: 860px) {
   /* The phone bar keeps only the brand and the two icon buttons. */

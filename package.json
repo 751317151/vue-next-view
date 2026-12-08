@@ -39,6 +39,7 @@
     "test:markdown": "node --experimental-strip-types --test tests/markdown.test.mjs",
     "test:search": "node --experimental-strip-types --test tests/search.test.mjs && node --test tests/search-page.test.mjs",
     "test:articles": "node --experimental-strip-types --test tests/article-revisions.test.mjs tests/related-articles.test.mjs tests/article-collection.test.mjs && vite-node tests/article-seo.test.mjs",
+    "test:navigation": "node --experimental-strip-types --test tests/site-navigation.test.mjs",
     "test:motion": "node --experimental-strip-types --test tests/motion.test.mjs",
     "test:excerpts": "node --experimental-strip-types --test tests/excerpts.test.mjs tests/excerpt-position.test.mjs",
     "test:desk": "node --experimental-strip-types --test tests/desk-backup.test.mjs tests/reading-storage.test.mjs",
@@ -50,7 +51,7 @@
     "test:recovery": "node --experimental-strip-types --test tests/content-page-error.test.mjs tests/error-recovery.test.mjs",
     "test:browser": "playwright test",
     "test:browser:worker": "cross-env PLAYWRIGHT_BASE_URL=http://127.0.0.1:8789 PLAYWRIGHT_SKIP_WEBSERVER=1 playwright test tests/browser/no-javascript-crawl.spec.ts",
-    "check:static": "npm run validate:nuxt && npm run validate:pages && npm run validate:env && npm run test:content && npm run test:comments && npm run test:community && npm run test:markdown && npm run test:search && npm run test:articles && npm run test:motion && npm run test:excerpts && npm run test:desk && npm run test:feed && npm run test:sharing && npm run test:growth && npm run test:archive && npm run test:explore && npm run test:recovery && npm run typecheck && npm run typecheck:nuxt",
+    "check:static": "npm run validate:nuxt && npm run validate:pages && npm run validate:env && npm run test:content && npm run test:comments && npm run test:community && npm run test:markdown && npm run test:search && npm run test:articles && npm run test:motion && npm run test:navigation && npm run test:excerpts && npm run test:desk && npm run test:feed && npm run test:sharing && npm run test:growth && npm run test:archive && npm run test:explore && npm run test:recovery && npm run typecheck && npm run typecheck:nuxt",
     "release:check": "npm run check:static && npm run build:cf && npm run validate:seo && npm run validate:rendered",
     "build:cf": "node scripts/clean-build-output.mjs dist .output && cross-env NITRO_PRESET=cloudflare_pages nuxt build"
   },
