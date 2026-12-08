@@ -32,12 +32,16 @@ test('native keyboard folding keeps focus and does not persist a visitor prefere
   await open(page);
   const before = await page.evaluate(() => ({ local: { ...localStorage }, session: { ...sessionStorage } }));
   const summary = map(page).locator('summary');
+  const foldLabel = summary.locator('.station__fold-label');
+  await expect(foldLabel).toHaveText('三条纸路已展开');
   await summary.focus(); await page.keyboard.press('Enter');
   await expect(map(page)).not.toHaveAttribute('open');
+  await expect(foldLabel).toHaveText('三条纸路已收好');
   await expect(summary).toBeFocused();
   await expect(station(page).getByRole('link', { name: '友人帐', exact: true })).toBeHidden();
   await page.keyboard.press('Space');
   await expect(map(page)).toHaveAttribute('open', '');
+  await expect(foldLabel).toHaveText('三条纸路已展开');
   await page.keyboard.press('Tab');
   await expect(station(page).getByRole('link', { name: '灵感星图', exact: true })).toBeFocused();
   expect(await page.evaluate(() => ({ local: { ...localStorage }, session: { ...sessionStorage } }))).toEqual(before);
@@ -109,6 +113,11 @@ for (const theme of ['light', 'dark']) {
     await open(page);
     if (theme === 'dark') await expect(page.locator('html')).toHaveClass(/bs-dark/);
     else await expect(page.locator('html')).not.toHaveClass(/bs-dark/);
+    for (const [name, count] of [['随心翻一翻', 6], ['坐下来做个客', 4], ['留一条回来的路', 3]] as const) {
+      const lane = station(page).getByRole('region', { name, exact: true });
+      await expect(lane).toBeVisible();
+      await expect(lane.getByRole('link')).toHaveCount(count);
+    }
     await station(page).scrollIntoViewIfNeeded();
     const metrics = await station(page).getByRole('link').evaluateAll((items) => items.map((item) => {
       const box = item.getBoundingClientRect();

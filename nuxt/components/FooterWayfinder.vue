@@ -40,7 +40,7 @@ const lanes = navigationGroups.map((group) => ({
     <details id="walking-route-map" class="station__map" :open="mapOpen" @toggle="adoptMapState">
       <summary>
         <span class="station__fold-mark" aria-hidden="true">⌑</span>
-        <span>三条小路，想走哪条都可以</span>
+        <span class="station__fold-label">{{ mapOpen ? '三条纸路已展开' : '三条纸路已收好' }}</span>
         <span class="station__fold-hint" aria-hidden="true"><i class="station__when-open">收起</i><i class="station__when-closed">展开</i>地图 <b>⌃</b></span>
       </summary>
       <div class="station__routes">
