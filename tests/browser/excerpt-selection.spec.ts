@@ -423,7 +423,7 @@ test('two touch excerpts remain together in the pocket when localStorage rejects
   expect(await storedExcerpts(page)).toEqual([]);
   await openPocket(page);
   const shelf = pocket(page).locator('.excerpt-shelf__book');
-  await expect(shelf).toHaveAccessibleName('摘抄本里有 2 句话，点击查看');
+  await expect(shelf).toHaveAccessibleName('摘抄本里有 2 句话，点击查看，保存状态需要确认');
   await shelf.click();
   await expect(page.locator('#excerpt-shelf-panel').getByRole('status')).toContainText('刷新后可能丢失');
   await expect(page.locator('#excerpt-shelf-panel .excerpt-shelf__quote')).toHaveText([...texts].reverse());
