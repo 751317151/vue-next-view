@@ -22,11 +22,13 @@
 | 动效修复后生产构建 | 清理生成缓存后通过，2m09s |
 | 卡片尺寸修复后生产构建 | 通过，1m57s |
 | 卡片尺寸修复后生产浏览器回归 | 18 / 18，46.1s；单 worker、零自动重试 |
-| 手机提示排版修复后验证 | 按用户要求先推送，推送后再执行最终构建、浏览器检查和截图复核 |
+| 推送后最终生产构建 | 通过，36.8s；仅记录本次用时，不作性能提升结论 |
+| 推送后最终浏览器回归 | 19 / 19，25.6s；单 worker、零自动重试 |
+| Chrome 158 缩屏复核 | 从 1440px 到 320/390px；提示文字位于选项下方并保持在边框内 |
 | 类型检查 | 原工作区完整类型检查通过；独立目录需修正生成路径后 app/server 检查通过，详见下文 |
 | SEO 与 rendered | 最终产物通过：30 个 sitemap URL、8 个静态 HTML 页及运行时集合边界 |
 
-18 项浏览器检查覆盖 SSR/ItemList、原生方向键、同一链接节点、无多余内容请求、URL 与历史、存储异常、两种提前交互冲突与清理、失败重试、旧请求竞态、焦点归属、空集合、320/390/1280px 长标题及触摸目标、三种动效偏好、关闭 JavaScript 后的布局与原生筛选。单 worker，零自动重试。不代表全站浏览器回归、线上性能测量或 D1 发布回归。
+19 项最终浏览器检查覆盖 SSR/ItemList、原生方向键、同一链接节点、无多余内容请求、URL 与历史、存储异常、两种提前交互冲突与清理、失败重试、旧请求竞态、焦点归属、空集合、320/390/1280px 长标题、触摸目标、卡片无重叠、字体就绪后的提示位置、已保存索引从桌面缩窄、三种动效偏好、关闭 JavaScript 后的布局与原生筛选。单 worker，零自动重试。不代表全站浏览器回归、线上性能测量或 D1 发布回归。
 
 ## 失败与环境限制
 
@@ -40,10 +42,29 @@
 
 构建存在 cache-driver 无法解析而按 external 处理的警告，Worker 存在生成对象重复 `payload` 键警告。没有声称零警告或已改善启动速度。
 
+最终追加日志为同前缀的 `build-visual-fixed`、`worker-visual-fixed`、`browser-visual-fixed`、`validations-visual-fixed`、`help-*-repro`、`build-postpush`、`worker-postpush`、`worker-ready-postpush`、`browser-postpush`、`validations-postpush`、`resize-visual-postpush` 和 `staged-review`。
+
 主要本地日志前缀为 `logs/2026-12-08-archive-native-`：`domain`、`build`、`types`、`types-normalized`、`worker`、`worker-ready`、`browser`、`build-fixed`、`build-clean`、`worker-final`、`browser-final`、`validations`。首轮失败附件保存在同前缀 `first-failure/`。
 
 ## 视觉复核
 
 桌面视觉复核发现卡片因 content-box 的 height:100% 叠加内边距与边框而遮挡下一行，已用 border-box 修复；随后补充的三尺寸卡片两两几何检查通过。
 
-手机复核又在 agent-browser Chrome 158 从桌面缩到窄屏时发现提示文字被排到右侧；直接手机加载正常，Playwright 的提示边界与真实 SSR 缩放检查均未复现，保留这一差异。移动端将提示的 flex-basis 改为 auto 并拉伸到可用宽度；新增字体就绪、提示边界和保存索引后缩放的检查。按照用户最新要求，先提交推送这一修复，后续再构建最终产物、运行全部 19 项归档浏览器检查并补充四张截图。当前没有将旧截图或未完成的检查列为最终通过。
+手机复核又在 agent-browser Chrome 158 从桌面缩到窄屏时发现提示文字被排到右侧；直接手机加载正常，Playwright 的提示边界与真实 SSR 缩放检查均未复现，保留这一差异。移动端将提示的 flex-basis 改为 auto 并拉伸到可用宽度；新增字体就绪、提示边界和保存索引后缩放的检查。按照用户最新要求，先将源码与回归检查提交为 `e7a8078` 并推送到 `origin/master`，随后重新构建、验证 SEO/rendered、运行全部 19 项归档浏览器检查，均通过。最后在同一 Chrome 158 会话中重现 1440 → 320 → 390px 缩屏过程：320px 提示顶部 648.95px，位于选项底部 640.16px 下方；390px 提示顶部 623.75px，位于选项底部 614.95px 下方，且两者左右边界均在设置框内。四张最终截图已打开目视检查，旧问题图仅保留在忽略的 logs 中。
+
+| 最终截图 | 复核内容 |
+| --- | --- |
+| [桌面明亮](2026-12-08-archive-native-layout/desktop-light.png) | 三列纸片、两组年份、胶带与序号；卡片没有遮挡 |
+| [桌面星夜](2026-12-08-archive-native-layout/desktop-dark.png) | 沿用星夜主题的纸张、边框和正文颜色 |
+| [320px 星夜](2026-12-08-archive-native-layout/mobile-dark-320.png) | 单列纸片、选项下方提示、窄屏长标题与页脚 |
+| [390px 明亮](2026-12-08-archive-native-layout/mobile-light-390.png) | 双列纸片、长标题换行、帮助提示保持在边框内 |
+
+## 提交范围与已知边界
+
+第一批只提交页面、回归检查、本文与 README 的五行说明；README 暂存 blob 与独立验证目录相同，其余工作区改动保留。随后单独补交最终验证记录和四张截图。被测页面与测试文件的 SHA-256 在原工作区和独立目录分别一致。验证目录仍以 303baae 为基底，套入本批源码，未混入原工作区其余功能。
+
+verify-change staged 分析通过，但脚本没有将 .vue 识别为代码，暂存模式的增删行统计为零，输出的 DESIGN.md 提示也不能替代文件存在性检查；因此另行人工审查了暂存 diff、README 局部补丁、文件清单与测试范围。设计决策集中记录在本文。
+
+索引切换依赖现代浏览器的 CSS :has()；不支持时保留可阅读的时间线。本轮没有做全站性能或所有浏览器验证。构建缓存与本地服务用时差异不构成加载提速证据。
+
+源码提交 e7a8078 的 GitHub 检查已确认 Cloudflare Pages 主项目与 SPA 项目均 completed / success；本地回归不替代线上全站验收。
