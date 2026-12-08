@@ -163,8 +163,10 @@ test('folding before hydration survives the first client render', async ({ page 
     await expect(map(page)).not.toHaveAttribute('open'); release();
     await page.locator('.site-shell--tools-ready').waitFor({ state: 'attached' });
     await expect(map(page)).not.toHaveAttribute('open');
+    await expect(map(page).locator('.station__fold-label')).toHaveText('三条纸路已收好');
     await map(page).locator('summary').click();
     await expect(station(page).getByRole('link', { name: '友人帐', exact: true })).toBeVisible();
+    await expect(map(page).locator('.station__fold-label')).toHaveText('三条纸路已展开');
   } finally { release(); }
 });
 
