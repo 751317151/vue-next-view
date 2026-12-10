@@ -133,6 +133,7 @@ import { nextTick } from 'vue';
 import { canResumeReading, isReadingFinished, readingPercent } from '../../src/utils/reading-progress';
 import type { PublicArticleListItem, PublicSearchResult } from '../types/public';
 import { useFocusTrap } from '../composables/useFocusTrap';
+import { getResponsiveNavigationReturnTarget } from '../utils/responsive-navigation';
 import { useReadingTrail, type ReadingTrailItem } from '../composables/useReadingTrail';
 import { recentSiteSignals, signalLabel, trackSiteSignal, type SiteSignal } from '../composables/useSiteSignals';
 import { siteDestinations } from '../../src/config/navigation';
@@ -455,9 +456,9 @@ const isOpen = computed(() => props.open);
 useFocusTrap(isOpen, panelEl, {
   onEscape: close,
   initialFocus: () => inputEl.value,
-  // 从抽屉进来时，罗盘关闭后应回到汉堡按钮；从顶栏进来则回到罗盘按钮。
+  // 从抽屉进来时回到当前可见的导航入口；从顶栏进来则回到罗盘按钮。
   returnFocus: () => {
-    if (props.source === 'drawer') return document.querySelector<HTMLElement>('.site-shell__menu-btn');
+    if (props.source === 'drawer') return getResponsiveNavigationReturnTarget();
     const pocket = document.querySelector<HTMLElement>('.reading-pocket-trigger');
     return pocket?.getClientRects().length ? pocket : document.querySelector<HTMLElement>('.site-shell__compass-btn');
   },

@@ -39,9 +39,8 @@
           <span class="reading-pocket-trigger__bag" aria-hidden="true"><i></i><b>✦</b></span>
           <span v-if="stars.length + excerpts.length" class="reading-pocket-trigger__count" aria-hidden="true">{{ stars.length + excerpts.length }}</span>
         </button>
-        <!-- The buttons render on the server so a phone on a slow connection
-             still has a way to open the menu before hydration finishes. Only
-             the overlays themselves need ClientOnly. -->
+        <!-- Keep the header controls in the server-rendered layout; their
+             handlers become available at hydration and overlays use ClientOnly. -->
         <button
           type="button"
           class="site-shell__icon-btn site-shell__compass-btn"
@@ -117,6 +116,7 @@ import { siteConfig } from '../../src/config/site';
 import { COMPACT_READING_QUERY, useReadingPocket } from '../composables/useReadingPocket';
 import { announceDockPanel } from '../utils/dock-panels';
 import { onReducedMotionChange, prefersReducedMotion } from '../utils/motion';
+import { installResponsiveNavigationFocusHandoff } from '../utils/responsive-navigation';
 
 const drawerOpen = ref(false);
 const settingsOpen = ref(false);
@@ -132,6 +132,7 @@ const toolsReady = ref(false);
 let pocketTimer = 0;
 let toolsViewport: MediaQueryList | null = null;
 let stopPocketMotion: (() => void) | undefined;
+let stopNavigationFocusHandoff: (() => void) | undefined;
 const openPocket = () => { pocketRestoreFocus.value = true; pocketOpen.value = true; };
 const stopPocketBump = () => { window.clearTimeout(pocketTimer); pocketBumping.value = false; };
 const bumpPocket = () => {
@@ -233,6 +234,7 @@ const onScroll = () => {
 };
 
 onMounted(() => {
+  stopNavigationFocusHandoff = installResponsiveNavigationFocusHandoff();
   lastY = window.scrollY;
   onScroll();
   window.addEventListener('scroll', onScroll, { passive: true });
@@ -253,6 +255,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('star-jar:fly', bumpPocket);
   window.removeEventListener('excerpt-shelf:bump', bumpPocket);
   stopPocketMotion?.();
+  stopNavigationFocusHandoff?.();
   stopPocketBump();
 });
 
@@ -390,8 +393,9 @@ watch([drawerOpen, settingsOpen, compassOpen, companionOpen, pocketOpen], (panel
 .site-shell__footer-note a { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--bs-ink-body); text-underline-offset: 3px; }
 .site-shell__footer-note a:focus-visible { outline: 2px solid var(--bs-ink-body); outline-offset: 3px; }
 
-@media (max-width: 860px) {
-  /* The phone bar keeps only the brand and the two icon buttons. */
+@media (max-width: 1024px) {
+  /* Tablet widths use the same compact bar as phones so the fixed header never
+     wraps its long story navigation into a second, content-covering row. */
   .site-shell__header { top: .45rem; gap: .5rem; padding: .5rem .7rem .5rem .95rem; }
   .site-shell__header .site-shell__desktop-nav { display: none; }
   .site-shell__header .site-shell__menu-btn { display: grid; }

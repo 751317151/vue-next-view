@@ -63,6 +63,7 @@
 import { useFocusTrap } from '../composables/useFocusTrap';
 import { trackSiteSignal } from '../composables/useSiteSignals';
 import { drawerDestinations } from '../../src/config/navigation';
+import { getResponsiveNavigationReturnTarget } from '../utils/responsive-navigation';
 
 const props = defineProps<{ modelValue: boolean }>();
 const emit = defineEmits<{ 'update:modelValue': [boolean]; settings: []; compass: [] }>();
@@ -124,7 +125,7 @@ const isOpen = computed(() => props.modelValue);
 useFocusTrap(isOpen, drawerEl, {
   onEscape: close,
   initialFocus: () => closeButton.value,
-  returnFocus: () => document.querySelector<HTMLElement>('.site-shell__menu-btn'),
+  returnFocus: getResponsiveNavigationReturnTarget,
   shouldReturnFocus: () => restoreFocus.value,
 });
 
