@@ -84,20 +84,6 @@ const neighbours = computed(() => {
   };
 });
 
-const copied = ref(false);
-let copyTimer = 0;
-const copyLink = async () => {
-  try {
-    await navigator.clipboard.writeText(canonical);
-    copied.value = true;
-    window.clearTimeout(copyTimer);
-    copyTimer = window.setTimeout(() => { copied.value = false; }, 1800);
-  } catch {
-    window.location.href = canonical;
-  }
-};
-
-onBeforeUnmount(() => window.clearTimeout(copyTimer));
 </script>
 
 <template>
@@ -142,9 +128,13 @@ onBeforeUnmount(() => window.clearTimeout(copyTimer));
 
       <div class="glint-detail__actions">
         <NuxtLink to="/glints" class="glint-detail__all">回到微光 <span aria-hidden="true">↩</span></NuxtLink>
-        <button type="button" class="glint-detail__copy" @click="copyLink">
-          {{ copied ? '链接收好啦 ✦' : '收藏这条链接 ↗' }}
-        </button>
+        <CopyTextAction
+          :text="canonical"
+          label="收藏这条链接 ↗"
+          success-label="链接收好啦 ✦"
+          manual-label="手动复制这条微光链接"
+          compact
+        />
       </div>
     </div>
 
@@ -237,10 +227,9 @@ onBeforeUnmount(() => window.clearTimeout(copyTimer));
 .glint-detail__signature b { font-size: .72rem; }
 
 .glint-detail__actions { position: relative; z-index: 1; display: flex; flex-wrap: wrap; justify-content: space-between; gap: .75rem; align-items: center; margin-top: 1.2rem; }
-.glint-detail__all, .glint-detail__copy { min-height: 2.55rem; padding: .45rem .85rem; border: 1px solid var(--bs-hairline); border-radius: 999px; background: var(--bs-surface-soft); color: var(--bs-ink-body); font: inherit; font-size: .8rem; text-decoration: none; cursor: pointer; transition: transform var(--bs-dur-quick) var(--bs-ease-pop), background var(--bs-dur-quick) ease; }
-.glint-detail__all:hover, .glint-detail__copy:hover { background: var(--bs-tint-yellow); transform: translateY(-2px); }
-.glint-detail__copy { border-color: var(--bs-border-accent); color: var(--bs-accent-ink); }
-.glint-detail__all:focus-visible, .glint-detail__copy:focus-visible { outline: 3px solid rgba(185, 167, 255, .72); outline-offset: 2px; }
+.glint-detail__all { display: inline-flex; align-items: center; min-height: 44px; box-sizing: border-box; padding: .45rem .85rem; border: 1px solid var(--bs-hairline); border-radius: 999px; background: var(--bs-surface-soft); color: var(--bs-ink-body); font-size: .8rem; text-decoration: none; transition: transform var(--bs-dur-quick) var(--bs-ease-pop), background var(--bs-dur-quick) ease; }
+.glint-detail__all:hover { background: var(--bs-tint-yellow); transform: translateY(-2px); }
+.glint-detail__all:focus-visible { outline: 3px solid rgba(185, 167, 255, .72); outline-offset: 2px; }
 
 .glint-detail__neighbours { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; margin-top: 1.1rem; }
 .glint-detail__neighbour { display: grid; gap: .22rem; min-width: 0; padding: .82rem .9rem; border: 1px dashed var(--bs-border); border-radius: 1rem; color: var(--bs-ink-body); text-decoration: none; transition: transform var(--bs-dur-base) var(--bs-ease-pop), background var(--bs-dur-base) ease; }
@@ -267,12 +256,11 @@ onBeforeUnmount(() => window.clearTimeout(copyTimer));
 @media (prefers-reduced-motion: reduce) {
   .glint-detail__orbit, .glint-detail__spark { animation: none; }
   .glint-detail__paper { transform: none; }
-  .glint-detail__all, .glint-detail__copy, .glint-detail__neighbour { transition: none; }
+  .glint-detail__all, .glint-detail__neighbour { transition: none; }
 }
 html.bs-reduced-motion .glint-detail__orbit,
 html.bs-reduced-motion .glint-detail__spark { animation: none; }
 html.bs-reduced-motion .glint-detail__paper { transform: none; }
 html.bs-reduced-motion .glint-detail__all,
-html.bs-reduced-motion .glint-detail__copy,
 html.bs-reduced-motion .glint-detail__neighbour { transition: none; }
 </style>
