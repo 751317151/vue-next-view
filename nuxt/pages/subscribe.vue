@@ -1,12 +1,17 @@
 <script setup lang="ts">
 import { siteConfig } from '../../src/config/site';
 import { createSubscriptionOpml, subscriptionLinks } from '../../src/utils/subscription-opml';
+import type { SubscriptionPreview } from '../../src/types/subscription-preview';
 
 const runtimeConfig = useRuntimeConfig();
 const requestUrl = useRequestURL();
 const origin = String(runtimeConfig.public.siteUrl || requestUrl.origin);
 const feedUrl = subscriptionLinks(origin).feed;
 const opml = createSubscriptionOpml(origin, siteConfig.name);
+const { data: mailbag, error: mailbagError } = await useAsyncData<SubscriptionPreview>(
+  'subscribe-mailbag-preview',
+  () => $fetch<SubscriptionPreview>('/api/subscription-preview'),
+);
 const title = '星光投递所 · RSS 订阅';
 const description = '把生活倒影的完整文章和生活微光，放进你喜欢的 RSS 阅读器。复制订阅地址，在阅读器中添加，就能按自己的节奏读到新故事。';
 
@@ -16,7 +21,7 @@ usePageSeo({
     '@context': 'https://schema.org',
     '@type': 'WebPage',
     name: title, description, inLanguage: siteConfig.locale,
-    dateModified: '2026-12-05',
+    dateModified: '2026-12-11',
     mainEntity: {
       '@type': 'DataFeed',
       name: `${siteConfig.name} · 文章与微光`,
@@ -57,6 +62,13 @@ usePageSeo({
       </section>
 
       <SubscriptionDeliveryKit :feed-url="feedUrl" :opml="opml" />
+
+      <SubscriptionMailbagPreview
+        :article="mailbag?.article ?? null"
+        :glint="mailbag?.glint ?? null"
+        :article-unavailable="Boolean(mailbagError) || Boolean(mailbag?.unavailable.article)"
+        :glint-unavailable="Boolean(mailbagError) || Boolean(mailbag?.unavailable.glint)"
+      />
 
       <section class="post-route" aria-labelledby="post-route-title">
         <h2 id="post-route-title">三小步，约好下次见</h2>

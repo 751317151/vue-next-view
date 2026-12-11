@@ -227,7 +227,11 @@ emoji: 🌇                       # 选填，默认 ✦
 订阅页的「星光投递所」增加了便笺／信封领取台：复制 RSS 地址，或下载可导入阅读器的
 OPML 文件。两种方式共用一条完整订阅源；文件预览、原生选项与下载在关闭 JavaScript
 时仍可用，切换方式或收起预览会取消旧复制任务。纸页反馈遵循减少动效与环境暂停。
-设计与验证见 [星光领取台记录](docs/qa/2026-12-05-subscription-delivery.md)。
+领取台下方的「邮袋预览」只投影最新文章和微光的标题、摘要与永久链接，使用窄白名单
+接口，不把正文或 HTML 送到预览；内容源构建保持静态，D1 模式让 /subscribe 按请求
+渲染，避免最新来信冻结在部署时。设计与验证见
+[星光领取台记录](docs/qa/2026-12-05-subscription-delivery.md) 与
+[邮袋预览记录](docs/qa/2026-12-11-subscription-preview.md)。
 
 ## Nuxt public content boundary
 

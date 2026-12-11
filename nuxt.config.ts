@@ -172,6 +172,12 @@ export default defineNuxtConfig({
     '/about': useD1Content
       ? { prerender: false, cache: false, headers: { 'cache-control': 'no-store' } }
       : { prerender: true },
+    // The subscription preview reads the latest published article and glint.
+    // Keep the content-backed build static, but render D1-backed content per
+    // request so the mailbag cannot freeze at deploy time.
+    '/subscribe': useD1Content
+      ? { prerender: false, cache: false, headers: { 'cache-control': 'no-store' } }
+      : { prerender: true },
     '/api/growth': { cache: false },
     // URL filters and pages must render independently, including without JS.
     '/archive': { prerender: false, cache: false, headers: { 'cache-control': 'no-store' } },
@@ -229,7 +235,7 @@ export default defineNuxtConfig({
         '/friend',
         '/message',
         '/community-guidelines',
-        '/subscribe',
+        ...(!useD1Content ? ['/subscribe'] : []),
         ...(useD1Content ? [] : articleBackedRoutes),
         ...(hasSiteUrl && !useD1Content ? crawlerRoutes : []),
       ],

@@ -128,6 +128,84 @@ test('the real OPML download matches its preview and contains exactly the public
   await expect(kit(page)).not.toContainText('订阅成功');
 });
 
+test('the mailbag preview shows the newest real article and glint as readable links', async ({ page, request }) => {
+  await setup(page);
+  const browserApiRequests: string[] = [];
+  page.on('request', (request) => {
+    const path = new URL(request.url()).pathname;
+    if (/^\/api\/(?:articles|glints|subscription-preview)$/.test(path)) browserApiRequests.push(path);
+  });
+  await open(page);
+  const [articleResponse, glintResponse, previewResponse] = await Promise.all([
+    request.get('/api/articles'),
+    request.get('/api/glints'),
+    request.get('/api/subscription-preview'),
+  ]);
+  expect(articleResponse.ok()).toBe(true);
+  expect(glintResponse.ok()).toBe(true);
+  expect(previewResponse.ok()).toBe(true);
+  const articles = await articleResponse.json() as Array<{ slug: string; articleTitle: string; summary: string; createTime: string }>;
+  const glints = await glintResponse.json() as Array<{ slug: string; title: string; path?: string; date: string }>;
+  const mailbag = await previewResponse.json() as {
+    article: { slug: string; articleTitle: string; summary: string; createTime: string } | null;
+    glint: { slug: string; title: string; summary: string; date: string; path: string } | null;
+  };
+  expect(articles.length + glints.length).toBeGreaterThan(0);
+  const newestArticle = [...articles].sort((left, right) =>
+    right.createTime.localeCompare(left.createTime) || left.slug.localeCompare(right.slug),
+  )[0];
+  const newestGlint = [...glints].sort((left, right) =>
+    right.date.localeCompare(left.date) || left.slug.localeCompare(right.slug),
+  )[0];
+  expect(mailbag.article?.slug ?? null).toBe(newestArticle?.slug ?? null);
+  expect(mailbag.glint?.slug ?? null).toBe(newestGlint?.slug ?? null);
+
+  const preview = page.getByRole('region', { name: '邮袋里的最新两封信', exact: true });
+  await expect(preview).toBeVisible();
+  if (mailbag.article) {
+    const letter = preview.getByRole('link').filter({ hasText: mailbag.article.articleTitle });
+    await expect(letter).toHaveAttribute('href', `/article/${mailbag.article.slug}`);
+    if (mailbag.article.summary) await expect(letter).toContainText(mailbag.article.summary);
+  }
+  if (mailbag.glint) {
+    const letter = preview.getByRole('link').filter({ hasText: mailbag.glint.title });
+    await expect(letter).toHaveAttribute('href', mailbag.glint.path);
+    if (mailbag.glint.summary) await expect(letter).toContainText(mailbag.glint.summary);
+  }
+  expect(browserApiRequests).toEqual([]);
+});
+
+test('the mailbag cards remain inside a 320px viewport', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  await setup(page);
+  await open(page);
+  const preview = page.getByRole('region', { name: '邮袋里的最新两封信', exact: true });
+  await expect(preview).toBeVisible();
+  const geometry = await preview.evaluate((section) => {
+    const bounds = section.getBoundingClientRect();
+    const links = Array.from(section.querySelectorAll('a')).map((link) => {
+      const rect = link.getBoundingClientRect();
+      return { left: rect.left, right: rect.right };
+    });
+    return {
+      viewportWidth: window.innerWidth,
+      sectionLeft: bounds.left,
+      sectionRight: bounds.right,
+      sectionClientWidth: section.clientWidth,
+      sectionScrollWidth: section.scrollWidth,
+      documentWidth: document.documentElement.scrollWidth,
+      links,
+    };
+  });
+  expect(geometry.sectionLeft).toBeGreaterThanOrEqual(0);
+  expect(geometry.sectionRight).toBeLessThanOrEqual(geometry.viewportWidth);
+  expect(geometry.documentWidth).toBeLessThanOrEqual(geometry.viewportWidth);
+  for (const link of geometry.links) {
+    expect(link.left).toBeGreaterThanOrEqual(0);
+    expect(link.right).toBeLessThanOrEqual(geometry.viewportWidth);
+  }
+});
+
 test('native keyboard modes retain focus without changing the URL, storage or making subscription requests', async ({ page }) => {
   await setup(page);
   await open(page);
@@ -323,6 +401,11 @@ test('without JavaScript native modes, file preview and the real OPML download r
     const page = await context.newPage();
     const response = await page.goto('/subscribe');
     expect(response?.status()).toBe(200);
+    const dispatchPreview = page.getByRole('region', { name: '邮袋里的最新两封信', exact: true });
+    await expect(dispatchPreview).toBeVisible();
+    const previewLinks = await dispatchPreview.getByRole('link').evaluateAll((nodes) => nodes.map((node) => (node as HTMLAnchorElement).pathname));
+    expect(previewLinks.length).toBeGreaterThan(0);
+    expect(previewLinks.every((path) => /^\/(?:article|glints)\//.test(path))).toBe(true);
     await expect(choice(page, 'address')).toBeChecked();
     await expect(copyAddress(page)).toBeDisabled();
     await showFile(page);
