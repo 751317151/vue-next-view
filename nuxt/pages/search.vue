@@ -226,6 +226,12 @@ useSeoMeta({
             <h2>这颗星星，还在远一点的地方</h2>
             <template v-if="selectedKind !== 'all' && counts.all"><p>另一边还有 {{ counts.all }} 条线索，也许故事藏在那里。</p><NuxtLink :to="searchLocation({ kind: 'all' })" class="search-empty__reset">看看全部线索 <span aria-hidden="true">↗</span></NuxtLink></template>
             <p v-else>试试更短的词，或换一种说法。<br />也可以让下面的小线索带路。</p>
+            <section v-if="selectedKind === 'all' && tokens.length > 1" class="search-empty__loosen" aria-label="拆开关键词搜索">
+              <p>把线索拆开，单独找找：</p>
+              <div class="search-suggestions">
+                <NuxtLink v-for="token in tokens" :key="token" :to="searchLocation({ q: token, kind: 'all' })">只搜「{{ token }}」 <span aria-hidden="true">↗</span></NuxtLink>
+              </div>
+            </section>
             <div class="search-suggestions" aria-label="换个关键词"><NuxtLink v-for="term in suggestions.slice(0, 5)" :key="term" :to="searchLocation({ q: term, kind: 'all' })">{{ term }} <span aria-hidden="true">↗</span></NuxtLink></div>
           </div>
 
@@ -361,6 +367,10 @@ useSeoMeta({
 .search-empty p { color: var(--bs-ink-soft); font-size: .87rem; line-height: 1.9; }
 .search-empty__reset { display: inline-flex; align-items: center; gap: .5rem; min-height: 44px; color: var(--bs-link); font-size: .86rem; }
 .search-empty .search-suggestions { justify-content: center; }
+.search-empty__loosen { margin-top: 1rem; padding-top: .8rem; border-top: 1px dashed var(--search-line); animation: search-clues-in var(--bs-dur-mid) var(--bs-ease-pop) both; }
+.search-empty__loosen > p { margin: 0; font-size: .75rem; }
+.search-empty__loosen .search-suggestions { margin-top: .55rem; }
+@keyframes search-clues-in { from { opacity: .45; transform: translateY(5px) rotate(-.4deg); } to { opacity: 1; transform: none; } }
 .search-office :is(a, button):focus-visible, .search-status:focus-visible { outline: 2px solid var(--bs-link); outline-offset: 4px; }
 @keyframes search-spin { 0%, 100% { transform: rotate(-12deg) scale(1); } 50% { transform: rotate(60deg) scale(1.2); } }
 @keyframes search-blink { 0%, 40%, 70%, 100% { transform: scaleY(1); } 55% { transform: scaleY(.1); } }
@@ -399,6 +409,6 @@ useSeoMeta({
   .search-empty h2 { font-size: 1.05rem; }
 }
 @media (max-width: 360px) { .search-office h1 { font-size: 1.75rem; } .search-office__mascot { flex-basis: 74px; } .search-office__mascot svg { width: 74px; } .search-form__submit { padding: .5rem; } .search-form__submit > span:last-child { display: none; } }
-@media (prefers-reduced-motion: reduce) { .search-loading__star, .search-office__mascot:hover .search-office__eyes { animation: none; } .search-line-move, .search-office__lens, .search-form__submit, .search-suggestions a, .search-filters a, .search-guide nav b { transition: none; } }
-html.bs-reduced-motion .search-loading__star, html.bs-reduced-motion .search-office__eyes { animation: none; }
+@media (prefers-reduced-motion: reduce) { .search-loading__star, .search-office__mascot:hover .search-office__eyes, .search-empty__loosen { animation: none; } .search-line-move, .search-office__lens, .search-form__submit, .search-suggestions a, .search-filters a, .search-guide nav b { transition: none; } }
+html.bs-reduced-motion .search-loading__star, html.bs-reduced-motion .search-office__eyes, html.bs-reduced-motion .search-empty__loosen, html.bs-motion-paused .search-empty__loosen { animation: none; }
 </style>

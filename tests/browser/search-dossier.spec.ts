@@ -11,7 +11,8 @@ const records: PublicSearchResult[] = Array.from({ length: 47 }, (_, index) => (
 const fixture = (url: string): PublicSearchPage => {
   const params = new URL(url).searchParams;
   const selected = params.get('kind') || 'all';
-  const matches = params.get('q') === '猫' ? records.slice(-1) : records;
+  const query = params.get('q') || '';
+  const matches = query === '猫' ? records.slice(-1) : query === '星光 未命中' || query === '未命中' ? [] : records;
   const items = matches.filter((item) => selected === 'all' || item.kind === selected);
   if (params.get('sort') === 'recent') items.reverse();
   const totalPages = Math.ceil(items.length / 12);
@@ -74,6 +75,44 @@ test('recent sort comes from the full matching set and changing it resets the pa
   await expect(page).not.toHaveURL(/page=/);
   await expect(page.locator('.search-slip h2').first()).toHaveText('星光线索 47');
   await expect(page.getByRole('link', { name: '下一叠线索' })).toHaveAttribute('href', /sort=recent.*page=2/);
+});
+
+test('a multi-word miss can be loosened into one-clue searches that recover stories', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.addInitScript(() => { localStorage.setItem('blackstar-theme', 'dark'); localStorage.setItem('blackstar-motion', 'full'); });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.reload();
+  await hydrated(page);
+  await submit(page, '星光 未命中');
+  await expect(page.locator('html')).toHaveClass(/bs-dark/);
+  await expect(page.locator('.search-empty')).toBeVisible();
+  const loosen = page.locator('.search-empty__loosen');
+  await expect(loosen).toContainText('把线索拆开，单独找找');
+  const starClue = loosen.getByRole('link', { name: '只搜「星光」', exact: true });
+  await expect(loosen.getByRole('link')).toHaveCount(2);
+  const boxes = await loosen.getByRole('link').evaluateAll((nodes) => nodes.map((node) => {
+    const box = node.getBoundingClientRect();
+    return { left: box.left, right: box.right, height: box.height, viewport: document.documentElement.clientWidth };
+  }));
+  expect(boxes.every((box) => box.left >= 0 && box.right <= box.viewport && box.height >= 44)).toBe(true);
+  await expect(loosen).toHaveCSS('animation-name', 'search-clues-in');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(loosen).toHaveCSS('animation-name', 'none');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.evaluate(() => document.documentElement.classList.add('bs-motion-paused'));
+  await expect(loosen).toHaveCSS('animation-name', 'none');
+  await page.evaluate(() => document.documentElement.classList.remove('bs-motion-paused'));
+  const href = await starClue.getAttribute('href');
+  expect(new URL(href!, 'http://localhost').searchParams.get('q')).toBe('星光');
+  await starClue.click();
+  await expect(page).toHaveURL((url) => url.searchParams.get('q') === '星光');
+  await expect(page.locator('.search-slip')).toHaveCount(12);
+});
+
+test('a one-word miss does not offer a misleading split-search control', async ({ page }) => {
+  await submit(page, '未命中');
+  await expect(page.locator('.search-empty')).toBeVisible();
+  await expect(page.locator('.search-empty__loosen')).toHaveCount(0);
 });
 
 test('a failed turn keeps the requested address and gives keyboard retry the right page', async ({ page }) => {
