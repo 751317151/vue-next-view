@@ -95,7 +95,7 @@ test('a multi-word miss can be loosened into one-clue searches that recover stor
     return { left: box.left, right: box.right, height: box.height, viewport: document.documentElement.clientWidth };
   }));
   expect(boxes.every((box) => box.left >= 0 && box.right <= box.viewport && box.height >= 44)).toBe(true);
-  await expect(loosen).toHaveCSS('animation-name', 'search-clues-in');
+  await expect(loosen).toHaveCSS('animation-name', /search-clues-in/);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(loosen).toHaveCSS('animation-name', 'none');
   await page.emulateMedia({ reducedMotion: 'no-preference' });
