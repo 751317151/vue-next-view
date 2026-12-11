@@ -12,11 +12,18 @@ const props = withDefaults(defineProps<{
 });
 
 const openedSlug = ref('');
+let pendingHashSlug = '';
 const route = useRoute();
 const visible = computed(() => props.glints.slice(0, props.limit));
 
 const toggle = (slug: string) => {
+  pendingHashSlug = '';
   openedSlug.value = openedSlug.value === slug ? '' : slug;
+};
+const scrollLinkedGlint = (slug: string) => {
+  if (pendingHashSlug !== slug || openedSlug.value !== slug) return;
+  pendingHashSlug = '';
+  document.getElementById(slug)?.scrollIntoView({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
 };
 
 /**
@@ -25,19 +32,23 @@ const toggle = (slug: string) => {
  */
 const openFromHash = () => {
   if (typeof window === 'undefined') return;
-  const slug = linkedGlintSlug(window.location.hash, props.glints);
-  if (!slug) return;
+  const slug = linkedGlintSlug(window.location.hash, visible.value);
+  if (!slug) { pendingHashSlug = ''; return; }
 
+  pendingHashSlug = slug;
+  if (openedSlug.value === slug) {
+    void nextTick(() => scrollLinkedGlint(slug));
+    return;
+  }
   openedSlug.value = slug;
-  nextTick(() => {
-    document.getElementById(slug)?.scrollIntoView({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
-  });
+  // The fold changes the card height. Position a shared link after it opens,
+  // using the final geometry rather than the collapsed paper's header.
 };
 
 onMounted(openFromHash);
 // Vue Router can change a fragment with pushState, without native hashchange.
 // Scoped watchers cover those links and dispose automatically with the strip.
-watch([() => route.hash, () => props.glints], openFromHash, { flush: 'post' });
+watch([() => route.hash, visible], openFromHash, { flush: 'post' });
 
 /** 日期只显示「11 月 18 日」：年份在微光这种短记录里是噪音。 */
 const dayLabel = (value: string) => {
@@ -67,20 +78,26 @@ const dayLabel = (value: string) => {
         >
           <span class="glint__stamp" aria-hidden="true">{{ glint.emoji }}</span>
           <span class="glint__copy">
-            <span class="glint__date">{{ dayLabel(glint.date) }}</span>
+            <time class="glint__date" :datetime="glint.date">{{ dayLabel(glint.date) }}</time>
             <strong>{{ glint.title }}</strong>
             <span class="glint__summary">{{ glint.summary || glint.text }}</span>
           </span>
-          <span class="glint__toggle" aria-hidden="true">{{ openedSlug === glint.slug ? '−' : '＋' }}</span>
+          <span class="glint__toggle" aria-hidden="true"></span>
         </button>
         <NuxtLink :to="glint.path || `/glints/${encodeURIComponent(glint.slug)}`" class="glint__open-page">单独看这条 ↗</NuxtLink>
       </span>
-      <div v-show="openedSlug === glint.slug" :id="`glint-body-${glint.id}`" class="glint__body">
-        <div v-html="glint.html"></div>
-        <NuxtLink :to="glint.path || `/glints/${encodeURIComponent(glint.slug)}`" class="glint__permalink">
-          这条微光 <span aria-hidden="true">→</span>
-        </NuxtLink>
-      </div>
+      <Transition name="glint-fold" @after-enter="scrollLinkedGlint(glint.slug)">
+        <div v-show="openedSlug === glint.slug" :id="`glint-body-${glint.id}`" class="glint__body" :inert="openedSlug !== glint.slug">
+          <div class="glint__body-clip">
+            <div class="glint__body-content">
+              <div v-html="glint.html"></div>
+              <NuxtLink :to="glint.path || `/glints/${encodeURIComponent(glint.slug)}`" class="glint__permalink">
+                这条微光 <span aria-hidden="true">→</span>
+              </NuxtLink>
+            </div>
+          </div>
+        </div>
+      </Transition>
     </article>
   </div>
 </template>
@@ -128,7 +145,7 @@ const dayLabel = (value: string) => {
   cursor: pointer;
 }
 .glint__toggle-hit:focus-visible { outline: 3px solid rgba(185, 167, 255, .7); outline-offset: 2px; }
-.glint__open-page { align-self: center; padding: .25rem .45rem; border-radius: 999px; color: var(--bs-ink-muted); font-size: .65rem; text-decoration: none; white-space: nowrap; transition: color var(--bs-dur-quick) ease, background var(--bs-dur-quick) ease; }
+.glint__open-page { display: inline-flex; align-items: center; justify-content: center; align-self: center; min-height: 44px; box-sizing: border-box; padding: .25rem .6rem; border-radius: 999px; color: var(--bs-ink-muted); font-size: .65rem; text-decoration: none; white-space: nowrap; transition: color var(--bs-dur-quick) ease, background var(--bs-dur-quick) ease; }
 .glint__open-page:hover { background: var(--bs-tint-yellow); color: var(--bs-accent-ink); }
 .glint__open-page:focus-visible { outline: 3px solid rgba(185, 167, 255, .7); outline-offset: 2px; }
 
@@ -143,22 +160,35 @@ const dayLabel = (value: string) => {
   background: var(--bs-paper-strong);
   font-size: .95rem;
   line-height: 1;
+  transition: transform var(--bs-dur-mid) var(--bs-ease-soft), background var(--bs-dur-mid) ease;
 }
+.glint.is-open .glint__stamp { background: var(--bs-tint-yellow); transform: rotate(-9deg); }
 
 .glint__copy { display: grid; gap: .05rem; min-width: 0; }
 .glint__date { color: var(--bs-accent-ink); font-size: .66rem; letter-spacing: .08em; }
 .glint__copy strong { overflow: hidden; color: var(--bs-ink); font-size: .9rem; font-weight: 600; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
 .glint__summary { overflow: hidden; color: var(--bs-ink-soft); font-size: .78rem; line-height: 1.6; text-overflow: ellipsis; white-space: nowrap; }
-.glint__toggle { color: var(--bs-ink-faint); font-size: .9rem; transition: transform var(--bs-dur-quick) var(--bs-ease-pop), color var(--bs-dur-quick) ease; }
-.glint__toggle-hit:hover .glint__toggle { color: var(--bs-accent-ink); transform: rotate(90deg); }
+.glint__toggle { position: relative; display: block; width: 1.4rem; height: 1.4rem; border: 1px dashed var(--bs-border-accent); border-radius: 50%; color: var(--bs-accent-ink); transition: background var(--bs-dur-quick) ease, border-color var(--bs-dur-quick) ease; }
+.glint__toggle::before, .glint__toggle::after { position: absolute; inset: 50% auto auto 50%; width: .55rem; height: 1px; background: currentColor; content: ""; transform: translate(-50%, -50%); }
+.glint__toggle::after { transform: translate(-50%, -50%) rotate(90deg); transition: transform var(--bs-dur-mid) var(--bs-ease-glide); }
+.glint.is-open .glint__toggle { border-style: solid; background: var(--bs-tint-yellow); }
+.glint.is-open .glint__toggle::after { transform: translate(-50%, -50%) rotate(0); }
+.glint__toggle-hit:hover .glint__toggle { border-color: var(--bs-accent-ink); background: var(--bs-tint-yellow); }
 
 .glint__body {
-  padding: 0 1rem .85rem 3.45rem;
+  display: grid;
+  grid-template-rows: 1fr;
   color: var(--bs-ink-body);
   font-size: .86rem;
   line-height: 1.9;
-  animation: glint-unfold var(--bs-dur-base) var(--bs-ease-soft);
 }
+.glint__body-clip { min-height: 0; overflow: hidden; }
+.glint__body-content { position: relative; padding: .75rem 1rem 1rem 3.45rem; overflow-wrap: anywhere; }
+.glint__body-content::before { position: absolute; inset: 0 1rem auto 3.45rem; border-top: 1px dashed var(--bs-border-accent); content: ""; }
+.glint-fold-enter-active, .glint-fold-leave-active { transition: grid-template-rows var(--bs-dur-mid) var(--bs-ease-glide), opacity var(--bs-dur-base) ease; }
+.glint-fold-enter-active .glint__body-content, .glint-fold-leave-active .glint__body-content { transition: transform var(--bs-dur-mid) var(--bs-ease-glide); }
+.glint-fold-enter-from, .glint-fold-leave-to { grid-template-rows: 0fr; opacity: 0; }
+.glint-fold-enter-from .glint__body-content, .glint-fold-leave-to .glint__body-content { transform: translateY(-.45rem); }
 .glint__body :deep(p) { margin: 0 0 .55rem; }
 .glint__body :deep(p:last-child) { margin-bottom: 0; }
 
@@ -166,6 +196,8 @@ const dayLabel = (value: string) => {
   display: inline-flex;
   gap: .3rem;
   align-items: center;
+  min-height: 44px;
+  box-sizing: border-box;
   margin-top: .45rem;
   padding: .22rem .58rem;
   border: 1px dashed var(--bs-border-accent);
@@ -182,25 +214,26 @@ const dayLabel = (value: string) => {
 .glint__permalink:hover span { transform: translateX(3px); }
 .glint__permalink:focus-visible { outline: 3px solid rgba(185, 167, 255, .7); outline-offset: 2px; }
 
-@keyframes glint-unfold {
-  from { opacity: 0; transform: translateY(-4px); }
-  to { opacity: 1; transform: none; }
-}
-
 @media (max-width: 560px) {
   .glint__head { grid-template-columns: minmax(0, 1fr); padding-right: .18rem; }
   .glint__open-page { justify-self: end; margin: -.15rem .35rem .3rem 0; }
   .glint__summary { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-  .glint__body { padding-left: .9rem; }
+  .glint__body-content { padding-left: .9rem; }
+  .glint__body-content::before { left: .9rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .glint, .glint__toggle { transition: none; }
-  .glint__body { animation: none; }
+  .glint, .glint__stamp, .glint__toggle, .glint__toggle::after { transition: none; }
+  .glint-fold-enter-active, .glint-fold-leave-active, .glint-fold-enter-active .glint__body-content, .glint-fold-leave-active .glint__body-content { transition: none; }
   .glint__permalink, .glint__permalink span, .glint__open-page { transition: none; }
 }
 html.bs-reduced-motion .glint,
-html.bs-reduced-motion .glint__toggle { transition: none; }
-html.bs-reduced-motion .glint__body { animation: none; }
+html.bs-reduced-motion .glint__stamp,
+html.bs-reduced-motion .glint__toggle,
+html.bs-reduced-motion .glint__toggle::after,
+html.bs-reduced-motion .glint-fold-enter-active,
+html.bs-reduced-motion .glint-fold-leave-active,
+html.bs-reduced-motion .glint-fold-enter-active .glint__body-content,
+html.bs-reduced-motion .glint-fold-leave-active .glint__body-content { transition: none; }
 html.bs-reduced-motion .glint__permalink,
 html.bs-reduced-motion .glint__permalink span,
 html.bs-reduced-motion .glint__open-page { transition: none; }
