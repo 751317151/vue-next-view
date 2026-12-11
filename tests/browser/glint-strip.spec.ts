@@ -113,9 +113,15 @@ for (const preference of ['system', 'site'] as const) {
     else await page.addInitScript(() => localStorage.setItem('blackstar-motion', 'reduced'));
     await openList(page);
     const first = papers(page).first();
-    await toggle(first).click();
+    const quiet = await first.evaluate(async (paper) => {
+      paper.querySelector<HTMLButtonElement>('button')!.click();
+      await Promise.resolve();
+      const body = paper.querySelector<HTMLElement>('.glint__body')!;
+      const content = paper.querySelector<HTMLElement>('.glint__body-content')!;
+      return [body, content].map((element) => getComputedStyle(element).transitionDuration.split(',').map(parseFloat));
+    });
+    for (const durations of quiet) expect(Math.max(...durations)).toBeLessThanOrEqual(.001);
     await expect(fold(first)).toBeVisible();
-    await expect.poll(() => fold(first).evaluate((body) => body.getAnimations().length)).toBe(0);
     await toggle(first).click();
     await expect(fold(first)).toBeHidden();
     await expect(fold(first)).toHaveJSProperty('inert', true);
