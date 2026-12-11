@@ -119,7 +119,7 @@ onBeforeUnmount(() => {
             :aria-busy="removingIds.includes(message.id)"
             :disabled="removingIds.includes(message.id)"
             @click="removeMessage(message.id, $event)"
-          >×</button>
+            >{{ removingIds.includes(message.id) ? '…' : '收好' }}</button>
         </li>
       </TransitionGroup>
 
@@ -157,7 +157,7 @@ onBeforeUnmount(() => {
 
 .board__list { position: relative; display: grid; gap: .85rem; margin: 0; padding: 0; list-style: none; }
 
-.note { position: relative; display: grid; grid-template-columns: auto 1fr; gap: .8rem; align-items: start; padding: 1.05rem 1.9rem 1rem 1.15rem; border: 1px solid var(--bs-border); border-radius: 1.1rem; background: var(--bs-surface-strong); box-shadow: var(--bs-shadow-soft); transform: rotate(var(--note-tilt)); transition: transform var(--bs-dur-base) var(--bs-ease-pop), box-shadow var(--bs-dur-base) ease, background var(--bs-dur-base) ease; }
+.note { position: relative; display: grid; grid-template-columns: auto 1fr; gap: .8rem; align-items: start; padding: 1.05rem 3.4rem 1rem 1.15rem; border: 1px solid var(--bs-border); border-radius: 1.1rem; background: var(--bs-surface-strong); box-shadow: var(--bs-shadow-soft); transform: rotate(var(--note-tilt)); transition: transform var(--bs-dur-base) var(--bs-ease-pop), box-shadow var(--bs-dur-base) ease, background var(--bs-dur-base) ease; }
 .note:hover { transform: rotate(0deg) translateY(-3px); background: var(--bs-surface-solid); box-shadow: var(--bs-shadow); }
 .note::after { position: absolute; inset: auto .9rem .55rem; height: 2px; border-radius: 999px; background: linear-gradient(90deg, rgba(255, 143, 179, .5), rgba(185, 167, 255, .3)); content: ""; opacity: 0; transition: opacity var(--bs-dur-base) ease; }
 .note:hover::after { opacity: 1; }
@@ -173,10 +173,11 @@ onBeforeUnmount(() => {
 .note__status { color: var(--bs-accent-ink); font-size: .76rem; }
 .note.is-removing { border-style: dashed; border-color: var(--bs-border-accent); }
 .note.is-removing .note__pin { animation: note-unpin 900ms var(--bs-ease-breathe) infinite; }
-.note__remove { position: absolute; top: .5rem; right: .5rem; display: grid; place-items: center; width: 1.5rem; height: 1.5rem; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #c3b6d2; font-size: 1rem; cursor: pointer; opacity: 0; transition: var(--bs-dur-quick) ease; }
+.note__remove { position: absolute; top: .45rem; right: .45rem; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px double var(--bs-border-accent); border-radius: 50%; background: var(--bs-paper); color: var(--bs-accent-ink); font: .66rem/1 var(--bs-font-hand-rich); cursor: pointer; opacity: 0; transition: opacity var(--bs-dur-quick) ease, transform var(--bs-dur-quick) var(--bs-ease-pop), background var(--bs-dur-quick) ease; }
 .note:hover .note__remove, .note__remove:focus-visible { opacity: 1; }
-.note__remove:hover:not(:disabled) { background: rgba(255, 143, 179, .2); color: var(--bs-accent-strong); transform: rotate(90deg); }
+.note__remove:hover:not(:disabled) { background: var(--bs-tint-pink); color: var(--bs-accent-strong); transform: rotate(7deg) scale(1.04); }
 .note__remove:disabled { opacity: .55; cursor: progress; }
+.note__remove:focus-visible { outline: 2px solid var(--bs-link-strong); outline-offset: 3px; }
 
 /* Fresh note pops in with a little bounce. */
 .note.is-fresh { animation: note-drop var(--bs-dur-slow) var(--bs-ease-pop); background: rgba(255, 228, 138, .22); }
@@ -203,7 +204,7 @@ onBeforeUnmount(() => {
 .board__error { display: flex; align-items: center; gap: .45rem; margin: 0; padding: .6rem .85rem; border: 1px dashed rgba(255, 143, 179, .5); border-radius: .9rem; background: var(--bs-tint-pink); color: var(--bs-accent-strong); font-size: .84rem; }
 
 @media (max-width: 560px) {
-  .note { padding-right: 1.4rem; }
+  .note { padding-right: 3.4rem; }
   .note__remove { opacity: 1; }
 }
 

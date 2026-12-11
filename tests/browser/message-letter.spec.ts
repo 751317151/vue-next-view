@@ -196,6 +196,33 @@ test('a local note has an explicit local receipt and never sends a mutation requ
   expect(posts).toHaveLength(0);
 });
 
+test('320px readers can tap a clearly visible 44px own-note return stamp', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  const posts = await open(page);
+  await name(page).fill('口袋旅人');
+  await text(page).fill('谢谢你留在留言墙上的小小温柔。');
+  await send(page).click();
+  await expect.poll(() => posts.length).toBe(1);
+  await finish(posts[0]!, { name: '口袋旅人', text: '谢谢你留在留言墙上的小小温柔。' });
+
+  const ownNote = page.locator('.board__list > .note').filter({ hasText: '谢谢你留在留言墙上的小小温柔。' });
+  const returnStamp = ownNote.getByRole('button', { name: '收回 口袋旅人 的留言', exact: true });
+  await expect(returnStamp).toBeVisible();
+  const target = await returnStamp.evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    const card = element.closest('.note')!.getBoundingClientRect();
+    return { width: rect.width, height: rect.height, top: rect.top, right: rect.right, cardTop: card.top, cardRight: card.right };
+  });
+  expect(target.width).toBeGreaterThanOrEqual(44);
+  expect(target.height).toBeGreaterThanOrEqual(44);
+  expect(target.top).toBeGreaterThanOrEqual(target.cardTop);
+  expect(target.right).toBeLessThanOrEqual(target.cardRight);
+
+  await returnStamp.tap();
+  await expect(ownNote).toHaveCount(0);
+  await expect(page.locator('.board__notice')).toContainText('已经收好');
+});
+
 for (const dark of [false, true]) {
   test(`320px ${dark ? 'dark' : 'light'} long letter and keyboard preview remain readable without overflow`, async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 740 });
