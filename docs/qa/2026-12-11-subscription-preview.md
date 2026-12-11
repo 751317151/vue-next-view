@@ -20,3 +20,20 @@ unavailable 表示对应来源不可用。响应设置 cache-control: no-store�
 - npm run test:feed、npm run typecheck:nuxt、git diff --check 通过后再进行完整浏览器
   回归；生产构建仍需在目标 Pages 环境复核。
 
+## 本机生产产物复核 · 2026-12-11
+
+- `npm run build:cf` 在 Cloudflare Pages 预设下退出 0，耗时 57.3 秒。
+- `npm run validate:seo` 通过：30 条 sitemap URL；`npm run validate:rendered` 通过：
+  8 个静态 HTML 页面及运行时集合边界。
+- `npm run test:feed` 的 RSS、微光身份、OPML 和订阅预览测试共 19 项通过。
+- 使用本机 Wrangler Pages Worker（`127.0.0.1:8890`）运行 `npm run smoke:worker`：
+  30 条 sitemap 路由、robots、私有页面排除、JSON-LD、SSR 搜索、文章集合／详情、
+  OPML、5 组归档与 9 组探索变体全部通过。订阅页真实 Worker 浏览器回归
+  `tests/browser/subscription-delivery.spec.ts --workers=1` 为 15 / 15 通过，
+  覆盖最近内容链接、320px 双主题、无 JavaScript 下载与动效偏好。
+- 构建显示 PLUGIN_TIMINGS 诊断；Wrangler 本机预览显示 `node:process` side-effects
+  和生成 `payload` 重复键警告。检查均退出 0；没有宣称无警告。
+
+这组证据验证的是仓库产物在本机 Pages Worker 的行为，不替代目标 Pages 部署、正式
+D1 binding 或正式域名上的复核。
+
