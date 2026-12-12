@@ -111,6 +111,15 @@ motion/reveal lifecycles retain the site's paper-and-star visual language.
 `test:explore` and the isolated local `smoke:explore` gate cover the public
 projection, facets, pagination, draw scope and live publication boundary.
 
+Glint dates now group every same-day record into a linked paper bundle, while
+singleton days keep their direct destination. Counted date stickers preserve
+native shareable day anchors and keyboard traversal; unique canonical glint
+links remain on each individual record. UTC calendar construction is covered
+across boundary time zones. Limited arrival ink follows reduced-motion and
+ambient-pause settings; SSR still exposes every note. Current date, keyboard,
+no-JavaScript, narrow-theme, direct-share and motion verification is recorded in
+`docs/qa/2026-12-12-glint-calendar-bundles.md`.
+
 The category and tag entrances now share a curiosity catalogue with distinct
 folder and paper-tag shapes, truthful totals, local normalized lookup and
 stable count/name sorting. Native theme links and the complete CollectionPage
