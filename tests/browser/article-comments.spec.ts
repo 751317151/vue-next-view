@@ -80,7 +80,7 @@ test('the comment corner wakes near the end of the story instead of joining the 
   await gate.scrollIntoViewIfNeeded();
   await expect(corner(page)).toBeVisible();
   await expect.poll(() => gets.length).toBe(1);
-  await expect(roots(page)).toHaveCount(2);
+  await expect(corner(page).locator('.article-comments__list > .comment-note')).toHaveCount(2);
 });
 
 test('reply composer sends its root, focuses the draft and can cancel without losing text', async ({ page }) => {
@@ -119,6 +119,7 @@ test('display-promoted replies cannot receive replies and a fresh page reconnect
   await expect(independentReply.getByRole('button', { name: '收回', exact: true })).toBeVisible();
   await expect(note(page, 1).getByRole('button', { name: '回复', exact: true })).toBeEnabled();
   await page.reload();
+  await page.locator('#article-comments').scrollIntoViewIfNeeded();
   await corner(page).waitFor({ state: 'visible' });
   await expect.poll(() => gets.length).toBe(2);
   await gets[1].fulfill({ json: { comments: comments.map((comment) => ({ ...comment, canReply: comment.parentId === null })), shared: true } });
