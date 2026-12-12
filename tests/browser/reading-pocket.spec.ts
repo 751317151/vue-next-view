@@ -49,6 +49,15 @@ const expectScrollLocked = async (page: Page, locked: boolean) => {
   await expect.poll(() => page.locator('body').evaluate((element) => (element as HTMLElement).style.overflow)).toBe(locked ? 'hidden' : '');
 };
 
+const wakeComments = async (page: Page) => {
+  const gate = page.locator('#article-comments');
+  await gate.scrollIntoViewIfNeeded();
+  // The comment island adds its form after intersection; settle the final page
+  // height before pocket and return-to-top assertions inspect docked controls.
+  await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
+  await expect(page.locator('.article-comments')).toBeVisible();
+};
+
 const openPocket = async (page: Page) => {
   // The SSR entry is visible before layout mounting finishes. Wait for the
   // real media-query move and both ClientOnly/SSR tools before pressing once.
@@ -123,7 +132,7 @@ for (const appearance of ['light-full', 'dark-gentle'] as const) {
     await seedPocket(page, { appearance });
     const submissions = await mockComments(page);
     await page.goto(articlePath);
-    await page.locator('#article-comments').scrollIntoViewIfNeeded();
+    await wakeComments(page);
     const comments = page.locator('.article-comments');
     const draft = comments.getByLabel('评论内容', { exact: true });
     const submit = comments.getByRole('button', { name: '贴上评论 ✦', exact: true });
@@ -309,7 +318,9 @@ test('compact return to top closes the pocket before scrolling and gives focus t
   await seedPocket(page);
   await mockComments(page);
   await page.goto(articlePath);
-  await page.locator('#article-comments').scrollIntoViewIfNeeded();
+  await wakeComments(page);
+  await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
+  await expect(page.locator('#reading-pocket-jump .to-top')).toBeVisible();
   await expect(page.locator('.article-comments button[type="submit"]')).toBeEnabled();
   await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
   await expect.poll(() => page.evaluate(() => window.scrollY > window.innerHeight * .75)).toBe(true);
