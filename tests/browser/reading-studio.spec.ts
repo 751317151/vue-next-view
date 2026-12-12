@@ -145,6 +145,7 @@ test('adjusting the paper preserves body nodes, code actions, comment drafts and
   await open(page);
   const body = await page.locator('.reading__body').elementHandle();
   const paragraph = await page.locator('.reading__body p').first().elementHandle();
+  await page.locator('#article-comments').scrollIntoViewIfNeeded();
   await page.getByRole('textbox', { name: '评论内容', exact: true }).fill('排版调整后也替我留着。');
   const copies = page.locator('.reading__body').getByRole('button', { name: '复制代码', exact: true });
   const count = await copies.count();

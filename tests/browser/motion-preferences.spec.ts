@@ -404,6 +404,7 @@ test.describe('ambient pause feedback', () => {
     await page.goto('/article/nuxt4-seo-checklist');
     await expect(page.locator('.site-shell')).toHaveClass(/site-shell--tools-ready/);
     await page.evaluate(() => window.scrollTo({ top: window.innerHeight, behavior: 'instant' }));
+    await page.locator('#article-comments').scrollIntoViewIfNeeded();
     for (const selector of ['.reading-progress__star', '.article-comments__spark', '.mochi-companion__whisper-text']) {
       await expect(page.locator(selector)).toHaveCSS('animation-play-state', 'paused');
     }

@@ -92,6 +92,8 @@ const { fontSize: readingSize, leading: readingLeading, init: initReadingPrefs }
 const bodyEl = ref<HTMLElement | null>(null);
 const titleEl = ref<HTMLElement | null>(null);
 const finaleEl = ref<HTMLElement | null>(null);
+const commentsGate = ref<HTMLElement | null>(null);
+const commentsInReach = ref(false);
 const resume = ref<{ progress: number; headingId?: string; headingText?: string } | null>(null);
 const resumeDismissed = ref(false);
 const resumeChapter = computed(() => {
@@ -103,6 +105,7 @@ let readingTrailReady = false;
 let readingTrailTimer = 0;
 let lastTrackedProgress = 0;
 let finaleObserver: IntersectionObserver | null = null;
+let commentsObserver: IntersectionObserver | null = null;
 let hadCurrentFootprint = false;
 let readingRecordingSuspended = false;
 
@@ -415,6 +418,19 @@ onMounted(() => {
     }, { threshold: 0.4 });
     finaleObserver.observe(finaleEl.value);
   }
+  if (commentsGate.value) {
+    if (!('IntersectionObserver' in window)) {
+      commentsInReach.value = true;
+    } else {
+      commentsObserver = new IntersectionObserver((entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        commentsInReach.value = true;
+        commentsObserver?.disconnect();
+        commentsObserver = null;
+      }, { rootMargin: '960px 0px' });
+      commentsObserver.observe(commentsGate.value);
+    }
+  }
   window.addEventListener('scroll', onSpyScroll, { passive: true });
   window.addEventListener('resize', onSpyScroll, { passive: true });
   window.addEventListener('scroll', onReadingScroll, { passive: true });
@@ -432,6 +448,8 @@ onMounted(() => {
 onBeforeUnmount(() => {
   finaleObserver?.disconnect();
   finaleObserver = null;
+  commentsObserver?.disconnect();
+  commentsObserver = null;
   window.removeEventListener('scroll', onSpyScroll);
   window.removeEventListener('resize', onSpyScroll);
   window.removeEventListener('scroll', onReadingScroll);
@@ -571,13 +589,14 @@ onBeforeUnmount(() => {
       />
     </section>
 
-    <!-- 评论是客户端小岛，正文与文章元数据仍然保持 SSR。 -->
-    <ClientOnly>
-      <ArticleComments :slug="articleData.slug || slug" />
-      <template #fallback>
-        <section class="reading__comments-fallback" aria-label="评论角落">评论角落正在醒来…</section>
-      </template>
-    </ClientOnly>
+    <!-- 评论仍是客户端小岛；等读者走近页尾再唤醒，初始文章依赖图不必携带它。 -->
+    <div ref="commentsGate" id="article-comments" class="reading__comments-gate">
+      <LazyArticleComments v-if="commentsInReach" :slug="articleData.slug || slug" />
+      <section v-else class="reading__comments-fallback" aria-label="评论角落">
+        <span class="reading__comments-spark" aria-hidden="true">✉</span>
+        <span>评论角落的信笺在纸页尽头等你，走近一点就会醒来 ✦</span>
+      </section>
+    </div>
 
     <ArticleNextBooks :current="articleData" :recommendations="articleData.recommendations" />
   </article>
@@ -585,7 +604,13 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .reading { max-width: 820px; margin: 0 auto; padding: 1.5rem 0 5rem; }
-.reading__comments-fallback { margin-top: 3.5rem; padding-top: 2rem; border-top: 1px dashed rgba(185,167,255,.45); color: var(--bs-ink-muted); text-align: center; }
+.reading__comments-gate { scroll-margin-top: 5rem; }
+.reading__comments-fallback { display: flex; align-items: center; justify-content: center; gap: .5rem; margin-top: 3.5rem; padding: 1.1rem .8rem 1.8rem; border-top: 1px dashed rgba(185,167,255,.45); color: var(--bs-ink-muted); text-align: center; }
+.reading__comments-spark { display: inline-block; color: var(--bs-accent-strong); animation: comments-letter-wake 2.8s var(--bs-ease-soft) infinite; }
+@keyframes comments-letter-wake { 0%, 100% { opacity: .68; transform: translateY(0) rotate(-8deg); } 50% { opacity: 1; transform: translateY(-3px) rotate(8deg); } }
+:root.bs-reduced-motion .reading__comments-spark { animation: none; }
+:root.bs-motion-paused .reading__comments-spark { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .reading__comments-spark { animation: none; } }
 .reading__crumbs { display: flex; flex-wrap: wrap; gap: .45rem; align-items: center; color: var(--bs-ink-muted); font-size: .84rem; }
 .reading__crumbs a { color: var(--bs-link); text-decoration: none; }
 .reading__crumbs a:hover { color: var(--bs-accent-strong); }

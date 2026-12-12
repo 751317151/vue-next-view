@@ -37,6 +37,7 @@ test('comment report sends only its target, selected reason and optional detail,
   });
 
   await page.goto('/article/' + slug);
+  await page.locator('#article-comments').scrollIntoViewIfNeeded();
   const card = page.locator('.article-comments__list > .comment-note').filter({ hasText: comment.text });
   await card.getByRole('button', { name: '报告这条' }).click();
   const report = card.locator('.community-report');

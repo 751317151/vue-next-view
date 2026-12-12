@@ -143,6 +143,7 @@ test('fresh wheel and reading-key intent can each start a new trail after deleti
 
 test('comment editing, modified keys, IME, and synthetic gestures do not silently resume recording', async ({ page }) => {
   const other = await open(page);
+  await page.locator('#article-comments').scrollIntoViewIfNeeded();
   const draft = page.locator('.article-comments').getByLabel('评论内容', { exact: true });
   await draft.fill('保留这封还没寄出的回信');
   await removeElsewhere(page, other);
@@ -169,6 +170,7 @@ test('comment editing, modified keys, IME, and synthetic gestures do not silentl
 
 test('a fresh chapter choice resumes recording while keeping the article instance, focus handoff and comment draft', async ({ page }) => {
   const other = await open(page);
+  await page.locator('#article-comments').scrollIntoViewIfNeeded();
   const draft = page.locator('.article-comments').getByLabel('评论内容', { exact: true });
   await draft.fill('章节换了，回信也还在');
   const identity = await page.evaluate(() => (window as unknown as ArticleSignalWindow).__articleSignal.documentId);

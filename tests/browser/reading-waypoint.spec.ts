@@ -153,6 +153,7 @@ test('previous and next chapter links respect both ends of the story', async ({ 
 
 test('scroll tracking keeps the current hash, comment draft and focus owner', async ({ page }) => {
   await setup(page);
+  await page.locator('#article-comments').scrollIntoViewIfNeeded();
   const draft = page.locator('.article-comments').getByLabel('评论内容', { exact: true });
   const text = '翻几页故事，这封还没写完的回信也留在原处。';
   await draft.fill(text);

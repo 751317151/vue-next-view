@@ -32,6 +32,7 @@ const open = async (page: Page, initial = [context, recent, reply]) => {
     return route.fulfill({ json: { comments: initial, shared: true, nextCursor: cursor } });
   });
   await page.goto('/article/' + slug);
+  await page.locator('#article-comments').scrollIntoViewIfNeeded();
   await corner(page).waitFor({ state: 'visible' });
   await expect(roots(page)).toHaveCount(initial.filter((comment) => !comment.parentId).length);
   return { gets, posts, deletes };

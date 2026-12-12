@@ -51,8 +51,8 @@ const openComments = async (page: Page, options: { holdGet?: boolean } = {}) => 
     if (!options.holdGet) return route.fulfill({ json: { comments, shared: true } });
   });
   await page.goto('/article/' + slug);
-  // ClientOnly hydration is setup, not part of a comment transaction. Wait
-  // for that milestone within the existing test budget before assertions.
+  // Comments are a near-viewport island; wake them before transaction checks.
+  await page.locator('#article-comments').scrollIntoViewIfNeeded();
   await corner(page).waitFor({ state: 'visible' });
   await expect.poll(() => gets.length).toBe(1);
   if (!options.holdGet) await expect(corner(page).locator('.article-comments__list > .comment-note')).toHaveCount(2);
@@ -65,6 +65,23 @@ const publish = (route: Route, overrides: Record<string, unknown> = {}) => {
     deleteToken: 'token-new',
   } });
 };
+
+test('the comment corner wakes near the end of the story instead of joining the opening bundle', async ({ page }) => {
+  const gets: Route[] = [];
+  await page.route(endpoint, (route) => {
+    gets.push(route);
+    return route.fulfill({ json: { comments, shared: true, nextCursor: null } });
+  });
+  await page.goto('/article/' + slug, { waitUntil: 'domcontentloaded' });
+  const gate = page.locator('#article-comments');
+  await expect(gate).toContainText('评论角落的信笺');
+  expect(gets).toHaveLength(0);
+
+  await gate.scrollIntoViewIfNeeded();
+  await expect(corner(page)).toBeVisible();
+  await expect.poll(() => gets.length).toBe(1);
+  await expect(roots(page)).toHaveCount(2);
+});
 
 test('reply composer sends its root, focuses the draft and can cancel without losing text', async ({ page }) => {
   const { posts } = await openComments(page);

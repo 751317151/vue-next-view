@@ -123,6 +123,7 @@ for (const appearance of ['light-full', 'dark-gentle'] as const) {
     await seedPocket(page, { appearance });
     const submissions = await mockComments(page);
     await page.goto(articlePath);
+    await page.locator('#article-comments').scrollIntoViewIfNeeded();
     const comments = page.locator('.article-comments');
     const draft = comments.getByLabel('评论内容', { exact: true });
     const submit = comments.getByRole('button', { name: '贴上评论 ✦', exact: true });
@@ -308,6 +309,7 @@ test('compact return to top closes the pocket before scrolling and gives focus t
   await seedPocket(page);
   await mockComments(page);
   await page.goto(articlePath);
+  await page.locator('#article-comments').scrollIntoViewIfNeeded();
   await expect(page.locator('.article-comments button[type="submit"]')).toBeEnabled();
   await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
   await expect.poll(() => page.evaluate(() => window.scrollY > window.innerHeight * .75)).toBe(true);

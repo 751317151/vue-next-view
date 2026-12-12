@@ -177,6 +177,7 @@ test('article revision star note is visible, linked and mobile-safe', async ({ p
 
   // A revision jump stays in this story; it must not discard an unfinished reply.
   await expect(page.locator('.site-shell')).toHaveClass(/site-shell--tools-ready/);
+  await page.locator('#article-comments').scrollIntoViewIfNeeded();
   const commentDraft = page.locator('.article-comments').getByLabel('评论内容', { exact: true });
   const draftText = '去看看修订记录，回来还要接着写这封回信。';
   await commentDraft.fill(draftText);

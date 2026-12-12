@@ -51,6 +51,7 @@ test('the bookstall uses real recommendation links and summaries without pretend
 test('native keyboard unfolding leaves title navigation independent and preserves body nodes and comment drafts', async ({ page }) => {
   await openArticle(page);
   const body = await page.locator('.reading__body').elementHandle();
+  await page.locator('#article-comments').scrollIntoViewIfNeeded();
   await page.getByRole('textbox', { name: '评论内容', exact: true }).fill('挑好下一本，再带着这句话回来。');
   const first = books(page).first(); const summary = first.locator('summary');
   await summary.focus(); await page.keyboard.press('Enter');

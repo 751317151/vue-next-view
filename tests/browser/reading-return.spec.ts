@@ -186,6 +186,7 @@ test('system and site reduced motion plus ambient pause stop return-paper animat
 test('same-article excerpt return highlights repeatedly, preserves the draft and cannot leak into the next article', async ({ page }) => {
   await seed(page);
   await openArticle(page);
+  await page.locator('#article-comments').scrollIntoViewIfNeeded();
   const draft = page.locator('.article-comments').getByLabel('评论内容', { exact: true });
   await draft.fill('这是一封还没有递出的回信');
   for (let pass = 0; pass < 2; pass++) {
