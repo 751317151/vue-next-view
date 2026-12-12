@@ -40,7 +40,7 @@
     "test:search": "node --experimental-strip-types --test tests/search.test.mjs tests/search-history.test.mjs && node --test tests/search-page.test.mjs",
     "test:articles": "node --experimental-strip-types --test tests/article-revisions.test.mjs tests/related-articles.test.mjs tests/related-reading.test.mjs tests/article-collection.test.mjs && vite-node tests/article-seo.test.mjs",
     "test:motion": "node --experimental-strip-types --test tests/motion.test.mjs",
-    "test:message-letter": "node --experimental-strip-types --test tests/message-letter.test.mjs",
+    "test:message-letter": "node --experimental-strip-types --test tests/message-letter.test.mjs tests/message-draft.test.mjs",
     "test:friend": "node --experimental-strip-types --test tests/friend-card.test.mjs",
     "test:navigation": "node --experimental-strip-types --test tests/site-navigation.test.mjs",
     "test:reading-typography": "node --experimental-strip-types --test tests/reading-typography.test.mjs",

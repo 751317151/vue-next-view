@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { GuestMessage } from '../composables/useMessageBoard';
 import { useMessageLetter } from '../composables/useMessageLetter';
+import { clearMessageDraft, readMessageDraft, saveMessageDraft } from '../composables/useMessageDraft';
 
 const props = defineProps<{ ready: boolean; shared: boolean; pending: boolean; post: (name: string, text: string) => Promise<GuestMessage | null> }>();
 const emit = defineEmits<{ posted: [message: GuestMessage] }>();
@@ -14,7 +15,11 @@ const editor = ref<HTMLTextAreaElement | null>(null);
 const interactive = ref(false);
 const inspiration = ref('hello');
 const turn = ref(0);
+const draftVaultReady = ref(false);
+const draftSaveState = ref<'idle' | 'saving' | 'saved' | 'cleared' | 'unavailable'>('idle');
+const hasDraft = computed(() => Boolean(draftText.value.trim()));
 let earlyDraft: { name: string; text: string } | undefined;
+let draftSaveTimer = 0;
 const starters = [
   { id: 'hello', label: '路过一下', mark: '☁', hint: '路过这里，有哪一处让你想停一停？', opening: '路过这里，想留下一句：' },
   { id: 'little', label: '分享小事', mark: '✿', hint: '今天，有没有一件小事让你轻轻笑了？', opening: '今天遇到的一点小温暖：' },
@@ -29,6 +34,39 @@ const insertStarter = async () => {
   editor.value?.focus({ preventScroll: true });
   editor.value?.setSelectionRange(draftText.value.length, draftText.value.length);
 };
+const persistDraft = () => {
+  window.clearTimeout(draftSaveTimer);
+  if (!draftText.value.trim()) {
+    draftSaveState.value = clearMessageDraft() ? 'cleared' : 'unavailable';
+    return;
+  }
+  draftSaveState.value = saveMessageDraft({ name: draftName.value, text: draftText.value }) ? 'saved' : 'unavailable';
+};
+const queueDraftSave = () => {
+  if (!draftVaultReady.value) return;
+  window.clearTimeout(draftSaveTimer);
+  if (!draftText.value.trim()) {
+    persistDraft();
+    return;
+  }
+  draftSaveState.value = 'saving';
+  draftSaveTimer = window.setTimeout(persistDraft, 450);
+};
+const discardDraft = () => {
+  draftName.value = '';
+  draftText.value = '';
+  draftSaveState.value = clearMessageDraft() ? 'cleared' : 'unavailable';
+};
+const draftHelp = computed(() => {
+  if (draftSaveState.value === 'saving') return '正在把草稿收进本机抽屉…';
+  if (draftSaveState.value === 'saved') return '草稿已保存在这台设备的浏览器中，不会上传。';
+  if (draftSaveState.value === 'cleared') return '草稿匣已清空；投递后的留言不会留在草稿匣。';
+  if (draftSaveState.value === 'unavailable') return hasDraft.value
+    ? '浏览器未能保存草稿；请先复制文字后再离开。'
+    : '未能从本机草稿匣清除副本，可以再试一次。';
+  return '写到一半也没关系，内容会自动保存在这台设备，不会上传。';
+});
+watch([draftName, draftText], queueDraftSave, { flush: 'sync' });
 onBeforeMount(() => {
   if (!nuxtApp.isHydrating) return;
   // Capture native writing without changing the client's first render: its
@@ -37,8 +75,28 @@ onBeforeMount(() => {
     text: document.querySelector<HTMLTextAreaElement>('#message-text')?.value || '' };
 });
 onMounted(() => {
-  if (earlyDraft) { draftName.value = earlyDraft.name; draftText.value = earlyDraft.text; earlyDraft = undefined; }
+  const nativeDraft = earlyDraft;
+  const hasNativeDraft = Boolean(nativeDraft && (nativeDraft.name || nativeDraft.text));
+  if (hasNativeDraft && nativeDraft) {
+    draftName.value = nativeDraft.name;
+    draftText.value = nativeDraft.text;
+  } else {
+    const savedDraft = readMessageDraft();
+    if (savedDraft) {
+      draftName.value = savedDraft.name;
+      draftText.value = savedDraft.text;
+      draftSaveState.value = 'saved';
+    }
+  }
+  earlyDraft = undefined;
+  draftVaultReady.value = true;
+  if (hasNativeDraft) persistDraft();
   interactive.value = true;
+});
+onBeforeUnmount(() => {
+  if (!draftVaultReady.value) return;
+  window.clearTimeout(draftSaveTimer);
+  persistDraft();
 });
 </script>
 
@@ -79,7 +137,10 @@ onMounted(() => {
         <input id="message-name" v-model="draftName" class="note-form__name" type="text" maxlength="20" placeholder="匿名旅人" autocomplete="nickname" />
         <label class="note-form__label" for="message-text">想留下的话</label>
         <textarea id="message-text" ref="editor" v-model="draftText" class="note-form__text" maxlength="500" rows="5" placeholder="今天遇到了一件小事，想讲给路过的人听……" aria-describedby="letter-post-scope letter-draft-help" @compositionstart="startComposition" @compositionend="endComposition"></textarea>
-        <p id="letter-draft-help" class="note-form__draft-help">还没投递的文字只在当前页面，离开前记得收好。</p>
+        <div id="letter-draft-help" class="note-form__draft-help">
+          <span role="status" aria-live="polite">{{ draftHelp }}</span>
+          <button v-if="hasDraft || draftSaveState === 'unavailable'" type="button" class="note-form__discard" @click="discardDraft">清空草稿</button>
+        </div>
         <p id="letter-post-scope" class="letter-desk__scope"><span aria-hidden="true">{{ ready ? shared ? '◉' : '◌' : '…' }}</span>{{ !ready ? '正在确认留言墙的状态，可以先写，准备好再投递。' : shared ? '投递后会公开出现在留言墙，让所有路过的人看见。' : '当前是本地墙，仅本地可见，不会投递到公开留言墙。' }}</p>
         <div class="note-form__foot">
           <span class="note-form__count" :class="{ 'is-tight': remaining < 60 }">还能写 {{ remaining }} 字</span>
@@ -145,7 +206,9 @@ onMounted(() => {
 .note-form__name, .note-form__text { box-sizing: border-box; width: 100%; min-width: 0; margin: 0 0 .3rem; padding: .6rem .7rem; border: 1px solid var(--bs-border-accent); border-radius: .6rem; background: var(--bs-surface-solid); color: var(--bs-ink); font: inherit; font-size: .88rem; line-height: 1.8; transition: border-color var(--bs-dur-quick) ease, box-shadow var(--bs-dur-quick) ease; }
 .note-form__text { min-height: 10.2rem; resize: vertical; }
 .note-form__name:focus, .note-form__text:focus { outline: 2px solid var(--bs-link-strong); outline-offset: 2px; border-color: var(--bs-lilac); }
-.note-form__draft-help { margin: -.15rem 0 .3rem; color: var(--bs-ink-soft); font-size: .64rem; line-height: 1.75; }
+.note-form__draft-help { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: .15rem .5rem; margin: -.15rem 0 .3rem; color: var(--bs-ink-soft); font-size: .64rem; line-height: 1.75; }
+.note-form__discard { min-height: 32px; padding: .15rem .4rem; border: 1px dashed var(--bs-border-accent); border-radius: .4rem; background: transparent; color: var(--bs-link-strong); font: inherit; font-size: .64rem; cursor: pointer; }
+.note-form__discard:hover { background: var(--bs-tint-pink); }
 .letter-desk__scope { display: flex; align-items: baseline; gap: .35rem; margin: .1rem 0 .25rem; padding: .45rem .55rem; border: 1px dashed var(--bs-border-accent); border-radius: .4rem; color: var(--bs-ink-body); background: var(--bs-tint-yellow); font-size: .69rem; line-height: 1.75; }
 .letter-desk__scope > span { flex: none; color: var(--bs-accent-ink); }
 .note-form__foot { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .6rem; margin-top: .3rem; }

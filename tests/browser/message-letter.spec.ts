@@ -56,6 +56,45 @@ test('native writing before hydration is restored without mismatching the server
   await expect(writer(page).locator('.letter-preview__text')).toHaveText('脚本还没有到，我已经写下这一句。');
   await expect(writer(page).locator('.letter-preview__paper footer')).toContainText('提前路过的旅人');
   await expect(send(page)).toBeEnabled();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('message-letter-draft-v1') || '{}'))).toEqual({
+    name: '提前路过的旅人', text: '脚本还没有到，我已经写下这一句。',
+  });
+});
+
+test('an unfinished letter returns after refresh and can be deliberately cleared from this device', async ({ page }) => {
+  const posts = await open(page);
+  await name(page).fill('口袋里的旅人');
+  await text(page).fill('这句还没想好怎么寄出去。\n我先把它收起来。');
+  await expect(writer(page).locator('.note-form__draft-help')).toContainText('不会上传');
+  await expect(writer(page).locator('.note-form__draft-help')).toContainText('保存在这台设备');
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('message-letter-draft-v1') || '{}'))).toEqual({
+    name: '口袋里的旅人', text: '这句还没想好怎么寄出去。\n我先把它收起来。',
+  });
+  await page.reload();
+  await expect(writer(page)).toHaveAttribute('data-ready', 'true', { timeout: 20_000 });
+  await expect(name(page)).toHaveValue('口袋里的旅人');
+  await expect(text(page)).toHaveValue('这句还没想好怎么寄出去。\n我先把它收起来。');
+  await expect(writer(page).locator('.letter-preview__text')).toHaveText('这句还没想好怎么寄出去。\n我先把它收起来。');
+  await expect(writer(page).locator('.note-form__draft-help')).toContainText('不会上传');
+  await writer(page).getByRole('button', { name: '清空草稿', exact: true }).click();
+  await expect(name(page)).toHaveValue('');
+  await expect(text(page)).toHaveValue('');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('message-letter-draft-v1'))).toBeNull();
+  expect(posts).toHaveLength(0);
+});
+
+test('a successfully posted letter is removed from the local draft drawer', async ({ page }) => {
+  const posts = await open(page);
+  await name(page).fill('写完就寄出的旅人');
+  await text(page).fill('这张已经准备好投递。');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('message-letter-draft-v1'))).not.toBeNull();
+  await send(page).click();
+  await expect.poll(() => posts.length).toBe(1);
+  await finish(posts[0]!, { name: '写完就寄出的旅人', text: '这张已经准备好投递。' });
+  await expect(page.locator('.board__list > .note')).toHaveCount(1);
+  await expect(text(page)).toHaveValue('');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('message-letter-draft-v1'))).toBeNull();
+  expect(posts).toHaveLength(1);
 });
 
 test('the wall must finish loading before a typed letter can be submitted', async ({ page }) => {
