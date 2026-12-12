@@ -27,7 +27,8 @@ const coolDown = (date: string) => {
   if (activeDate.value === date) activeDate.value = '';
 };
 
-const dayId = (date: string) => 'glint-day-' + date;
+// A colon cannot occur in a published slug, keeping daily and note links distinct.
+const dayId = (date: string) => 'glint-day:' + date;
 const focusDay = (event: MouseEvent, date: string) => {
   if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
   // The browser owns scrolling and history. Only pass keyboard focus into
