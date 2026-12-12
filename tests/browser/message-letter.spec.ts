@@ -97,6 +97,57 @@ test('a successfully posted letter is removed from the local draft drawer', asyn
   expect(posts).toHaveLength(1);
 });
 
+test('wall-note arrival and movement follow live site motion controls', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const posts = await open(page);
+  await page.evaluate(() => document.documentElement.classList.remove('bs-reduced-motion', 'bs-motion-paused'));
+  await name(page).fill('收信人');
+  await text(page).fill('一张刚刚贴上来的小纸条。');
+  await send(page).click();
+  await expect.poll(() => posts.length).toBe(1);
+  await finish(posts[0]!, { name: '收信人', text: '一张刚刚贴上来的小纸条。' });
+
+  const freshNote = page.locator('.note.is-fresh');
+  await expect(freshNote).toHaveCSS('animation-name', /^note-drop/);
+  for (const preference of ['bs-reduced-motion', 'bs-motion-paused']) {
+    await page.evaluate((name) => document.documentElement.classList.add(name), preference);
+    await expect(freshNote).toHaveCSS('animation-name', 'none');
+    await expect(freshNote).toHaveCSS('transition-duration', '0s');
+    await page.evaluate((name) => document.documentElement.classList.remove(name), preference);
+  }
+});
+
+test('the waiting-to-be-collected pin stops moving with either site motion control', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const posts = await open(page);
+  await page.evaluate(() => document.documentElement.classList.remove('bs-reduced-motion', 'bs-motion-paused'));
+  await name(page).fill('收信人');
+  await text(page).fill('一张正准备收回的小纸条。');
+  await send(page).click();
+  await expect.poll(() => posts.length).toBe(1);
+  await finish(posts[0]!, { name: '收信人', text: '一张正准备收回的小纸条。' });
+
+  let deletion: Route | undefined;
+  await page.route('**/api/messages', (route) => {
+    if (route.request().method() === 'DELETE') { deletion = route; return; }
+    return route.fallback();
+  });
+  const ownNote = page.locator('.note').filter({ hasText: '一张正准备收回的小纸条。' });
+  const remove = ownNote.getByRole('button', { name: '收回 收信人 的留言', exact: true });
+  await remove.hover();
+  await remove.click();
+  const pin = ownNote.locator('.note__pin');
+  await expect(pin).toHaveCSS('animation-name', /^note-unpin/);
+  await expect.poll(() => Boolean(deletion)).toBe(true);
+  await page.evaluate(() => document.documentElement.classList.add('bs-reduced-motion'));
+  await expect(pin).toHaveCSS('animation-name', 'none');
+  await page.evaluate(() => document.documentElement.classList.remove('bs-reduced-motion'));
+  await page.evaluate(() => document.documentElement.classList.add('bs-motion-paused'));
+  await expect(pin).toHaveCSS('animation-name', 'none');
+  await deletion!.fulfill({ json: { ok: true } });
+  await expect(ownNote).toHaveCount(0);
+});
+
 test('the wall must finish loading before a typed letter can be submitted', async ({ page }) => {
   let response: Route | undefined; let mutations = 0;
   await page.route('**/api/messages', (route) => {
