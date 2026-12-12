@@ -50,7 +50,8 @@ const expectScrollLocked = async (page: Page, locked: boolean) => {
 };
 
 const wakeComments = async (page: Page) => {
-  await page.locator('#article-comments').scrollIntoViewIfNeeded();
+  await expect(page.locator('.site-shell')).toHaveClass(/site-shell--tools-ready/);
+  await page.locator('#article-comments').evaluate((gate) => gate.scrollIntoView({ block: 'start', behavior: 'instant' }));
   // Let the near-viewport island finish mounting before the caller changes the
   // scroll position or inspects controls docked inside the pocket.
   await expect(page.locator('.article-comments')).toBeVisible();
