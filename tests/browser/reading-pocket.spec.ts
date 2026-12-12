@@ -50,13 +50,9 @@ const expectScrollLocked = async (page: Page, locked: boolean) => {
 };
 
 const wakeComments = async (page: Page) => {
-  await page.evaluate(() => {
-    const gate = document.querySelector<HTMLElement>('#article-comments');
-    if (gate) window.scrollTo({ top: gate.getBoundingClientRect().top + window.scrollY, behavior: 'instant' });
-  });
-  // The comment island adds its form after intersection; settle the final page
-  // height before pocket and return-to-top assertions inspect docked controls.
-  await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
+  await page.locator('#article-comments').scrollIntoViewIfNeeded();
+  // Let the near-viewport island finish mounting before the caller changes the
+  // scroll position or inspects controls docked inside the pocket.
   await expect(page.locator('.article-comments')).toBeVisible();
 };
 
