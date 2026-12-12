@@ -216,12 +216,9 @@ onBeforeUnmount(() => {
 }
 
 :global(html.bs-reduced-motion .note), :global(html.bs-reduced-motion .note::after),
-:global(html.bs-reduced-motion .note__remove), :global(html.bs-motion-paused .note),
-:global(html.bs-motion-paused .note::after), :global(html.bs-motion-paused .note__remove) { transition: none !important; }
-:global(html.bs-reduced-motion .note:hover), :global(html.bs-motion-paused .note:hover) { transform: none !important; }
-:global(html.bs-reduced-motion .note.is-fresh), :global(html.bs-reduced-motion .note.is-removing .note__pin),
-:global(html.bs-motion-paused .note.is-fresh), :global(html.bs-motion-paused .note.is-removing .note__pin) { animation: none !important; }
+:global(html.bs-reduced-motion .note__remove) { transition: none !important; }
+:global(html.bs-reduced-motion .note:hover) { transform: none !important; }
+:global(html.bs-reduced-motion .note.is-fresh), :global(html.bs-reduced-motion .note.is-removing .note__pin) { animation: none !important; }
 :global(html.bs-reduced-motion .note-enter-active), :global(html.bs-reduced-motion .note-leave-active),
-:global(html.bs-reduced-motion .note-move), :global(html.bs-motion-paused .note-enter-active),
-:global(html.bs-motion-paused .note-leave-active), :global(html.bs-motion-paused .note-move) { transition: none !important; }
+:global(html.bs-reduced-motion .note-move) { transition: none !important; }
 </style>

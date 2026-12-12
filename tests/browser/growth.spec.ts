@@ -277,6 +277,35 @@ test('system and site reduced-motion preferences stop the unfolding paper and pe
   await expectSnapshot(page, mixed);
 });
 
+test('ambient pause holds the pending growth-seed sway without interrupting its refresh', async ({ page }) => {
+  await setup(page, false, true);
+  await refreshTo(page, empty);
+  const pending = await holdRefresh(page);
+  await retry(page).click();
+  const seed = page.locator('.growth-rest__seed--pending');
+  await expect(seed).toBeVisible();
+  await expect.poll(pending.calls).toBe(1);
+  await expect(seed).toHaveCSS('animation-play-state', 'running');
+
+  await page.getByRole('button', { name: '打开菜单', exact: true }).click();
+  const drawer = page.getByRole('dialog', { name: /生活倒影/ });
+  const pause = drawer.getByRole('button', { name: '暂停环境动效', exact: true });
+  await pause.click();
+  await expect(pause).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('html')).toHaveClass(/bs-motion-paused/);
+  await expect(seed).toHaveCSS('animation-play-state', 'paused');
+  await expect(retry(page)).toBeDisabled();
+  expect(pending.calls()).toBe(1);
+
+  await pause.click();
+  await expect(pause).toHaveAttribute('aria-pressed', 'false');
+  await expect(seed).toHaveCSS('animation-play-state', 'running');
+  await page.keyboard.press('Escape');
+  await expect(drawer).toHaveCount(0);
+  await pending.release();
+  await expectSnapshot(page, mixed);
+});
+
 test.describe('growth without JavaScript', () => {
   test.use({ javaScriptEnabled: false });
   test('renders crawlable statistics and the refresh form makes a native GET navigation', async ({ page }) => {

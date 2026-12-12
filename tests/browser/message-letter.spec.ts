@@ -97,7 +97,7 @@ test('a successfully posted letter is removed from the local draft drawer', asyn
   expect(posts).toHaveLength(1);
 });
 
-test('wall-note arrival and movement follow live site motion controls', async ({ page }) => {
+test('wall-note feedback preserves ambient pause but stops for reduced motion', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   const posts = await open(page);
   await page.evaluate(() => document.documentElement.classList.remove('bs-reduced-motion', 'bs-motion-paused'));
@@ -109,15 +109,17 @@ test('wall-note arrival and movement follow live site motion controls', async ({
 
   const freshNote = page.locator('.note.is-fresh');
   await expect(freshNote).toHaveCSS('animation-name', /^note-drop/);
-  for (const preference of ['bs-reduced-motion', 'bs-motion-paused']) {
-    await page.evaluate((name) => document.documentElement.classList.add(name), preference);
-    await expect(freshNote).toHaveCSS('animation-name', 'none');
-    await expect(freshNote).toHaveCSS('transition-duration', '0s');
-    await page.evaluate((name) => document.documentElement.classList.remove(name), preference);
-  }
+  await page.evaluate(() => document.documentElement.classList.add('bs-motion-paused'));
+  await expect(freshNote).toHaveCSS('animation-name', /^note-drop/);
+  const ambientTransition = await freshNote.evaluate((node) => getComputedStyle(node).transitionDuration);
+  expect(ambientTransition.split(',').some((value) => parseFloat(value) > 0)).toBe(true);
+  await page.evaluate(() => document.documentElement.classList.remove('bs-motion-paused'));
+  await page.evaluate(() => document.documentElement.classList.add('bs-reduced-motion'));
+  await expect(freshNote).toHaveCSS('animation-name', 'none');
+  await expect(freshNote).toHaveCSS('transition-duration', '0s');
 });
 
-test('the waiting-to-be-collected pin stops moving with either site motion control', async ({ page }) => {
+test('the waiting-to-be-collected pin keeps working while reduced motion stops its sway', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   const posts = await open(page);
   await page.evaluate(() => document.documentElement.classList.remove('bs-reduced-motion', 'bs-motion-paused'));
@@ -139,10 +141,10 @@ test('the waiting-to-be-collected pin stops moving with either site motion contr
   const pin = ownNote.locator('.note__pin');
   await expect(pin).toHaveCSS('animation-name', /^note-unpin/);
   await expect.poll(() => Boolean(deletion)).toBe(true);
-  await page.evaluate(() => document.documentElement.classList.add('bs-reduced-motion'));
-  await expect(pin).toHaveCSS('animation-name', 'none');
-  await page.evaluate(() => document.documentElement.classList.remove('bs-reduced-motion'));
   await page.evaluate(() => document.documentElement.classList.add('bs-motion-paused'));
+  await expect(pin).toHaveCSS('animation-name', /^note-unpin/);
+  await page.evaluate(() => document.documentElement.classList.remove('bs-motion-paused'));
+  await page.evaluate(() => document.documentElement.classList.add('bs-reduced-motion'));
   await expect(pin).toHaveCSS('animation-name', 'none');
   await deletion!.fulfill({ json: { ok: true } });
   await expect(ownNote).toHaveCount(0);
