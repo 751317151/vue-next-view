@@ -47,7 +47,7 @@
     "test:build-output": "node --test tests/build-output.test.mjs",
     "test:style-preloads": "node --experimental-strip-types --test tests/style-preloads.test.mjs",
     "test:excerpts": "node --experimental-strip-types --test tests/excerpts.test.mjs tests/excerpt-position.test.mjs tests/excerpt-jump.test.mjs",
-    "test:desk": "node --experimental-strip-types --test tests/desk-backup.test.mjs tests/reading-storage.test.mjs tests/reading-progress.test.mjs tests/reader-sync.test.mjs",
+    "test:desk": "node --experimental-strip-types --test tests/desk-backup.test.mjs tests/reading-storage.test.mjs tests/reading-progress.test.mjs tests/reading-constellation.test.mjs tests/reader-sync.test.mjs",
     "test:feed": "node node_modules/vite-node/dist/cli.mjs tests/rss-feed.test.mjs && node --experimental-strip-types --test tests/glint-identity.test.mjs tests/glint-calendar.test.mjs && node node_modules/vite-node/dist/cli.mjs tests/subscription-opml.test.mjs && node node_modules/vite-node/dist/cli.mjs tests/subscription-preview.test.mjs",
     "test:growth": "vite-node tests/growth.test.mjs",
     "test:archive": "vite-node tests/archive.test.mjs",
