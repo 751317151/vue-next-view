@@ -49,6 +49,8 @@
           :aria-expanded="compassOpen"
           aria-keyshortcuts="Control+K Meta+K"
           title="星海罗盘 · Ctrl+K / ⌘K"
+          @pointerenter="compassWarm = true"
+          @focus="compassWarm = true"
           @click="openCompass()"
         >
           <span class="site-shell__compass-glyph" aria-hidden="true">⌖</span>
@@ -59,6 +61,8 @@
           aria-label="主题与设置"
           aria-haspopup="dialog"
           :aria-expanded="settingsOpen"
+          @pointerenter="settingsWarm = true"
+          @focus="settingsWarm = true"
           @click="settingsOpen = true"
         >
           <span aria-hidden="true">⚙</span>
@@ -69,6 +73,8 @@
           :aria-expanded="drawerOpen"
           aria-haspopup="dialog"
           aria-label="打开菜单"
+          @pointerenter="drawerWarm = true"
+          @focus="drawerWarm = true"
           @click="drawerOpen = true"
         >
           <span aria-hidden="true">☰</span>
@@ -81,10 +87,25 @@
     <StarJar />
     <main id="main-content" class="site-shell__main" tabindex="-1"><slot /></main>
     <ClientOnly>
-      <BackToTop />
-      <MobileDrawer v-model="drawerOpen" @settings="settingsOpen = true" @compass="openCompass('drawer')" />
-      <SettingsSheet :open="settingsOpen" @close="settingsOpen = false" />
-      <StarCompass :open="compassOpen" :source="compassSource" @close="compassOpen = false" @settings="openSettingsFromCompass" />
+      <LazyBackToTop v-if="scrolled" />
+      <LazyMobileDrawer
+        v-if="drawerWarm || drawerOpen"
+        v-model="drawerOpen"
+        @settings="openSettingsFromDrawer"
+        @compass="openCompass('drawer')"
+      />
+      <LazySettingsSheet
+        v-if="settingsWarm || settingsOpen"
+        :open="settingsOpen"
+        @close="settingsOpen = false"
+      />
+      <LazyStarCompass
+        v-if="compassWarm || compassOpen"
+        :open="compassOpen"
+        :source="compassSource"
+        @close="compassOpen = false"
+        @settings="openSettingsFromCompass"
+      />
       <ExcerptShelf />
       <!-- 同一只团子：桌面停靠，手机借住导航栏，避免挡住正文底部按钮。 -->
       <MochiCompanion ref="companion" @expanded-change="companionOpen = $event" />
@@ -119,8 +140,11 @@ import { onReducedMotionChange, prefersReducedMotion } from '../utils/motion';
 import { installResponsiveNavigationFocusHandoff } from '../utils/responsive-navigation';
 
 const drawerOpen = ref(false);
+const drawerWarm = ref(false);
 const settingsOpen = ref(false);
+const settingsWarm = ref(false);
 const compassOpen = ref(false);
+const compassWarm = ref(false);
 const companionOpen = ref(false);
 const companion = ref<InstanceType<typeof MochiCompanion> | null>(null);
 const compassSource = ref<'menu' | 'drawer' | 'pocket'>('menu');
@@ -165,6 +189,7 @@ const isHome = computed(() => route.path === '/');
 const openCompass = (source: 'menu' | 'drawer' | 'pocket' = 'menu') => {
   drawerOpen.value = false;
   settingsOpen.value = false;
+  compassWarm.value = true;
   compassSource.value = source;
   compassOpen.value = true;
 };
@@ -172,6 +197,11 @@ const openCompass = (source: 'menu' | 'drawer' | 'pocket' = 'menu') => {
 /** 罗盘里的"主题与设置"：先收起罗盘，再打开设置面板。 */
 const openSettingsFromCompass = () => {
   compassOpen.value = false;
+  settingsWarm.value = true;
+  settingsOpen.value = true;
+};
+const openSettingsFromDrawer = () => {
+  settingsWarm.value = true;
   settingsOpen.value = true;
 };
 
