@@ -21,6 +21,9 @@
   系统/站内减少动效、320px 双主题无溢出与触控尺寸、全部生产记录的 SSR 日期和链接。
 - 前一次测试启动后，Nitro 内存缓存仍返回旧 HTML，产生大量水合差异。清理仓库声明的生成缓存并重新启动后，27 项完整回归通过且新的日历浏览器测试的水合/脚本错误收集均为空。
 - `npm run typecheck:nuxt`：通过。`git diff --check`：通过。
+- `NUXT_PUBLIC_SITE_URL=https://blog.blackstar.cc.cd npm run build:cf`：Cloudflare Pages 生产构建通过。
+- 本地 Pages Worker `npm run smoke:worker`：通过，检查 30 个 sitemap 路由，以及 robots、JSON-LD、文章集合、OPML、5 组归档和 9 组探索查询。
+- 本地 Pages Worker `npx playwright test tests/browser/glint-calendar.spec.ts`：7/7 通过，包含生产 SSR 的无 JavaScript 日期链接和直接分享定位。
 
-记录为 2026-12-12 的本机开发浏览器与 RSS/链接模型测试。生产构建及 Pages Worker 检查将在本轮后续验证；正式部署与 D1 环境未由本地证据覆盖。
+记录为 2026-12-12 的本机浏览器、Cloudflare Pages 构建和本地 Worker 验证。正式部署与远端 D1 环境未由本地证据覆盖。
 
