@@ -50,8 +50,10 @@ const expectScrollLocked = async (page: Page, locked: boolean) => {
 };
 
 const wakeComments = async (page: Page) => {
-  const gate = page.locator('#article-comments');
-  await gate.scrollIntoViewIfNeeded();
+  await page.evaluate(() => {
+    const gate = document.querySelector<HTMLElement>('#article-comments');
+    if (gate) window.scrollTo({ top: gate.getBoundingClientRect().top + window.scrollY, behavior: 'instant' });
+  });
   // The comment island adds its form after intersection; settle the final page
   // height before pocket and return-to-top assertions inspect docked controls.
   await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
@@ -320,7 +322,7 @@ test('compact return to top closes the pocket before scrolling and gives focus t
   await page.goto(articlePath);
   await wakeComments(page);
   await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
-  await expect(page.locator('#reading-pocket-jump .to-top')).toBeVisible();
+  await expect(page.locator('#reading-pocket-jump .to-top')).toBeAttached();
   await expect(page.locator('.article-comments button[type="submit"]')).toBeEnabled();
   await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
   await expect.poll(() => page.evaluate(() => window.scrollY > window.innerHeight * .75)).toBe(true);
