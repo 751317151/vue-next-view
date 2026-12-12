@@ -60,7 +60,7 @@ export default defineNuxtConfig({
   // Parallel migration mode: the Vite app is deployed separately while Nuxt
   // progressively takes over the public blog.
   srcDir: 'nuxt/',
-  modules: ['./modules/style-preloads'],
+  modules: ['./modules/style-preloads', './modules/router-scroll'],
   // Legacy shared components and stores still import from the Vite root (`src/`).
   alias: {
     '@': fileURLToPath(new URL('./src', import.meta.url)),

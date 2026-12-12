@@ -1,0 +1,15 @@
+import type { RouterConfig } from 'nuxt/schema';
+import defaults from '#default-router-options';
+
+export default {
+  scrollBehavior(to, from, savedPosition) {
+    // Old micro-post links first reveal the list, then unfold their paper.
+    // GlintStrip positions that final geometry; a router scroll here would
+    // jump to the collapsed card (or a missing anchor) before it opens.
+    if (to.path.replace(//$/, '') === '/glints' && to.hash) return false;
+
+    // Keep framework handling for chapters, back/forward positions, ordinary
+    // page changes and clearing a fragment, including its transition timing.
+    return defaults.scrollBehavior?.(to, from, savedPosition);
+  },
+} satisfies RouterConfig;
