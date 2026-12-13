@@ -248,6 +248,18 @@ test('a lost local token never announces a successful retraction', async ({ page
   expect(deletes).toHaveLength(0);
 });
 
+test('a successful HTTP response without retraction confirmation keeps the paper and token', async ({ page }) => {
+  const { deletes } = await openComments(page);
+  await removeButton(page, 0).click();
+  await expect.poll(() => deletes.length).toBe(1);
+  await deletes[0].fulfill({ json: { ok: false } });
+  await expect(feedback(page)).toContainText('还收不回来');
+  await expect(feedback(page)).not.toContainText('已经收回');
+  await expect(note(page, 0)).toContainText(comments[0].text);
+  await expect(removeButton(page, 0)).toBeEnabled();
+  expect(await readToken(page, comments[0].id)).toBe('token-' + comments[0].id);
+});
+
 test('a non-first root and an indented reply leave from their own paper bounds', async ({ page }) => {
   const { deletes } = await openComments(page);
   for (const index of [1, 2]) {

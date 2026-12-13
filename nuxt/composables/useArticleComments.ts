@@ -98,7 +98,8 @@ export const useArticleComments = (slug: string) => {
         error.value = '这台设备上的收回凭证不见了，纸条还在这里。';
         return false;
       }
-      await $fetch('/api/articles/' + encodeURIComponent(slug) + '/comments', { method: 'DELETE', body: { id, token } });
+      const result = await $fetch<{ ok?: unknown }>('/api/articles/' + encodeURIComponent(slug) + '/comments', { method: 'DELETE', body: { id, token } });
+      if (result?.ok !== true) throw new Error('COMMENT_RETRACTION_NOT_CONFIRMED');
       retractedIds.add(id);
       comments.value = comments.value
         .filter((comment) => comment.id !== id)
