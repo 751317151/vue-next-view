@@ -100,7 +100,16 @@ const themeOptions: Array<{ value: ThemeMode; label: string; emoji: string }> = 
   { value: 'system', label: '跟随', emoji: '🖥️' },
 ];
 
-const close = () => emit('close');
+const focusTrigger = () => {
+  const trigger = document.querySelector<HTMLElement>('.site-shell__actions .site-shell__icon-btn[aria-label="主题与设置"]');
+  if (trigger?.isConnected) trigger.focus({ preventScroll: true });
+};
+const close = () => {
+  emit('close');
+  // The sheet is a lazy ClientOnly surface. Restore focus after its v-if has
+  // been flushed so the browser does not leave keyboard users on <body>.
+  void nextTick(focusTrigger);
+};
 
 const isOpen = computed(() => props.open);
 useFocusTrap(isOpen, sheetEl, {

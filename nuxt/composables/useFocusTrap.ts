@@ -93,7 +93,24 @@ export const useFocusTrap = (
   const focusInitial = () => {
     const preferred = options.initialFocus?.();
     const target = preferred ?? focusable()[0] ?? panel.value;
-    target?.focus({ preventScroll: true });
+    if (!target) return false;
+    target.focus({ preventScroll: true });
+    return document.activeElement === target;
+  };
+
+  /**
+   * Lazy overlays can render their wrapper one tick after the prop turns true.
+   * A single nextTick in that case runs before the close button ref exists and
+   * silently leaves focus on the trigger. Give the async component a couple of
+   * render turns to expose its panel, without adding a visible delay to normal
+   * (already-mounted) overlays.
+   */
+  const focusInitialWhenReady = async () => {
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      await nextTick();
+      if (!active.value) return;
+      if (focusInitial()) return;
+    }
   };
 
   const onKeydown = (event: KeyboardEvent) => {
@@ -151,8 +168,7 @@ export const useFocusTrap = (
       lockBodyScroll();
       locked = true;
       document.addEventListener('keydown', onKeydown, true);
-      await nextTick();
-      if (active.value) focusInitial();
+      await focusInitialWhenReady();
       return;
     }
 
@@ -166,7 +182,17 @@ export const useFocusTrap = (
     // In that case it owns focus now and we must not yank it back out.
     // Same for a panel that opened later in the same tick and has not painted
     // its aria-modal wrapper yet: check the caller's explicit open flag too.
-    const activeModal = document.querySelector<HTMLElement>('[aria-modal="true"]');
+    // The watcher runs before Vue flushes the v-if that removes this panel, so
+    // one tick can still report the closing dialog as active. Wait once more
+    // for the DOM to settle before deciding that another modal owns focus.
+    await nextTick();
+    // The closing panel can still be in the DOM for this tick because its
+    // `v-if` wrapper is removed after the prop watcher runs. Treating that
+    // panel as an "active modal" would skip the return-focus step entirely
+    // and leave keyboard users on <body>. Only a different, visible dialog
+    // should claim focus during a handoff.
+    const activeModal = Array.from(document.querySelectorAll<HTMLElement>('[aria-modal="true"]'))
+      .find((dialog) => dialog !== panel.value && isVisible(dialog));
     if (activeModal || options.shouldReturnFocus?.() === false) {
       previouslyFocused = null;
       return;
@@ -174,7 +200,7 @@ export const useFocusTrap = (
 
     // The element that opened us may have been removed meanwhile (for example
     // the drawer's own "主题与设置" button). Only reuse it while still mounted.
-    const target = previouslyFocused?.isConnected && isVisible(previouslyFocused)
+    const target = previouslyFocused !== document.body && previouslyFocused?.isConnected && isVisible(previouslyFocused)
       ? previouslyFocused
       : options.returnFocus?.();
     if (target?.isConnected && isVisible(target)) target.focus({ preventScroll: true });

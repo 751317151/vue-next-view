@@ -49,7 +49,7 @@
               星海罗盘
               <small>Ctrl K</small>
             </button>
-            <button type="button" class="drawer__settings" @click="emit('settings'); close()">
+            <button type="button" class="drawer__settings" @click="openSettings">
               <span aria-hidden="true">⚙</span> 主题与设置
             </button>
             <p class="drawer__note">把技术、生活和灵感，写成会发光的小故事。</p>
@@ -82,7 +82,17 @@ const close = () => {
   emit('update:modelValue', false);
 };
 const openCompass = () => {
+  // The compass owns focus after this handoff. Do not let the drawer's trap
+  // restore the menu trigger while its lazy panel is still mounting.
+  restoreFocus.value = false;
   emit('compass');
+  close();
+};
+const openSettings = () => {
+  // Settings is lazy-loaded in the same tick that the drawer closes. Mark the
+  // handoff before emitting so the drawer cannot race the new modal's focus.
+  restoreFocus.value = false;
+  emit('settings');
   close();
 };
 

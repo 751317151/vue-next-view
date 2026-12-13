@@ -1,7 +1,7 @@
 <template>
-  <nav class="sky-portal" aria-label="观测站星轨">
+  <nav class="sky-portal" aria-label="首页快捷入口">
     <div class="sky-portal__drawing" aria-hidden="true">
-      <span class="sky-portal__caption">CHOOSE YOUR ORBIT</span>
+      <span class="sky-portal__caption">QUICK LINKS</span>
       <svg class="sky-portal__chart" viewBox="0 0 500 500" fill="none">
         <circle class="sky-portal__rim" cx="250" cy="250" r="205" />
         <circle class="sky-portal__inner" cx="250" cy="250" r="153" />
@@ -21,20 +21,20 @@
           <path d="M66 231v10m-5-5h10M404 363v14m-7-7h14M211 72v10m-5-5h10" />
         </g>
       </svg>
-      <span class="sky-portal__core"><i>✦</i><span>小小宇宙<br><b>总有回响</b></span></span>
-      <span class="sky-portal__note">不必沿着直线走 <i>↗</i></span>
+      <span class="sky-portal__core"><i>✦</i><span>BLACKSTAR<br><b>从这里继续</b></span></span>
+      <span class="sky-portal__note">挑一条入口 <i>↗</i></span>
     </div>
-    <NuxtLink to="/explore" class="sky-portal__link sky-portal__link--1">
+    <NuxtLink to="/archive" class="sky-portal__link sky-portal__link--1">
       <span class="sky-portal__mark" aria-hidden="true">✦</span>
-      <span class="sky-portal__label"><small>01 / WANDER</small><strong>灵感星图 <b aria-hidden="true">↗</b></strong><em>遇见意料之外</em></span>
+      <span class="sky-portal__label"><small>01 / LATEST</small><strong>最近文章 <b aria-hidden="true">↗</b></strong><em>按日期挑一篇继续读</em></span>
     </NuxtLink>
     <NuxtLink to="/glints" class="sky-portal__link sky-portal__link--2">
       <span class="sky-portal__mark" aria-hidden="true">✧</span>
-      <span class="sky-portal__label"><small>02 / MOMENTS</small><strong>日常微光 <b aria-hidden="true">↗</b></strong><em>打捞闪光的片刻</em></span>
+      <span class="sky-portal__label"><small>02 / SHORT NOTES</small><strong>短记 <b aria-hidden="true">↗</b></strong><em>看看最近写下的几行</em></span>
     </NuxtLink>
     <NuxtLink to="/desk" class="sky-portal__link sky-portal__link--3">
       <span class="sky-portal__mark" aria-hidden="true">⌑</span>
-      <span class="sky-portal__label"><small>03 / KEEPSAKES</small><strong>我的书桌 <b aria-hidden="true">↗</b></strong><em>收藏与摘抄的落脚处</em></span>
+      <span class="sky-portal__label"><small>03 / READING DESK</small><strong>书桌 <b aria-hidden="true">↗</b></strong><em>收藏、摘抄和接着读</em></span>
     </NuxtLink>
   </nav>
 </template>

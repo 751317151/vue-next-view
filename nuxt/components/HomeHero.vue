@@ -31,17 +31,17 @@
 
     <div class="home-hero__stage">
     <div class="home-hero__content">
-      <p class="home-hero__eyebrow"><span aria-hidden="true">✦</span> A PERSONAL OBSERVATORY</p>
+      <p class="home-hero__eyebrow"><span aria-hidden="true">✦</span> BLACKSTAR · 前端与写作</p>
       <h1 class="home-hero__title">
         <span class="home-hero__title-text">{{ siteConfig.author }}</span>
       </h1>
-      <p class="home-hero__manifesto">把日常写进宇宙。<span>也把宇宙，藏进日常。</span></p>
+      <p class="home-hero__manifesto">把复杂的界面，做得顺手。<span>把走过的弯路，写成下一次的起点。</span></p>
       <div class="home-hero__identity">
         <span class="home-hero__avatar">
           <img src="/luffy.jpg" alt="" width="44" height="44" fetchpriority="high" />
           <i class="home-hero__avatar-orbit" aria-hidden="true"></i>
         </span>
-        <p class="home-hero__role">前端工程师 · 夜猫子写作者<small>技术 / 生活 / 偶尔脱离轨道</small></p>
+        <p class="home-hero__role">前端工程师 · 二次元爱好者 · 夜猫子写作者<small>Vue / Nuxt / TypeScript · 正在把博客迁到 Nuxt 4</small></p>
       </div>
       <div class="home-hero__hitokoto" :class="{ 'is-ready': hitokotoShown }">
         <p class="home-hero__hitokoto-text" aria-live="polite" aria-atomic="true" :aria-busy="hitokotoLoading">
@@ -50,7 +50,7 @@
         <button
           type="button"
           class="home-hero__hitokoto-refresh"
-          aria-label="换一句一言"
+          aria-label="换一句工作台短句"
           :disabled="hitokotoLoading || !ready"
           :class="{ 'is-busy': hitokotoLoading }"
           @click="refreshHitokoto"
@@ -60,7 +60,7 @@
       </div>
       <HomeLatestLetter v-if="latestArticle" :article="latestArticle" />
       <div class="home-hero__scene-bar">
-        <span class="home-hero__scene-label">换一幕风景</span>
+        <span class="home-hero__scene-label">换一张背景</span>
         <div class="home-hero__scenes" role="group" aria-label="首屏风景">
           <button v-for="scene in scenes" :key="scene.index" type="button" class="home-hero__scene" :aria-label="`风景：${scene.name}`" :aria-pressed="(manualScene ?? 1) === scene.index" :disabled="!ready" @click="selectScene(scene.index)"><i aria-hidden="true"></i>{{ scene.name }}</button>
         </div>
@@ -71,7 +71,7 @@
     </div>
 
     <button class="home-hero__scroll" type="button" aria-label="向下滚动，开始阅读" @click="scrollToContent">
-      <span class="home-hero__scroll-label">翻开下一页</span><span aria-hidden="true">↓</span>
+      <span class="home-hero__scroll-label">看看最近写的</span><span aria-hidden="true">↓</span>
     </button>
   </section>
 </template>
@@ -92,11 +92,11 @@ interface Quote {
 // Swap or extend the hero backgrounds here (public/ paths, in mouse-zone order: left / middle / right).
 const HERO_IMAGES = ['/bg2.webp', '/bg1.webp', '/bg3.webp'];
 const FALLBACK_HITOKOTO = [
-  { text: '星星发亮是为了让每一个人，有一天都能找到属于自己的星星。', from: '小王子' },
-  { text: '慢慢来，比较快。', from: '生活倒影' },
-  { text: '把每一个平凡的日子，过成想纪念的样子。', from: '生活倒影' },
-  { text: '愿你有前进一寸的勇气，亦有后退一步的从容。', from: '生活倒影' },
-  { text: '代码是写给人看的，只是顺便能在机器上运行。', from: 'SICP' },
+  { text: '正在把博客迁到 Nuxt 4，顺手把每个入口做得更好找。', from: '项目进行中' },
+  { text: '一个按钮先要好用，之后才轮到它发光。', from: '界面笔记' },
+  { text: '把三年前的状态理清楚，今天就能少绕一圈。', from: '重构记录' },
+  { text: '写一篇文章之前，先确认自己真的想明白了。', from: '写作习惯' },
+  { text: '读到喜欢的段落就夹起来，下次从这里继续。', from: '我的书桌' },
 ];
 
 const heroEl = ref<HTMLElement | null>(null);
@@ -121,8 +121,8 @@ const typedHitokoto = ref(initialQuote.text);
 const hitokotoFrom = ref(initialQuote.from);
 let stopWatchingMotion: (() => void) | undefined;
 let quoteAnimation: AbortController | undefined;
-let quoteRequest: AbortController | undefined;
 let currentQuote: Quote | undefined = initialQuote;
+let quoteIndex = 0;
 
 const wait = (ms: number, signal: AbortSignal) => {
   if (signal.aborted) return Promise.resolve(false);
@@ -181,36 +181,14 @@ const presentHitokoto = async (quote: Quote) => {
   }
 };
 
-const fetchHitokoto = async (request: AbortController): Promise<Quote> => {
-  const timer = window.setTimeout(() => request.abort(), 3500);
-  try {
-    const response = await fetch('https://v1.hitokoto.cn/?c=a&c=b&c=d&c=i&c=k&max_len=36', { signal: request.signal });
-    if (response.ok) {
-      const data = (await response.json()) as { hitokoto?: string; from?: string };
-      if (data.hitokoto) return { text: data.hitokoto, from: data.from || '' };
-    }
-  } catch {
-    // Fall through to a local fallback when the service is unreachable.
-  } finally {
-    window.clearTimeout(timer);
-  }
-  const pick = FALLBACK_HITOKOTO[Math.floor(Math.random() * FALLBACK_HITOKOTO.length)]!;
-  return { text: pick.text, from: pick.from };
-};
-
 const refreshHitokoto = async () => {
   if (hitokotoLoading.value) return;
   hitokotoLoading.value = true;
-  const request = new AbortController();
-  quoteRequest = request;
   try {
-    const quote = await fetchHitokoto(request);
-    if (quoteRequest === request) await presentHitokoto(quote);
+    quoteIndex = (quoteIndex + 1) % FALLBACK_HITOKOTO.length;
+    await presentHitokoto(FALLBACK_HITOKOTO[quoteIndex]!);
   } finally {
-    if (quoteRequest === request) {
-      quoteRequest = undefined;
-      hitokotoLoading.value = false;
-    }
+    hitokotoLoading.value = false;
   }
 };
 
@@ -340,9 +318,8 @@ onMounted(() => {
     } else onScreen.value = true;
   }
   ready.value = true;
-  // The first quote is complete in SSR. Fetching the remote service here made
-  // the hero wait for a slow API and typed text grow into a late LCP candidate.
-  // Remote quotes now load only after the visitor explicitly asks for another.
+  // The first note is complete in SSR. The refresh button cycles through the
+  // editable local list above, so the hero never waits on a quote service.
 });
 
 onBeforeUnmount(() => {
@@ -351,8 +328,6 @@ onBeforeUnmount(() => {
   document.removeEventListener('visibilitychange', onVisibilityChange);
   stopWatchingMotion?.();
   quoteAnimation?.abort();
-  quoteRequest?.abort();
-  quoteRequest = undefined;
   if (pointerFrame) window.cancelAnimationFrame(pointerFrame);
 });
 </script>

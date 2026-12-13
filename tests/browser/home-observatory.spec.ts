@@ -5,12 +5,12 @@ test('the observatory has useful native destinations without JavaScript', async 
   try {
     const page = await context.newPage();
     await page.goto('/');
-    const portal = page.getByRole('navigation', { name: '观测站星轨' });
-    await expect(portal.getByRole('link', { name: /灵感星图/ })).toHaveAttribute('href', '/explore');
-    await expect(portal.getByRole('link', { name: /日常微光/ })).toHaveAttribute('href', '/glints');
-    await expect(portal.getByRole('link', { name: /我的书桌/ })).toHaveAttribute('href', '/desk');
+    const portal = page.getByRole('navigation', { name: '首页快捷入口' });
+    await expect(portal.getByRole('link', { name: /最近文章/ })).toHaveAttribute('href', '/archive');
+    await expect(portal.getByRole('link', { name: /短记/ })).toHaveAttribute('href', '/glints');
+    await expect(portal.getByRole('link', { name: /书桌/ })).toHaveAttribute('href', '/desk');
     await expect(page.getByRole('button', { name: '风景：飞雪' })).toBeDisabled();
-    await portal.getByRole('link', { name: /我的书桌/ }).click();
+    await portal.getByRole('link', { name: /书桌/ }).click();
     await expect(page).toHaveURL(/\/desk$/);
   } finally { await context.close(); }
 });
@@ -109,7 +109,7 @@ test.describe('desktop observation', () => {
       await expect(page.locator('.home-hero__bg-layer--3')).toHaveCSS('opacity', '1');
       await expect(page.locator('.home-hero__bg-layer--3')).toHaveCSS('transform', 'none');
       await expect(page.locator('.sky-portal__rotor')).toHaveCSS('animation-name', 'none');
-      const link = page.getByRole('navigation', { name: '观测站星轨' }).getByRole('link', { name: /灵感星图/ });
+      const link = page.getByRole('navigation', { name: '首页快捷入口' }).getByRole('link', { name: /最近文章/ });
       // A scene was clicked with the mouse. Switch back to real keyboard
       // modality before checking the browser's :focus-visible treatment.
       await page.keyboard.press('Tab');
@@ -117,7 +117,7 @@ test.describe('desktop observation', () => {
       await expect(link).toBeFocused();
       await expect(link).toHaveCSS('outline-style', 'solid');
       await page.keyboard.press('Enter');
-      await expect(page).toHaveURL(/\/explore$/);
+      await expect(page).toHaveURL(/\/archive$/);
     });
   }
 });
