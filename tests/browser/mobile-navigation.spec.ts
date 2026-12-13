@@ -9,6 +9,28 @@ const assertNoHorizontalOverflow = async (page: import('@playwright/test').Page)
   expect(dimensions.document, `document width ${dimensions.document}px exceeds viewport ${dimensions.viewport}px`).toBeLessThanOrEqual(dimensions.viewport);
 };
 
+const assertCompactHeaderTargets = async (page: import('@playwright/test').Page, width: number) => {
+  const header = page.locator('.site-shell__header');
+  const controls = await header.locator('.site-shell__icon-btn:visible').all();
+
+  for (const control of controls) {
+    const label = await control.getAttribute('aria-label') || 'header control';
+    const bounds = await control.boundingBox();
+    expect(bounds, `${label} should have a layout box at ${width}px`).not.toBeNull();
+    expect(bounds!.width, `${label} width at ${width}px`).toBeGreaterThanOrEqual(44);
+    expect(bounds!.height, `${label} height at ${width}px`).toBeGreaterThanOrEqual(44);
+  }
+
+  if (width <= 768) {
+    const companion = header.locator('.mochi-companion__orb');
+    await expect(companion, `mobile companion should stay reachable at ${width}px`).toBeVisible();
+    const bounds = await companion.boundingBox();
+    expect(bounds, `mobile companion should have a layout box at ${width}px`).not.toBeNull();
+    expect(bounds!.width, `mobile companion width at ${width}px`).toBeGreaterThanOrEqual(44);
+    expect(bounds!.height, `mobile companion height at ${width}px`).toBeGreaterThanOrEqual(44);
+  }
+};
+
 test('mobile companion, drawer, search and route focus stay usable', async ({ page }) => {
   const consoleErrors: string[] = [];
   page.on('console', (message) => {
@@ -80,10 +102,13 @@ test('mobile companion, drawer, search and route focus stay usable', async ({ pa
 
 test('home layout avoids horizontal overflow across responsive widths', async ({ page }) => {
   await page.goto('/');
+  await expect(page.locator('.mochi-companion__orb')).toBeVisible();
+  await expect(page.locator('.site-shell')).toHaveClass(/site-shell--tools-ready/);
 
   for (const width of [320, 360, 390, 430, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 844 });
     await assertNoHorizontalOverflow(page);
+    if (width <= 1024) await assertCompactHeaderTargets(page, width);
   }
 });
 

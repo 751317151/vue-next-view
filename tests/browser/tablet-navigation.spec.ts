@@ -16,6 +16,15 @@ test('the compact header keeps its navigation usable across tablet widths', asyn
     await expect(desktopNav, `${width}px should use the compact navigation`).toBeHidden();
     await expect(menuButton, `${width}px should expose the mobile drawer`).toBeVisible();
 
+    const compactControls = await header.locator('.site-shell__icon-btn:visible').all();
+    for (const control of compactControls) {
+      const label = await control.getAttribute('aria-label') || 'header control';
+      const bounds = await control.boundingBox();
+      expect(bounds, `${label} should have a layout box at ${width}px`).not.toBeNull();
+      expect(bounds!.width, `${label} width at ${width}px`).toBeGreaterThanOrEqual(44);
+      expect(bounds!.height, `${label} height at ${width}px`).toBeGreaterThanOrEqual(44);
+    }
+
     const headerBounds = await header.boundingBox();
     expect(headerBounds, `${width}px header should have a layout box`).not.toBeNull();
     expect(headerBounds!.height, `${width}px header should stay a single compact row`).toBeLessThanOrEqual(64);

@@ -16,7 +16,7 @@
       class="site-shell__header"
       :class="{ 'is-tucked': headerTucked, 'is-scrolled': scrolled }"
     >
-      <NuxtLink to="/" class="site-shell__brand">
+      <NuxtLink to="/" class="site-shell__brand" :aria-label="`${siteConfig.author} 首页`">
         <span class="site-shell__brand-mark">🌙</span>
         <span>{{ siteConfig.author }}</span>
       </NuxtLink>
@@ -407,6 +407,7 @@ watch([drawerOpen, settingsOpen, compassOpen, companionOpen, pocketOpen], (panel
 .site-shell__companion-slot { display:contents; }
 .site-shell__icon-btn { display: grid; place-items: center; width: 2.35rem; height: 2.35rem; padding: 0; border: 1px solid var(--bs-hairline); border-radius: 50%; background: var(--bs-surface-soft); color: var(--bs-ink); font-size: 1rem; line-height: 1; cursor: pointer; transition: var(--bs-dur-quick) var(--bs-ease-pop); }
 .site-shell__icon-btn:hover { background: rgba(255, 143, 179, .18); transform: translateY(-2px) rotate(-6deg); }
+.site-shell__icon-btn:active { background: var(--bs-tint-pink); box-shadow: inset 0 2px 4px rgba(95, 66, 118, .18); transform: translateY(1px) rotate(-2deg); }
 .site-shell__icon-btn:focus-visible { outline: 3px solid rgba(185, 167, 255, .72); outline-offset: 3px; }
 .site-shell__compass-btn { border-color: rgba(255, 228, 138, .7); background: linear-gradient(135deg, rgba(255, 228, 138, .3), rgba(255, 143, 179, .16)); }
 .site-shell__compass-glyph { color: var(--bs-accent-ink); transition: transform var(--bs-dur-base) var(--bs-ease-pop); }
@@ -431,13 +432,20 @@ watch([drawerOpen, settingsOpen, compassOpen, companionOpen, pocketOpen], (panel
   .site-shell__header .site-shell__menu-btn { display: grid; }
   .site-shell__actions { gap: .3rem; }
   .site-shell__brand { gap: .35rem; font-size: .95rem; }
-  .site-shell__icon-btn { width: 2.1rem; height: 2.1rem; }
+  /* Compact navigation controls stay thumb-sized without adding a second row. */
+  .site-shell__icon-btn { width: 2.75rem; height: 2.75rem; }
 }
 @media (max-width: 480px) {
   .site-shell { padding: .5rem .6rem 0; }
   .site-shell__brand span:last-child { font-size: .86rem; }
   .site-shell__header { padding: .45rem .55rem .45rem .85rem; }
-  .site-shell__icon-btn { width: 2rem; height: 2rem; font-size: .92rem; }
+  .site-shell__icon-btn { font-size: .92rem; }
+}
+@media (max-width: 340px) {
+  /* Keep all four useful controls visible on 320px phones; the wordmark stays
+     available to assistive tech through the link's aria-label. */
+  .site-shell__brand { gap: .2rem; }
+  .site-shell__brand span:last-child { display: none; }
 }
 @media (max-width: 768px) {
   .site-shell__companion-slot { display:flex; flex:none; width:2.75rem; height:2.75rem; }
@@ -449,8 +457,12 @@ watch([drawerOpen, settingsOpen, compassOpen, companionOpen, pocketOpen], (panel
 .site-shell--home { padding-top: 0; }
 
 @media (prefers-reduced-motion: reduce) {
-  .site-shell__header { transition: none; }
+  .site-shell__header, .site-shell__icon-btn { transition: none; }
+  .site-shell__icon-btn:active { transform: none; }
 }
+html.bs-reduced-motion .site-shell__header,
+html.bs-reduced-motion .site-shell__icon-btn { transition: none; }
+html.bs-reduced-motion .site-shell__icon-btn:active { transform: none; }
 .site-shell__header.is-tucked { pointer-events: none; }
 .site-shell__header:focus-within { transform:translateX(-50%); pointer-events:auto; }
 .reading-pocket-trigger { position:relative; display:none; }
