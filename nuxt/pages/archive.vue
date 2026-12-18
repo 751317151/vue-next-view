@@ -88,9 +88,9 @@ const entries = computed<Array<ArchiveEntry & { position: number }>>(() => ready
   ? (archive.value?.items || []).map((entry, index) => ({ ...entry, position: offset.value + index + 1 }))
   : []);
 const filters = [
-  { kind: 'all', label: '全部胶囊', mark: '✦' },
-  { kind: 'article', label: '长文', mark: '▤' },
-  { kind: 'glint', label: '微光', mark: '✧' },
+  { kind: 'all', label: '全部记录', mark: '✦' },
+  { kind: 'article', label: '文章', mark: '▤' },
+  { kind: 'glint', label: '短记', mark: '✧' },
 ] as const;
 const location = (next: Partial<ArchiveOptions> = {}) => archiveLocation({ ...effective.value, page: 1, ...next });
 const followTurn = (event: MouseEvent, next: Partial<ArchiveOptions>, focusOnSuccess = false) => {
@@ -133,8 +133,8 @@ const retryArchive = async () => {
 };
 const dateLabel = (value: string) => `${Number(value.slice(5, 7))} 月 ${Number(value.slice(8, 10))} 日`;
 const canonicalPath = computed(() => router.resolve(archiveLocation(effective.value)).href);
-const title = computed(() => `${options.value.year ? `${options.value.year} 年 · ` : ''}时光档案${effective.value.page > 1 ? ` · 第 ${effective.value.page} 页` : ''} | ${siteConfig.name}`);
-const description = '长文是折起来的一页，微光是夹在页角的一束光。按年份与类型翻阅生活倒影的时间胶囊册，把喜欢的一页留给未来。';
+const title = computed(() => `${options.value.year ? `${options.value.year} 年 · ` : ''}文章归档${effective.value.page > 1 ? ` · 第 ${effective.value.page} 页` : ''} | ${siteConfig.name}`);
+const description = '按年份和内容类型浏览生活倒影的文章与短记，查看发布日期、分类、阅读时长和摘要。';
 const runtime = useRuntimeConfig();
 const requestUrl = useRequestURL();
 const origin = String(runtime.public.siteUrl || requestUrl.origin);
@@ -157,11 +157,11 @@ useSeoMeta({ robots: () => !ready.value || !archive.value?.total || options.valu
 </script>
 
 <template>
-  <MigrationPage title="时光档案" description="长文是折起来的一页，微光是夹在页角的一束光。">
+  <MigrationPage title="文章归档" description="按年份和内容类型浏览文章与短记，查看每条记录的日期、分类和摘要。">
     <div class="timeline">
       <div class="timeline__intro">
-        <div><span class="timeline__eyebrow">BLACKSTAR · TIME CAPSULES</span><h2>把日子，轻轻收好。</h2><p>挑一枚年份邮戳，打开那一年的小小宇宙。</p></div>
-        <span class="timeline__postmark" aria-hidden="true"><span>时光保管处</span><b>✧</b><small>妥善珍藏</small></span>
+        <div><span class="timeline__eyebrow">BLACKSTAR · ARCHIVE</span><h2>按年份找记录。</h2><p>选择内容类型和年份，直接打开对应的文章或短记。</p></div>
+        <span class="timeline__postmark" aria-hidden="true"><span>文章归档</span><b>✧</b><small>日期 · 类型</small></span>
       </div>
       <nav class="timeline__filters" aria-label="筛选档案类型">
         <NuxtLink v-for="filter in filters" :key="filter.kind" :to="location({ kind: filter.kind })" :aria-current="options.kind === filter.kind ? 'page' : undefined" :class="{ 'is-active': options.kind === filter.kind }">
@@ -175,20 +175,20 @@ useSeoMeta({ robots: () => !ready.value || !archive.value?.total || options.valu
       </nav>
       <fieldset class="timeline__reading-tools" aria-describedby="archive-view-help">
         <legend class="timeline__sr">选择档案阅读方式</legend>
-        <span class="timeline__reading-label" aria-hidden="true">这一页，想怎么读？</span>
+        <span class="timeline__reading-label" aria-hidden="true">选择阅读方式</span>
         <div class="timeline__view-switch">
           <span v-for="view in archiveViewOptions" :key="view.value">
             <input :id="'archive-view-' + view.value" v-model="archiveView" type="radio" name="archive-view" :value="view.value" :aria-label="view.label" @change="setArchiveView(view.value)">
             <label :for="'archive-view-' + view.value" :title="view.hint"><span aria-hidden="true">{{ view.mark }}</span><span>{{ view.label }}</span></label>
           </span>
         </div>
-        <small id="archive-view-help">同一页故事，换个摆法。方向键也能切换。</small>
+        <small id="archive-view-help">时间线适合顺着日期读，纸页索引适合快速扫标题。</small>
       </fieldset>
       <div :class="{ 'archive-error': failed }">
         <div id="archive-status" ref="statusRegion" class="timeline__summary" role="status" aria-live="polite" aria-atomic="true" tabindex="-1">
-          <template v-if="failed"><span class="timeline__cloud" aria-hidden="true">☁</span><strong>时光邮袋暂时迷路了</strong><p>{{ retrying ? '正在重新找回这一页…' : '这次没能打开档案，稍等片刻，再试一次吧。' }}</p></template>
-          <p v-else-if="loading || !ready">正在轻轻展开这一页…</p>
-          <p v-else-if="archive"><span aria-hidden="true">⌛</span> {{ options.year ? `${options.year} 年` : '已封存' }} <strong>{{ archive.counts.all }}</strong> 颗时间胶囊<span v-if="archive.counts.all"> · {{ archive.counts.article }} 篇故事 · {{ archive.counts.glint }} 束微光</span><span v-if="options.kind !== 'all'" class="timeline__page-note">当前筛选 {{ archive.total }} 则</span><span v-if="archive.totalPages > 1" class="timeline__page-note">第 {{ archive.page }} / {{ archive.totalPages }} 页</span></p>
+          <template v-if="failed"><span class="timeline__cloud" aria-hidden="true">☁</span><strong>归档加载失败</strong><p>{{ retrying ? '正在重试当前筛选…' : '这次没有取到记录，请稍后再试。' }}</p></template>
+          <p v-else-if="loading || !ready">正在加载归档…</p>
+          <p v-else-if="archive"><span aria-hidden="true">⌛</span> {{ options.year ? `${options.year} 年` : '全部年份' }} <strong>{{ archive.counts.all }}</strong> 条记录<span v-if="archive.counts.all"> · {{ archive.counts.article }} 篇文章 · {{ archive.counts.glint }} 条短记</span><span v-if="options.kind !== 'all'" class="timeline__page-note">当前筛选 {{ archive.total }} 条</span><span v-if="archive.totalPages > 1" class="timeline__page-note">第 {{ archive.page }} / {{ archive.totalPages }} 页</span></p>
         </div>
         <form v-if="failed" method="get" action="/archive" @submit.prevent="retryArchive">
           <input v-if="options.kind !== 'all'" type="hidden" name="kind" :value="options.kind" />
@@ -199,16 +199,16 @@ useSeoMeta({ robots: () => !ready.value || !archive.value?.total || options.valu
       </div>
       <div :aria-busy="loading">
         <div v-if="ready" :key="archive?.requestKey" class="timeline__chapter">
-          <div class="archive-sheet__header"><span>THE LITTLE INDEX</span><small>把这一页的线索摊开来看</small><i aria-hidden="true">✧</i></div>
-          <section v-for="[year, items] in chapters" :key="year" class="timeline__year" :aria-label="`${year} 年的时间胶囊`">
-            <header class="timeline__year-head"><h2>{{ year }}</h2><span class="timeline__year-pill">本页 {{ items.length }} 则</span><span class="timeline__year-line" aria-hidden="true"></span></header>
+          <div class="archive-sheet__header"><span>ARTICLE INDEX</span><small>日期、类型和摘要都在这里</small><i aria-hidden="true">✧</i></div>
+          <section v-for="[year, items] in chapters" :key="year" class="timeline__year" :aria-label="`${year} 年的文章和短记`">
+            <header class="timeline__year-head"><h2>{{ year }}</h2><span class="timeline__year-pill">本页 {{ items.length }} 条</span><span class="timeline__year-line" aria-hidden="true"></span></header>
             <ol class="timeline__list">
               <li v-for="(entry, index) in items" :key="entry.key" class="timeline__row" :class="`is-${entry.kind}`" :style="{ '--archive-card-delay': Math.min(index, 8) * 25 + 'ms' }">
                 <span class="timeline__spine" aria-hidden="true"></span>
                 <NuxtLink :to="entry.path" class="timeline__item">
                   <span class="timeline__dot" aria-hidden="true"><b>{{ entry.emoji }}</b></span>
                   <span class="timeline__body">
-                    <span class="timeline__title-line"><strong>{{ entry.title }}</strong><em class="timeline__kind">{{ entry.kind === 'glint' ? '微光' : '长文' }}</em></span>
+                    <span class="timeline__title-line"><strong>{{ entry.title }}</strong><em class="timeline__kind">{{ entry.kind === 'glint' ? '短记' : '文章' }}</em></span>
                     <span class="timeline__meta"><time :datetime="entry.date">{{ dateLabel(entry.date) }}</time><template v-if="entry.category"><span aria-hidden="true">·</span><span>{{ entry.category }}</span></template><template v-if="entry.minutes"><span aria-hidden="true">·</span><span>{{ entry.minutes }} 分钟</span></template></span>
                     <span class="timeline__blurb">{{ entry.summary }}</span>
                   </span>
@@ -217,15 +217,15 @@ useSeoMeta({ robots: () => !ready.value || !archive.value?.total || options.valu
               </li>
             </ol>
           </section>
-          <div v-if="!chapters.length" class="timeline__empty"><span aria-hidden="true">✧ ︶ ✧</span><h2>这一格，留给未来的故事</h2><p>这里还没有时间胶囊。换一枚邮戳，也许会遇见喜欢的日子。</p><NuxtLink to="/archive">翻翻全部档案 <span aria-hidden="true">↗</span></NuxtLink></div>
+          <div v-if="!chapters.length" class="timeline__empty"><span aria-hidden="true">✧ ︶ ✧</span><h2>当前筛选没有记录</h2><p>换一个年份或内容类型，继续查找文章和短记。</p><NuxtLink to="/archive">清除筛选 <span aria-hidden="true">↗</span></NuxtLink></div>
         </div>
       </div>
-      <section v-if="ready && archive?.total" class="archive-pager" aria-label="时间胶囊册">
-        <div class="archive-pager__receipt"><span aria-hidden="true">▤</span><p><strong>{{ archive.totalPages > 1 ? '日子有很多页，慢慢翻就好。' : '这一页，装着这些小小的日子。' }}</strong><small>第 {{ offset + 1 }}—{{ Math.min(offset + archive.pageSize, archive.total) }} 则 · 共 {{ archive.total }} 则</small></p><span class="archive-pager__number">{{ archive.page }}<small> / {{ archive.totalPages }}</small></span></div>
+      <section v-if="ready && archive?.total" class="archive-pager" aria-label="归档分页">
+        <div class="archive-pager__receipt"><span aria-hidden="true">▤</span><p><strong>{{ archive.totalPages > 1 ? '按页浏览记录。' : '当前筛选只有这一页。' }}</strong><small>第 {{ offset + 1 }}—{{ Math.min(offset + archive.pageSize, archive.total) }} 条 · 共 {{ archive.total }} 条</small></p><span class="archive-pager__number">{{ archive.page }}<small> / {{ archive.totalPages }}</small></span></div>
         <nav v-if="archive.totalPages > 1" aria-label="档案分页">
-          <NuxtLink v-if="archive.page > 1" :to="location({ page: archive.page - 1 })" rel="prev" @click="followTurn($event, { page: archive.page - 1 }, true)"><span aria-hidden="true">←</span> 上一页日子</NuxtLink><span v-else class="archive-pager__edge">从这一页开始</span>
+          <NuxtLink v-if="archive.page > 1" :to="location({ page: archive.page - 1 })" rel="prev" @click="followTurn($event, { page: archive.page - 1 }, true)"><span aria-hidden="true">←</span> 上一页</NuxtLink><span v-else class="archive-pager__edge">第 1 页</span>
           <span class="archive-pager__thread" aria-hidden="true">· · ✦ · ·</span>
-          <NuxtLink v-if="archive.page < archive.totalPages" :to="location({ page: archive.page + 1 })" rel="next" @click="followTurn($event, { page: archive.page + 1 }, true)">下一页日子 <span aria-hidden="true">→</span></NuxtLink><span v-else class="archive-pager__edge">这一册翻完啦</span>
+          <NuxtLink v-if="archive.page < archive.totalPages" :to="location({ page: archive.page + 1 })" rel="next" @click="followTurn($event, { page: archive.page + 1 }, true)">下一页 <span aria-hidden="true">→</span></NuxtLink><span v-else class="archive-pager__edge">最后一页</span>
         </nav>
       </section>
       <p class="timeline__footnote">把这一页的地址收好，下次就从这里继续。<span aria-hidden="true">✦</span></p>
