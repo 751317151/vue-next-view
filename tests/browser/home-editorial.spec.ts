@@ -87,6 +87,32 @@ test('paper cards and category controls fit narrow screens in either theme', asy
   await expect(count(page)).toHaveText('显示 3 / 6 篇故事');
 });
 
+test('the desk note switches between current work, the latest post and the next stop', async ({ page }) => {
+  await openFixture(page);
+  const note = page.locator('.home__observatory');
+  const switches = note.getByRole('group', { name: '查看桌上的不同记录' });
+  const now = switches.getByRole('button', { name: '正在做', exact: true });
+  const recent = switches.getByRole('button', { name: '最近写', exact: true });
+  const next = switches.getByRole('button', { name: '下一步', exact: true });
+  const status = note.getByRole('status');
+
+  await expect(now).toHaveAttribute('aria-pressed', 'true');
+  await expect(status).toContainText('把博客迁到 Nuxt 4');
+  await expect(note.getByRole('link', { name: /看看制作取舍/ })).toHaveAttribute('href', '/colophon');
+
+  await recent.focus();
+  await page.keyboard.press('Space');
+  await expect(recent).toHaveAttribute('aria-pressed', 'true');
+  await expect(now).toHaveAttribute('aria-pressed', 'false');
+  await expect(status).toContainText(stories[0]!.articleTitle);
+  await expect(note.getByRole('link', { name: /打开最近一篇/ })).toHaveAttribute('href', '/article/first-note');
+
+  await next.click();
+  await expect(next).toHaveAttribute('aria-pressed', 'true');
+  await expect(status).toContainText('给首页再留一点空位');
+  await expect(note.getByRole('link', { name: /去我的书桌/ })).toHaveAttribute('href', '/desk');
+});
+
 test('a keyboard reader can collect a paper without opening its article', async ({ page }) => {
   await openFixture(page);
   const star = section(page).locator('.article-card__star').first();
