@@ -232,6 +232,7 @@ export default defineNuxtConfig({
         '/glints',
         '/desk',
         ...(!useD1Content ? ['/about'] : []),
+        '/colophon',
         '/friend',
         '/message',
         '/community-guidelines',

@@ -152,7 +152,7 @@ onMounted(() => { hydrateReadingTrail(); filtersReady.value = true; });
         </div>
         <div ref="storyStage" class="home__story-stage" :class="{ 'is-changing': changingStories }">
           <div id="home-stories" ref="storyGrid" class="home__grid">
-            <ArticleCard v-for="(article, index) in visibleLatest" :key="article.slug" :article="article" :featured="index === 0" immersive data-home-reveal :data-reveal-order="index" />
+            <ArticleCard v-for="(article, index) in visibleLatest" :key="article.slug" :article="article" :featured="index === 0" :immersive="index === 0" data-home-reveal :data-reveal-order="index" />
           </div>
         </div>
       </section>

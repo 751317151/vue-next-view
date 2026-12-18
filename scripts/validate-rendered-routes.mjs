@@ -20,6 +20,7 @@ const routes = [
   '/archive',
   '/categories',
   '/community-guidelines',
+  '/colophon',
   '/desk',
   '/explore',
   '/friend',

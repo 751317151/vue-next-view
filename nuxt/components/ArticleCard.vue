@@ -22,6 +22,7 @@ const props = withDefaults(defineProps<{ article: CardArticle; featured?: boolea
 // 作者写了摘要就用它，保证列表、详情页和 llms.txt 看到的是同一句话。
 const blurb = computed(() => props.article.summary?.trim() || excerptOf(props.article.excerpt));
 const art = computed(() => articleArt(props.article));
+const coverKind = computed(() => props.article.kind === 'glint' ? '短记' : '文章');
 const paperEl = ref<HTMLElement | null>(null);
 const tracking = ref(false);
 const { ambientMotion } = useAppearance();
@@ -92,7 +93,7 @@ onBeforeUnmount(() => {
   <div ref="paperEl" class="article-card-wrap" :class="{ 'article-card-wrap--featured': featured, 'article-card-wrap--immersive': immersive, 'is-tracking': tracking }" @pointermove.passive="movePaper" @pointerleave="resetPaper" @pointercancel="resetPaper">
     <NuxtLink :to="article.url || `/article/${article.slug}`" class="article-card">
       <span class="article-card__art" :style="art.style" aria-hidden="true">
-        <span class="article-card__plate">BLACKSTAR<br>FIELD NOTES</span>
+        <span class="article-card__plate"><span>{{ coverKind }}</span><time :datetime="article.createTime">{{ formatDate(article.createTime) }}</time></span>
         <svg class="article-card__sky" viewBox="0 0 320 200" fill="none">
           <path class="article-card__axis" d="M26 100h268M160 18v164" />
           <g class="article-card__orbits">
@@ -109,7 +110,6 @@ onBeforeUnmount(() => {
         </svg>
         <span class="article-card__light"></span>
         <b class="article-card__emblem">{{ art.emoji }}</b>
-        <span class="article-card__art-caption">一点发现，一页记下 <i>✦</i></span>
       </span>
       <span class="article-card__body">
         <span v-if="featured" class="article-card__kicker">RECENT / 最近一篇</span>
@@ -120,7 +120,7 @@ onBeforeUnmount(() => {
         <p>{{ blurb }}</p>
         <small class="article-card__meta">
           <span><time :datetime="article.createTime">{{ formatDate(article.createTime) }}</time> · 约 {{ article.readingMinutes }} 分钟</span>
-          <span class="article-card__read" aria-hidden="true">翻开这页 <i>↗</i></span>
+          <span class="article-card__read" aria-hidden="true"><i>↗</i></span>
         </small>
       </span>
     </NuxtLink>
@@ -152,7 +152,9 @@ onBeforeUnmount(() => {
 .article-card:focus-visible { outline: 3px solid var(--bs-link-strong); outline-offset: 4px; }
 .article-card__art { position: relative; display: grid; place-items: center; flex: 0 0 auto; height: 9rem; overflow: hidden; border-bottom: 1px solid rgba(57,45,79,.16); color: #594263; isolation: isolate; }
 .article-card__art::before { position: absolute; inset: 0; z-index: -1; background: repeating-linear-gradient(0deg, transparent 0 23px, rgba(57,45,79,.08) 23px 24px), repeating-linear-gradient(90deg, transparent 0 23px, rgba(57,45,79,.08) 23px 24px); content: ''; }
-.article-card__plate { position: absolute; top: .75rem; left: .85rem; font-family: ui-monospace, monospace; font-size: .48rem; font-weight: 700; line-height: 1.6; letter-spacing: .12em; }
+.article-card__plate { position: absolute; top: .75rem; left: .85rem; display: grid; gap: .08rem; font-family: ui-monospace, monospace; font-size: .48rem; font-weight: 700; line-height: 1.6; letter-spacing: .12em; }
+.article-card__plate span { color: currentColor; }
+.article-card__plate time { color: rgba(57,45,79,.68); font-size: .9em; font-weight: 500; letter-spacing: .04em; }
 .article-card__sky { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; stroke: currentColor; stroke-width: .8; }
 .article-card__axis { opacity: .2; stroke-dasharray: 2 4; }
 .article-card__orbits { opacity: .42; transform-origin: 50% 50%; transition: transform var(--bs-dur-slow) var(--bs-ease-pop); }
@@ -162,15 +164,12 @@ onBeforeUnmount(() => {
 .article-card__light { position: absolute; inset: -60%; pointer-events: none; background: linear-gradient(115deg, transparent 35%, rgba(255,255,255,.4) 47%, rgba(255,255,255,.08) 55%, transparent 66%); opacity: 0; transform: translate3d(calc(var(--paper-x, 0) * 16%), calc(var(--paper-y, 0) * 8%), 0); transition: opacity 420ms ease, transform 420ms var(--bs-ease-glide); }
 .article-card-wrap--immersive .article-card__sky { transform: perspective(600px) translate3d(calc(var(--paper-x, 0) * -6px), calc(var(--paper-y, 0) * -4px), 0) rotateX(calc(var(--paper-y, 0) * -4deg)) rotateY(calc(var(--paper-x, 0) * 5deg)); transition: transform 420ms var(--bs-ease-glide); }
 .article-card-wrap--immersive.is-tracking :is(.article-card__sky, .article-card__emblem, .article-card__light) { transition-duration: 100ms; }
-.article-card-wrap--immersive:is(:hover, :focus-within) .article-card__light { opacity: .8; }
-.article-card-wrap--immersive:is(:hover, :focus-within) .article-card__trace { stroke-dashoffset: 0; opacity: .85; }
+.article-card__light, .article-card__trace { pointer-events: none; }
 .article-card__emblem { position: relative; display: grid; place-items: center; width: 3.6rem; height: 3.6rem; border: 1px solid rgba(57,45,79,.24); border-radius: 42% 58% 54% 46%; background: rgba(255,250,245,.68); font-size: 1.9rem; box-shadow: 3px 4px 0 rgba(57,45,79,.12); transform: rotate(-6deg); transition: transform var(--bs-dur-base) var(--bs-ease-pop); }
-.article-card__art-caption { position: absolute; right: .85rem; bottom: .55rem; left: .85rem; display: flex; justify-content: space-between; align-items: center; font-size: .54rem; letter-spacing: .08em; }
-.article-card__art-caption i { font-size: .8rem; font-style: normal; }
-.article-card:is(:hover, :focus-visible) .article-card__emblem { transform: rotate(3deg) scale(1.05); }
-.article-card:is(:hover, :focus-visible) .article-card__orbits { transform: rotate(5deg); }
+.article-card:hover .article-card__emblem { transform: rotate(3deg) scale(1.05); }
+.article-card:hover .article-card__orbits { transform: rotate(5deg); }
 .article-card-wrap--immersive .article-card__emblem { transform: translate3d(calc(var(--paper-x, 0) * 8px), calc(var(--paper-y, 0) * 6px), 0) rotate(calc(-6deg + var(--paper-x, 0) * 7deg)); }
-.article-card-wrap--immersive:is(:hover, :focus-within) .article-card__emblem { transform: translate3d(calc(var(--paper-x, 0) * 8px), calc(var(--paper-y, 0) * 6px), 0) rotate(calc(3deg + var(--paper-x, 0) * 7deg)) scale(1.05); }
+.article-card-wrap--immersive:hover .article-card__emblem { transform: translate3d(calc(var(--paper-x, 0) * 8px), calc(var(--paper-y, 0) * 6px), 0) rotate(calc(3deg + var(--paper-x, 0) * 7deg)) scale(1.05); }
 .article-card__body { display: flex; flex-direction: column; flex: 1; min-width: 0; padding: 1.05rem 1.1rem 1rem; }
 .article-card__kicker { margin-bottom: .85rem; color: var(--bs-accent-ink); font-size: .59rem; letter-spacing: .14em; }
 .article-card__chip { align-self: flex-start; max-width: 100%; box-sizing: border-box; padding: .16rem .55rem; border: 1px solid var(--bs-border-accent); border-radius: .3rem; background: var(--bs-tint-pink); color: var(--bs-accent-ink); font-size: .68rem; letter-spacing: .04em; overflow-wrap: anywhere; }
@@ -192,6 +191,10 @@ onBeforeUnmount(() => {
   .article-card-wrap--featured .article-card { flex-direction: row; }
   .article-card-wrap--featured .article-card__art { width: 40%; height: auto; border-right: 1px solid rgba(57,45,79,.16); border-bottom: 0; }
   .article-card-wrap--featured .article-card__body { min-height: 16rem; box-sizing: border-box; }
+}
+@media (any-hover: hover) and (any-pointer: fine) {
+  .article-card-wrap--immersive:hover .article-card__light { opacity: .8; }
+  .article-card-wrap--immersive:hover .article-card__trace { stroke-dashoffset: 0; opacity: .85; }
 }
 @media (prefers-reduced-motion: reduce) {
   .article-card-wrap--immersive :is(.article-card__sky, .article-card__emblem), .article-card-wrap--immersive:is(:hover, :focus-within) .article-card__emblem { transform: none; transition: none; }

@@ -28,6 +28,7 @@ export const siteDestinations = [
   { id: 'message', to: '/message', label: '留言板', hint: '贴上一张温柔的便利贴', emoji: '✉️', keywords: 'message guestbook 留言 留言板', group: 'visit' },
   { id: 'friend', to: '/friend', label: '友人帐', hint: '常去的小街，官方工具与文档', emoji: '🫧', keywords: 'friends links resources 友链 友人 小街 工具 文档', group: 'visit' },
   { id: 'about', to: '/about', label: '关于', hint: '认识写这些字的人', emoji: '🌿', keywords: 'about profile 关于 作者', group: 'visit' },
+  { id: 'colophon', to: '/colophon', label: '制作说明', hint: '看看这张纸的材料与取舍', emoji: '🖋️', keywords: 'colophon making design materials 制作 设计 材料 技术', group: 'visit' },
   { id: 'subscribe', to: '/subscribe', label: '订阅 · 星光投递所', hint: '把完整故事寄到 RSS 阅读器', emoji: '📮', keywords: 'subscribe rss opml feed 订阅 投递 阅读器', group: 'keep' },
   { id: 'guidelines', to: '/community-guidelines', label: '社区小约定', hint: '一起照顾这片小天地', emoji: '🌱', keywords: 'community guidelines rules report 社区 约定 规则 举报', group: 'visit' },
 ] as const satisfies readonly SiteDestination[];

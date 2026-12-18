@@ -21,8 +21,8 @@ test('the walking map keeps every destination visible and labels the real curren
   await expect(station(page)).toContainText('此刻停靠 · 友人帐');
   await expect(map(page)).toHaveAttribute('open', '');
   const links = station(page).getByRole('link');
-  await expect(links).toHaveCount(13);
-  expect(new Set(await links.evaluateAll((items) => items.map((item) => item.getAttribute('href')))).size).toBe(13);
+  await expect(links).toHaveCount(14);
+  expect(new Set(await links.evaluateAll((items) => items.map((item) => item.getAttribute('href')))).size).toBe(14);
   await expect(station(page).getByRole('link', { name: '友人帐', exact: true })).toHaveAttribute('aria-current', 'page');
   await expect(station(page).getByRole('link', { name: '社区小约定', exact: true })).toBeVisible();
   await expect(station(page).getByRole('link', { name: '订阅 · 星光投递所', exact: true })).toBeVisible();
@@ -112,7 +112,7 @@ for (const theme of ['light', 'dark']) {
     await open(page);
     if (theme === 'dark') await expect(page.locator('html')).toHaveClass(/bs-dark/);
     else await expect(page.locator('html')).not.toHaveClass(/bs-dark/);
-    for (const [name, count] of [['随心翻一翻', 6], ['坐下来做个客', 4], ['留一条回来的路', 3]] as const) {
+    for (const [name, count] of [['随心翻一翻', 6], ['坐下来做个客', 5], ['留一条回来的路', 3]] as const) {
       const lane = station(page).getByRole('region', { name, exact: true });
       await expect(lane).toBeVisible();
       await expect(lane.getByRole('link')).toHaveCount(count);
@@ -173,7 +173,7 @@ test.describe('native map without JavaScript', () => {
   test.use({ javaScriptEnabled: false });
   test('all three routes work, fold, and lead to real server-rendered pages', async ({ page }) => {
     await page.goto('/friend');
-    await expect(station(page).getByRole('link')).toHaveCount(13);
+    await expect(station(page).getByRole('link')).toHaveCount(14);
     await map(page).locator('summary').click();
     await expect(map(page)).not.toHaveAttribute('open');
     await map(page).locator('summary').click();
