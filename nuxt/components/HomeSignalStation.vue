@@ -13,7 +13,7 @@ const currentIndex = computed(() => EXPLORE_MOODS.findIndex((mood) => mood.value
 const current = computed(() => EXPLORE_MOODS[currentIndex.value]!);
 const channels = EXPLORE_MOODS.map((mood, index) => ({
   ...mood, code: `0${index + 1}`,
-  title: ['把偶然，留给下一颗星。', '把世界的音量，调小一点。', '给好奇心，留一个入口。', '接住一个，闪闪发光的念头。'][index],
+  title: ['按时间看全部文章', '生活、随笔与日常记录', 'Vue、Nuxt 和工程实践', '创意、动画与设计实验'][index],
 }));
 const waves = [
   'M0 65H30L43 55L55 75L72 40L91 90L111 55L127 65H157L174 38L194 93L215 20L239 105L261 46L281 71L297 65H329L342 54L359 77L378 44L399 85L418 58L437 65H480',
@@ -80,10 +80,10 @@ onBeforeUnmount(() => {
   <section id="home-signal-station" ref="root" class="signal-station" aria-labelledby="home-signal-title">
     <header class="signal-station__intro">
       <div>
-        <p class="signal-station__eyebrow">THE MOOD RECEIVER / 心情调频台</p>
-        <h2 id="home-signal-title">今天，想接收哪一种宇宙？</h2>
+        <p class="signal-station__eyebrow">ARTICLE SELECTOR / 文章筛选台</p>
+        <h2 id="home-signal-title">挑个方向，找下一篇。</h2>
       </div>
-      <span class="signal-station__edition" aria-hidden="true">BS—04<br>STORY RECEIVER</span>
+      <span class="signal-station__edition" aria-hidden="true">HOME—04<br>ARTICLE SELECTOR</span>
     </header>
 
     <form action="/explore" method="get" class="signal-station__device" @submit.prevent="openSky">
@@ -91,7 +91,7 @@ onBeforeUnmount(() => {
       <div class="signal-station__screw signal-station__screw--right" aria-hidden="true">+</div>
       <div class="signal-station__instrument">
         <div class="signal-station__screen">
-          <div class="signal-station__screen-head" aria-hidden="true"><span><i></i> READING FREQUENCIES</span><span>✦ BLACKSTAR</span></div>
+          <div class="signal-station__screen-head" aria-hidden="true"><span><i></i> 选择阅读方向</span><span>✦ BLACKSTAR</span></div>
           <div class="signal-station__scope" aria-hidden="true">
             <svg viewBox="0 0 480 130" fill="none" preserveAspectRatio="none">
               <path class="signal-station__scope-grid" d="M0 32.5H480M0 65H480M0 97.5H480M60 0V130M120 0V130M180 0V130M240 0V130M300 0V130M360 0V130M420 0V130" />
@@ -111,7 +111,7 @@ onBeforeUnmount(() => {
 
         <div class="signal-station__tuner">
           <div class="signal-station__dial" aria-hidden="true">
-            <span class="signal-station__dial-caption">TUNE YOUR ORBIT</span>
+            <span class="signal-station__dial-caption">CHOOSE A SHELF</span>
             <span class="signal-station__dial-ring"></span>
             <span class="signal-station__dial-number signal-station__dial-number--1">01</span>
             <span class="signal-station__dial-number signal-station__dial-number--2">02</span>
@@ -119,10 +119,10 @@ onBeforeUnmount(() => {
             <span class="signal-station__dial-number signal-station__dial-number--4">04</span>
             <span class="signal-station__knob"><i></i><b>✦</b></span>
           </div>
-          <p class="signal-station__range-label">{{ ready ? '滑动调频，也可以点选下方频道' : '点选下方的心情频道' }}</p>
+          <p class="signal-station__range-label">{{ ready ? '滑动切换，也可以点选下方方向' : '点选下方的文章方向' }}</p>
           <div class="signal-station__range-row">
             <span aria-hidden="true">01</span>
-            <input v-if="ready" id="signal-tuning" class="signal-station__range" type="range" min="0" max="3" step="1" :value="currentIndex" :aria-valuetext="current.label" aria-label="调节心情频道" @input="tune" />
+            <input v-if="ready" id="signal-tuning" class="signal-station__range" type="range" min="0" max="3" step="1" :value="currentIndex" :aria-valuetext="current.label" aria-label="筛选文章方向" @input="tune" />
             <span v-else class="signal-station__range-rest" aria-hidden="true"></span>
             <span aria-hidden="true">04</span>
           </div>
@@ -130,7 +130,7 @@ onBeforeUnmount(() => {
       </div>
 
       <fieldset class="signal-station__presets">
-        <legend>选择一个心情频道</legend>
+        <legend>选择文章方向</legend>
         <label v-for="channel in channels" :key="channel.value" class="signal-station__preset">
           <input v-model="selected" type="radio" name="mood" :value="channel.value" :aria-label="channel.label" />
           <span class="signal-station__preset-number" aria-hidden="true">{{ channel.code }}</span>
@@ -138,13 +138,13 @@ onBeforeUnmount(() => {
           <span class="signal-station__preset-light" aria-hidden="true"></span>
         </label>
       </fieldset>
-      <p v-if="ready" class="signal-station__status" role="status">已选择{{ current.label }}。{{ current.hint }}。</p>
+      <p v-if="ready" class="signal-station__status" role="status">已选{{ current.label }}。{{ current.hint }}。</p>
       <footer class="signal-station__footer">
         <div class="signal-station__actions">
-          <button type="submit">接收这束信号 <span aria-hidden="true">→</span></button>
-          <NuxtLink to="/explore">去星图漫游 <span aria-hidden="true">↗</span></NuxtLink>
+          <button type="submit">打开这组文章 <span aria-hidden="true">→</span></button>
+          <NuxtLink to="/explore">查看所有文章 <span aria-hidden="true">↗</span></NuxtLink>
         </div>
-        <p>调的是心情，<br>接收的是故事。</p>
+        <p>选一个方向，<br>先打开文章目录。</p>
       </footer>
     </form>
   </section>

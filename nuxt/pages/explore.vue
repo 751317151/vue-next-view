@@ -149,7 +149,7 @@ const drawOne = async () => {
     });
     const response = await $fetch<PublicExploreDraw>('/api/explore/draw', { query: options.value, signal: controller.signal, retry: 0 });
     if (!alive || drawTargetKey !== key || drawPhase.value !== 'drawing') return;
-    if (!response.item) { drawError.value = '这片天区还没有可以拆开的信。'; return; }
+    if (!response.item) { drawError.value = '当前筛选下没有可推荐的文章。'; return; }
     await beat;
     if (!alive || drawTargetKey !== key || drawPhase.value !== 'drawing') return;
     drawn.value = response.item;
@@ -157,7 +157,7 @@ const drawOne = async () => {
     if (alive) drawNotice.value?.focus({ preventScroll: true });
   } catch {
     if (!alive || controller.signal.aborted || drawTargetKey !== key) return;
-    drawError.value = '风铃这次没有响。稍等片刻，再摇一次吧。';
+    drawError.value = '推荐暂时失败，请稍后重试。';
     await nextTick();
     if (alive && !controller.signal.aborted) drawNotice.value?.focus({ preventScroll: true });
   } finally {
@@ -176,9 +176,9 @@ onBeforeUnmount(() => { alive = false; cancelDraw(); });
 const canonicalPath = computed(() => router.resolve(exploreLocation(ready.value && atlas.value ? atlas.value.options : options.value)).href);
 const title = computed(() => {
   const parts = [effective.value.year, effective.value.category].filter(Boolean).join(' · ');
-  return (parts ? parts + ' · ' : '') + '灵感星图' + (effective.value.page > 1 ? ' · 第 ' + effective.value.page + ' 页' : '') + ' | ' + siteConfig.name;
+  return (parts ? parts + ' · ' : '') + '文章漫游' + (effective.value.page > 1 ? ' · 第 ' + effective.value.page + ' 页' : '') + ' | ' + siteConfig.name;
 });
-const description = '沿着心情、时间和主题漫游生活倒影：抽取一封今日小笺，或从星图里找到下一篇想读的故事。';
+const description = '按文章方向、分类和年份筛选已发布内容，也可以随机打开一篇符合条件的文章。';
 const runtime = useRuntimeConfig();
 const requestUrl = useRequestURL();
 const absoluteOrigin = String(runtime.public.siteUrl || requestUrl.origin).replace(/\/$/, '');
@@ -208,52 +208,52 @@ const selectStar = (slug: string) => {
 
 
 <template>
-  <MigrationPage class="atlas-page" title="灵感星图" description="沿着心情、时间和主题漫游生活倒影：抽取一封今日小笺，或从星图里找到下一篇想读的故事。">
+  <MigrationPage class="atlas-page" title="文章漫游" description="按文章方向、分类和年份筛选已发布内容，也可以随机打开一篇符合条件的文章。">
     <div class="atlas">
       <section class="atlas__intro" aria-labelledby="atlas-title">
         <div class="atlas__intro-copy">
-          <p class="atlas__eyebrow"><span aria-hidden="true">✧</span> BLACKSTAR · STAR ATLAS</p>
-          <h2 id="atlas-title">把心情，交给一片星图。</h2>
-          <p>这里没有按时间排好的目录，只有一页页会呼吸的星图。选一种心情，或让风铃替你摇一封信。</p>
+          <p class="atlas__eyebrow"><span aria-hidden="true">✧</span> BLACKSTAR · ARTICLE ATLAS</p>
+          <h2 id="atlas-title">按方向，找下一篇。</h2>
+          <p>先选生活随笔、技术实践或设计实验，再缩小到分类与年份。想省一步，也可以随机打开一篇符合条件的文章。</p>
         </div>
         <div class="atlas__draw-wrap">
           <button type="button" class="atlas__draw" :class="{ 'is-drawing': drawPhase === 'drawing' }" :disabled="!hydrated || !ready || drawPhase === 'drawing' || !activeMoodCount" :aria-busy="drawPhase === 'drawing'" @click="drawOne">
             <span aria-hidden="true">{{ drawPhase === 'drawing' ? '✦' : '🎐' }}</span>
-            {{ drawPhase === 'drawing' ? '正在听风铃…' : '替我摇一封' }}
+            {{ drawPhase === 'drawing' ? '正在挑文章…' : '随机挑一篇' }}
           </button>
           <p v-if="drawError" class="atlas__draw-error" role="alert">{{ drawError }}</p>
-          <p v-else class="atlas__draw-hint">从全部 {{ activeMoodCount }} 封符合条件的信里，摇一封给你。</p>
+          <p v-else class="atlas__draw-hint">从符合当前筛选的 {{ activeMoodCount }} 篇文章里随机挑一篇。</p>
         </div>
       </section>
 
       <Transition name="atlas-letter">
         <article v-if="drawn" class="atlas__letter" aria-labelledby="atlas-letter-title">
           <span class="atlas__letter-seal" aria-hidden="true">✦</span>
-          <p class="atlas__eyebrow">A LETTER FROM THE STARS</p>
+          <p class="atlas__eyebrow">RANDOM PICK</p>
           <h2 id="atlas-letter-title">{{ drawn.articleTitle }}</h2>
           <p class="atlas__letter-meta">{{ drawn.category || '随笔' }} · {{ formatDate(drawn.createTime) }} · 约 {{ drawn.readingMinutes }} 分钟</p>
           <p class="atlas__letter-copy">{{ drawn.summary || excerptOf(drawn.excerpt, 180) }}</p>
           <div class="atlas__letter-actions">
-            <NuxtLink :to="`/article/${drawn.slug}`" class="atlas__read">拆开这封信 <span aria-hidden="true">→</span></NuxtLink>
-            <button type="button" class="atlas__quiet" :disabled="drawPhase === 'drawing'" @click="drawn = null">先放回星图</button>
+            <NuxtLink :to="`/article/${drawn.slug}`" class="atlas__read">阅读这篇 <span aria-hidden="true">→</span></NuxtLink>
+            <button type="button" class="atlas__quiet" :disabled="drawPhase === 'drawing'" @click="drawn = null">收起推荐</button>
           </div>
-          <p ref="drawNotice" class="atlas__sr-status" tabindex="-1" role="status">风铃替你把信送到了。</p>
+          <p ref="drawNotice" class="atlas__sr-status" tabindex="-1" role="status">随机推荐文章已显示。</p>
         </article>
       </Transition>
 
       <section class="atlas__book" aria-labelledby="star-map-title">
         <header class="atlas__book-head">
           <div>
-            <p class="atlas__eyebrow">THE CONSTELLATION INDEX</p>
-            <h2 id="star-map-title">本页星图</h2>
+            <p class="atlas__eyebrow">ARTICLE INDEX</p>
+            <h2 id="star-map-title">文章分布</h2>
           </div>
           <span class="atlas__book-page">{{ ready && atlas?.totalPages ? `${effective.page} / ${atlas.totalPages}` : '· · ·' }}</span>
         </header>
 
         <div id="explore-status" ref="statusRegion" class="atlas__status" role="status" aria-live="polite" aria-atomic="true" tabindex="-1">
-          <template v-if="failed"><span aria-hidden="true">☁</span> 星图暂时被云挡住了。<span class="atlas__status-small">这一页没有丢，稍后再试一次就好。</span></template>
-          <template v-else-if="loading || !ready">正在擦亮望远镜，等星星就位…</template>
-          <template v-else><span aria-hidden="true">✦</span> 这一页有 <strong>{{ items.length }}</strong> 颗故事<span v-if="atlas?.totalAll">，整片星图共 <strong>{{ atlas.totalAll }}</strong> 颗</span><span v-if="hasFilters && facets" class="atlas__status-small">当前筛选 {{ atlas?.total || 0 }} 颗</span></template>
+          <template v-if="failed"><span aria-hidden="true">☁</span> 文章加载失败。<span class="atlas__status-small">筛选条件还在，请稍后重试。</span></template>
+          <template v-else-if="loading || !ready">正在加载文章…</template>
+          <template v-else><span aria-hidden="true">✦</span> 当前页 <strong>{{ items.length }}</strong> 篇<span v-if="atlas?.totalAll"> · 全部结果 <strong>{{ atlas.totalAll }}</strong> 篇</span><span v-if="hasFilters && facets" class="atlas__status-small">当前条件共 {{ atlas?.total || 0 }} 篇</span></template>
         </div>
         <div v-if="failed" class="atlas__error">
           <form method="get" action="/explore" @submit.prevent="retryAtlas">
@@ -268,7 +268,7 @@ const selectStar = (slug: string) => {
 
         <div v-if="visible" class="atlas__sheet" :class="{ 'is-loading': loading }" :aria-busy="loading">
           <div class="atlas__layout">
-            <section class="atlas__map-panel" aria-label="本页故事星图">
+            <section class="atlas__map-panel" aria-label="当前页文章分布图">
               <ExploreAtlas :items="items" :selected="selectedStar" :interactive="true" :offset="offset" :coordinate-base="coordinateBase" @select="selectStar" />
             </section>
 
@@ -276,7 +276,7 @@ const selectStar = (slug: string) => {
               <Transition name="atlas-card" mode="out-in">
                 <div v-if="selected" :key="selected.slug" class="atlas__postcard-inner">
                   <span class="atlas__postcard-stamp" :style="articleArt(selected).style" aria-hidden="true">{{ articleArt(selected).emoji }}</span>
-                  <p class="atlas__eyebrow">PICKED FROM THE ATLAS</p>
+                  <p class="atlas__eyebrow">ARTICLE PREVIEW</p>
                   <p class="atlas__postcard-meta">{{ selected.category || '随笔' }} · {{ formatDate(selected.createTime) }}</p>
                   <h3>{{ selected.articleTitle }}</h3>
                   <p class="atlas__postcard-copy">{{ selected.summary || excerptOf(selected.excerpt, 130) }}</p>
@@ -284,17 +284,17 @@ const selectStar = (slug: string) => {
                     <NuxtLink v-for="tag in selectedTags" :key="tag" :to="`/tags/${encodeURIComponent(tag)}`">#{{ tag }}</NuxtLink>
                   </div>
                   <div class="atlas__postcard-actions">
-                    <NuxtLink :to="`/article/${selected.slug}`" class="atlas__read">去读这一篇 <span aria-hidden="true">→</span></NuxtLink>
-                    <NuxtLink :to="{ path: '/explore', query: { ...route.query, star: selected.slug } }" class="atlas__quiet" aria-label="分享这颗星的坐标">分享星位 ↗</NuxtLink>
-                    <NuxtLink :to="{ path: '/explore', query: { ...route.query, star: undefined } }" class="atlas__quiet" aria-label="把这封信放回星图">放回去</NuxtLink>
+                    <NuxtLink :to="`/article/${selected.slug}`" class="atlas__read">阅读这篇 <span aria-hidden="true">→</span></NuxtLink>
+                    <NuxtLink :to="{ path: '/explore', query: { ...route.query, star: selected.slug } }" class="atlas__quiet" aria-label="分享当前文章的筛选链接">分享筛选结果 ↗</NuxtLink>
+                    <NuxtLink :to="{ path: '/explore', query: { ...route.query, star: undefined } }" class="atlas__quiet" aria-label="取消选中的文章">取消选择</NuxtLink>
                   </div>
                 </div>
                 <div v-else key="empty" class="atlas__postcard-inner atlas__postcard-inner--empty">
                   <span class="atlas__postcard-moon" aria-hidden="true">☾</span>
-                  <p class="atlas__eyebrow">A QUIET OBSERVATORY</p>
-                  <h3>拾一颗星，<br>读一封手写的故事。</h3>
-                  <p class="atlas__postcard-copy">点一下上面的星星，会有一张明信片落在这边。也可以摇一摇风铃，让运气替你挑。</p>
-                  <span class="atlas__postcard-sign">—— 生活倒影 · 星图管理员</span>
+                  <p class="atlas__eyebrow">HOW TO USE THIS PAGE</p>
+                  <h3>选好方向，<br>再打开一篇。</h3>
+                  <p class="atlas__postcard-copy">点击图上的文章标记可先预览；用下面的分类和年份缩小范围，或随机挑一篇符合条件的文章。</p>
+                  <span class="atlas__postcard-sign">—— 生活倒影 · 文章目录</span>
                 </div>
               </Transition>
             </aside>
@@ -302,11 +302,11 @@ const selectStar = (slug: string) => {
 
           <section class="atlas__filters" aria-labelledby="atlas-filters-title">
             <div class="atlas__filters-head">
-              <div><p class="atlas__eyebrow">TUNE THE TELESCOPE</p><h2 id="atlas-filters-title">调一调观测镜</h2></div>
+              <div><p class="atlas__eyebrow">NARROW THE LIST</p><h2 id="atlas-filters-title">继续筛选</h2></div>
               <NuxtLink v-if="hasFilters" :to="locations.all()" class="atlas__reset">收起筛选 ↺</NuxtLink>
             </div>
 
-            <nav class="atlas__moods" aria-label="按心情挑选">
+            <nav class="atlas__moods" aria-label="按文章方向筛选">
               <NuxtLink v-for="mood in moods" :key="mood.value" :to="locations.mood(mood.value)" :aria-current="activeMood === mood.value ? 'page' : undefined" :class="{ 'is-active': activeMood === mood.value }" @click="followTurn($event, router.resolve(locations.mood(mood.value)).href)">
                 <span aria-hidden="true">{{ mood.emoji }}</span>
                 <span class="atlas__mood-copy"><strong>{{ mood.label }}</strong><small>{{ mood.hint }}</small></span>
@@ -342,18 +342,18 @@ const selectStar = (slug: string) => {
               </ol>
               <div v-if="!items.length" class="atlas__empty">
                 <span aria-hidden="true">✧ ︶ ✧</span>
-                <h3>这一片天区，暂时很安静。</h3>
-                <p>也许换一种心情，或者把年份拨回别处，会遇见正在等你的故事。</p>
-                <NuxtLink :to="locations.all()" class="atlas__read">把望远镜 reset 一下 <span aria-hidden="true">↺</span></NuxtLink>
+                <h3>没有匹配的文章。</h3>
+                <p>试试更换文章方向、分类或年份。</p>
+                <NuxtLink :to="locations.all()" class="atlas__read">清除筛选 <span aria-hidden="true">↺</span></NuxtLink>
               </div>
             </section>
 
-            <nav v-if="atlas && atlas.total > 0" class="atlas__pager explore-pager" aria-label="星图分页">
-              <NuxtLink v-if="atlas.page > 1" :to="locations.page(atlas.page - 1)" rel="prev" @click="followTurn($event, router.resolve(locations.page(atlas.page - 1)).href, true)"><span aria-hidden="true">←</span> 上一页星图</NuxtLink>
-              <span v-else class="atlas__pager-edge">从这一页开始</span>
+            <nav v-if="atlas && atlas.total > 0" class="atlas__pager explore-pager" aria-label="文章分页">
+              <NuxtLink v-if="atlas.page > 1" :to="locations.page(atlas.page - 1)" rel="prev" @click="followTurn($event, router.resolve(locations.page(atlas.page - 1)).href, true)"><span aria-hidden="true">←</span> 上一页</NuxtLink>
+              <span v-else class="atlas__pager-edge">第 1 页</span>
               <span class="atlas__pager-thread" aria-hidden="true">✦ · · · ✦</span>
-              <NuxtLink v-if="atlas.page < atlas.totalPages" :to="locations.page(atlas.page + 1)" rel="next" @click="followTurn($event, router.resolve(locations.page(atlas.page + 1)).href, true)">下一页星图 <span aria-hidden="true">→</span></NuxtLink>
-              <span v-else class="atlas__pager-edge">这一册翻完啦</span>
+              <NuxtLink v-if="atlas.page < atlas.totalPages" :to="locations.page(atlas.page + 1)" rel="next" @click="followTurn($event, router.resolve(locations.page(atlas.page + 1)).href, true)">下一页 <span aria-hidden="true">→</span></NuxtLink>
+              <span v-else class="atlas__pager-edge">最后一页</span>
             </nav>
           </section>
         </div>

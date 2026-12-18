@@ -119,16 +119,16 @@ const openExplore = async (page: Page) => {
   await expect(page).toHaveURL((url) => url.pathname === '/explore');
   await expect(page.locator('.explore__result')).toHaveCount(4);
 };
-const drawButton = (page: Page) => page.getByRole('button', { name: /替我摇一封|正在听风铃/ });
+const drawButton = (page: Page) => page.getByRole('button', { name: /随机挑一篇|正在挑文章/ });
 const yearLink = (page: Page, year: string) => page.getByRole('navigation', { name: '按年份筛选', exact: true }).getByRole('link').filter({ hasText: year });
 const techLink = (page: Page) => page.getByRole('navigation', { name: '按分类筛选', exact: true }).getByRole('link', { name: /前端手记/ });
-const exploreMoodLink = (page: Page, mood: RegExp) => page.getByRole('navigation', { name: '按心情挑选', exact: true }).getByRole('link', { name: mood });
+const exploreMoodLink = (page: Page, mood: RegExp) => page.getByRole('navigation', { name: '按文章方向筛选', exact: true }).getByRole('link', { name: mood });
 
 test('surprise draws use the visible year, category and mood intersection', async ({ page }) => {
   await openExplore(page);
   await yearLink(page, '2026').click();
   await techLink(page).click();
-  await exploreMoodLink(page, /想学点东西/).click();
+  await exploreMoodLink(page, /技术实践/).click();
   await expect(page.locator('.explore__result')).toHaveCount(1);
   await drawButton(page).click();
   await releaseDraws(page);
@@ -143,7 +143,7 @@ test('changing a year, category or mood cancels the old draw beat', async ({ pag
   for (const change of [
     () => yearLink(page, '2026').click(),
     () => techLink(page).click(),
-    () => exploreMoodLink(page, /想学点东西/).click(),
+    () => exploreMoodLink(page, /技术实践/).click(),
   ]) {
     const reset = page.getByRole('link', { name: '收起筛选 ↺' });
     if (await reset.count()) {
@@ -164,10 +164,10 @@ test('changing a year, category or mood cancels the old draw beat', async ({ pag
 test('empty intersections disable drawing and reset brings the stories back', async ({ page }) => {
   await openExplore(page);
   await techLink(page).click();
-  await exploreMoodLink(page, /想安静一点/).click();
+  await exploreMoodLink(page, /生活随笔/).click();
   await expect(page.locator('.explore__result')).toHaveCount(0);
   await expect(drawButton(page)).toBeDisabled();
-  await expect(page.locator('.atlas__empty')).toContainText('这一片天区，暂时很安静。');
+  await expect(page.locator('.atlas__empty')).toContainText('没有匹配的文章。');
   await page.getByRole('link', { name: '收起筛选 ↺' }).click();
   await expect(page.locator('.explore__result')).toHaveCount(4);
   await expect(drawButton(page)).toBeEnabled();

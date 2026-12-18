@@ -294,7 +294,7 @@ test('ambient motion can be paused independently, persists across reloads, and l
   await settings(page).getByRole('radio', { name: '播放' }).click();
   await expect.poll(() => ambientState(page)).toMatchObject({ paused: false, bodyBefore: 'running', heroTitle: 'running' });
   await settings(page).getByRole('button', { name: '关闭设置' }).click();
-  await expect(page.getByRole('link', { name: '去星图漫游' })).toBeVisible();
+  await expect(page.getByRole('link', { name: '查看所有文章' })).toBeVisible();
 });
 
 test.describe('ambient pause controls', () => {

@@ -3,10 +3,10 @@ import type { ExploreOptions } from '../types/explore';
 export const EXPLORE_PAGE_SIZE = 12;
 
 export const EXPLORE_MOODS = [
-  { value: 'all', label: '随缘看看', emoji: '🌙', hint: '不设目的地，让星星带路' },
-  { value: 'quiet', label: '想安静一点', emoji: '🍵', hint: '偏生活、随笔与慢一点的故事' },
-  { value: 'curious', label: '想学点东西', emoji: '🧁', hint: '偏前端、工程与实践笔记' },
-  { value: 'brave', label: '想被点亮', emoji: '✨', hint: '偏创意、动画和实验' },
+  { value: 'all', label: '全部文章', emoji: '🌙', hint: '不加筛选，按时间浏览公开文章' },
+  { value: 'quiet', label: '生活随笔', emoji: '🍵', hint: '标题、分类或标签里带有生活与日常线索' },
+  { value: 'curious', label: '技术实践', emoji: '🧁', hint: '前端、Vue、Nuxt 与工程开发笔记' },
+  { value: 'brave', label: '设计实验', emoji: '✨', hint: '创意、动画、CSS、实验与设计相关内容' },
 ] as const;
 
 /** Repeated native-form and route options always use their first value. */

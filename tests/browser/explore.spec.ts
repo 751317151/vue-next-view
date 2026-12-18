@@ -26,7 +26,7 @@ const records: PublicArticleListItem[] = Array.from({ length: 47 }, (_, index) =
   readingMinutes: 1,
 }));
 const moods: ExploreMood[] = ['all', 'quiet', 'curious', 'brave'];
-const moodLabels = { all: '随缘看看', quiet: '想安静一点', curious: '想学点东西', brave: '想被点亮' };
+const moodLabels = { all: '全部文章', quiet: '生活随笔', curious: '技术实践', brave: '设计实验' };
 const matchesMood = (item: PublicArticleListItem, mood: ExploreMood) => mood === 'all' || mood === 'brave'
   || (mood === 'quiet' ? item.category === '生活手记' : item.category === '前端手记');
 const parseOptions = (url: string): ExploreOptions => {
