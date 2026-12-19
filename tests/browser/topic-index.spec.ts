@@ -100,7 +100,7 @@ for (const kind of kinds) {
       await expect(link.locator('.catalog__card-foot')).toContainText((entry.articleCount || 0) + ' 篇文章');
     }
     const total = entries.reduce((sum, entry) => sum + (entry.articleCount || 0), 0);
-    await expect(index(page).locator('.catalog__ledger-total')).toHaveText(kind === 'categories' ? '收着 ' + total + ' 篇文章' : '串起 ' + total + ' 次文章关联');
+    await expect(index(page).locator('.catalog__ledger-total')).toHaveText(kind === 'categories' ? '共 ' + total + ' 篇文章' : '共 ' + total + ' 次文章关联');
     const collection = await schema(page);
     expect(new URL(collection.url).pathname).toBe('/' + kind);
     expect(collection.mainEntity.numberOfItems).toBe(entries.length);
