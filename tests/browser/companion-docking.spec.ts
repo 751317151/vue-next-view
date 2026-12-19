@@ -127,7 +127,7 @@ test('desktop mochi eyes follow a fine pointer and stay still when motion is pau
     await page.mouse.move(box.x - 260, box.y + box.height / 2);
     await expect.poll(() => orb.evaluate((node) => node.style.getPropertyValue('--mochi-look-x'))).not.toBe('0px');
     const left = await orb.evaluate((node) => node.style.getPropertyValue('--mochi-look-x'));
-    await page.mouse.move(box.x + box.width + 260, box.y + box.height / 2);
+    await page.mouse.move(1279, box.y + box.height / 2);
     await expect.poll(() => orb.evaluate((node) => node.style.getPropertyValue('--mochi-look-x'))).not.toBe(left);
     const right = await orb.evaluate((node) => node.style.getPropertyValue('--mochi-look-x'));
     expect(right).not.toBe(left);
