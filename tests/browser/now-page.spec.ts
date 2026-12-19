@@ -53,6 +53,7 @@ test('the now page remains readable without JavaScript', async ({ browser }) => 
 
 test('the colophon pauses its ambient twinkle without disabling the paper controls', async ({ page }) => {
   await page.goto('/colophon');
+  await expect(page.locator('.site-shell')).toHaveClass(/site-shell--tools-ready/);
   const star = page.locator('.colophon__doodle-star');
   const spark = page.locator('.colophon__doodle-spark');
   await expect(star).toHaveCSS('animation-name', /colophon-twinkle/);
