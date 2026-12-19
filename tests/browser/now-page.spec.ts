@@ -7,7 +7,7 @@ test('the now page explains current work and links recent public entries', async
   await expect(page.getByRole('heading', { name: '把功能的真实状态写清楚。', level: 2 })).toBeVisible();
   await expect(page.getByRole('heading', { name: '这阵子在忙这些', level: 2 })).toBeVisible();
   await expect(page.locator('.now-work__item')).toHaveCount(3);
-  await expect(page.getByRole('link', { name: '制作说明' })).toHaveAttribute('href', '/colophon');
+  await expect(page.locator('.now-note__link')).toHaveAttribute('href', '/colophon');
   await expect(page.getByRole('link', { name: '打开完整归档' })).toHaveAttribute('href', '/archive');
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/now$/);
 });
