@@ -67,14 +67,14 @@ test('mobile companion, drawer, search and route focus stay usable', async ({ pa
   await expect(page.locator('.search-suggestions')).toBeVisible();
   await expect(page.locator('#main-content')).toBeFocused();
 
-  await page.getByRole('searchbox', { name: '写下一点点线索' }).fill('Nuxt');
-  await page.getByRole('button', { name: '出发寻星' }).click();
+  await page.getByRole('searchbox', { name: '输入搜索词' }).fill('Nuxt');
+  await page.getByRole('button', { name: '开始搜索' }).click();
   await expect(page).toHaveURL(/\/search\?q=Nuxt(?:&|$)/);
   await expect(page.locator('.search-slip').first()).toContainText('Nuxt 4 上线前');
   await expect(page.locator('.search-highlight mark').first()).toContainText('Nuxt');
 
   const searchFilters = page.getByRole('navigation', { name: '搜索内容类型' });
-  const articleFilter = searchFilters.getByRole('link', { name: /长文/ });
+  const articleFilter = searchFilters.getByRole('link', { name: /文章/ });
   await articleFilter.click();
   await expect(page).toHaveURL(/\/search\?q=Nuxt&kind=article/);
   await expect(articleFilter).toHaveAttribute('aria-current', 'page');

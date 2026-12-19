@@ -46,9 +46,9 @@ const showResults = computed(() => Boolean(query.value && !isSearching.value && 
 const counts = computed(() => resultPage.value?.counts || { all: 0, article: 0, glint: 0 });
 const resultOffset = computed(() => ((resultPage.value?.page || 1) - 1) * SEARCH_PAGE_SIZE);
 const filters = [
-  { kind: 'all', label: '全部线索', mark: '✦' },
-  { kind: 'article', label: '长文', mark: '▤' },
-  { kind: 'glint', label: '微光', mark: '✧' },
+  { kind: 'all', label: '全部内容', mark: '✦' },
+  { kind: 'article', label: '文章', mark: '▤' },
+  { kind: 'glint', label: '短记', mark: '✧' },
 ] as const;
 const visibleResults = computed(() => resultPage.value?.items || []);
 const suggestions = computed(() => [...new Set([...(tags.value || []).slice(0, 5).map((tag) => tag.tagName), '猫', '雨'])]);
@@ -134,8 +134,8 @@ const clearRecentClues = async () => {
 };
 
 useSeoMeta({
-  title: computed(() => query.value ? `搜索：${query.value} | ${siteConfig.name}` : `寻星事务所 · 搜索 | ${siteConfig.name}`),
-  description: computed(() => query.value ? `在长文与微光里，寻找与“${query.value}”有关的故事。` : '记得一个词，就能找回一段故事。在生活倒影的寻星事务所，搜索长文、微光、分类和标签。'),
+  title: computed(() => query.value ? `搜索：${query.value} | ${siteConfig.name}` : `站内搜索 | ${siteConfig.name}`),
+  description: computed(() => query.value ? `在文章和短记中搜索“${query.value}”，按内容类型或更新时间筛选结果。` : '搜索 BlackStar 的文章、短记、分类和标签。'),
   robots: 'noindex, follow',
 });
 </script>
@@ -144,9 +144,9 @@ useSeoMeta({
   <section class="search-office">
     <header class="search-office__masthead">
       <div class="search-office__intro">
-        <span class="search-office__eyebrow"><span aria-hidden="true">✦</span> BLACKSTAR · LOST & FOUND</span>
-        <h1>寻星事务所<span class="search-office__title-star" aria-hidden="true">✧</span></h1>
-        <p>记得一个词，就能找回一段故事。</p>
+        <span class="search-office__eyebrow"><span aria-hidden="true">✦</span> BLACKSTAR · SEARCH DESK</span>
+        <h1>站内搜索<span class="search-office__title-star" aria-hidden="true">✧</span></h1>
+        <p>输入一个词，直接找到对应的文章或短记。</p>
       </div>
       <div class="search-office__mascot" aria-hidden="true">
         <svg viewBox="0 0 160 140" fill="none">
@@ -172,7 +172,7 @@ useSeoMeta({
     </header>
 
     <div class="search-office__request">
-      <div class="search-office__request-head"><label for="story-query">写下一点点线索</label><span aria-hidden="true">SEARCH REQUEST / 01</span></div>
+      <div class="search-office__request-head"><label for="story-query">输入搜索词</label><span aria-hidden="true">SEARCH REQUEST / 01</span></div>
       <form class="search-form" role="search" method="get" action="/search" @submit.prevent="submitSearch">
         <div class="search-form__field">
           <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="6" stroke="currentColor" stroke-width="1.6" /><path d="M14.5 14.5L20 20" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
@@ -181,9 +181,9 @@ useSeoMeta({
         </div>
         <input v-if="selectedKind !== 'all'" type="hidden" name="kind" :value="selectedKind" />
         <input v-if="sortBy === 'recent'" type="hidden" name="sort" value="recent" />
-        <button type="submit" class="search-form__submit" :disabled="isSearching"><span>{{ isSearching ? '寻星中…' : '出发寻星' }}</span><span aria-hidden="true">↗</span></button>
+        <button type="submit" class="search-form__submit" :disabled="isSearching"><span>{{ isSearching ? '搜索中…' : '开始搜索' }}</span><span aria-hidden="true">↗</span></button>
       </form>
-      <p id="search-help" class="search-office__help">多个线索用空格隔开，试试「CSS 动画」。<span>长文与微光，都在这里。</span><span v-if="recentReady" class="search-office__keyboard"><kbd>Esc</kbd> 清空输入 <i aria-hidden="true">·</i> <kbd>Ctrl/⌘K</kbd> 星海罗盘</span></p>
+      <p id="search-help" class="search-office__help">多个词用空格隔开，试试「CSS 动画」。<span>文章和短记都会参与搜索。</span><span v-if="recentReady" class="search-office__keyboard"><kbd>Esc</kbd> 清空输入 <i aria-hidden="true">·</i> <kbd>Ctrl/⌘K</kbd> 打开快速导航</span></p>
       <SearchRevisitTray v-if="recentReady && (recentTerms.length || recentProblem)" :terms="recentTerms" :problem="recentProblem" @revisit="revisitClue" @clear="clearRecentClues" />
       <p class="search-office__revisit-receipt" role="status" aria-live="polite">{{ revisitReceipt }}</p>
     </div>
@@ -206,11 +206,11 @@ useSeoMeta({
         <div :class="{ 'search-error': hasSearchError }">
           <span v-if="hasSearchError" class="search-error__mark" aria-hidden="true">☁</span>
           <div ref="statusRegion" class="search-status" role="status" aria-live="polite" aria-atomic="true" tabindex="-1">
-            <template v-if="hasSearchError"><strong>星云遮住了信号</strong><p>{{ retrying ? '正在重新连接…' : '搜索暂时连不上，稍等片刻再试。' }}</p></template>
-            <p v-else-if="isSearching" class="search-loading"><span class="search-loading__star" aria-hidden="true">✦</span>正在翻找「{{ pending ? searchInput : query }}」的线索…</p>
+            <template v-if="hasSearchError"><strong>搜索服务暂时不可用</strong><p>{{ retrying ? '正在重新连接…' : '这次没有拿到结果，请稍后重试。' }}</p></template>
+            <p v-else-if="isSearching" class="search-loading"><span class="search-loading__star" aria-hidden="true">✦</span>正在搜索「{{ pending ? searchInput : query }}」…</p>
             <p v-else-if="showResults" class="search-status__count">
-              <template v-if="visibleResults.length">为「{{ query }}」找到 <strong>{{ resultPage?.total }}</strong> {{ selectedKind === 'article' ? '篇长文' : selectedKind === 'glint' ? '束微光' : '条线索' }}<span v-if="(resultPage?.totalPages || 0) > 1" class="search-status__page"> · 第 {{ resultPage?.page }} 页</span></template>
-              <template v-else>还没有找到与「{{ query }}」有关的{{ selectedKind === 'article' ? '长文' : selectedKind === 'glint' ? '微光' : '线索' }}。</template>
+              <template v-if="visibleResults.length">「{{ query }}」匹配 <strong>{{ resultPage?.total }}</strong> {{ selectedKind === 'article' ? '篇文章' : selectedKind === 'glint' ? '条短记' : '条内容' }}<span v-if="(resultPage?.totalPages || 0) > 1" class="search-status__page"> · 第 {{ resultPage?.page }} 页</span></template>
+              <template v-else>没有找到与「{{ query }}」匹配的{{ selectedKind === 'article' ? '文章' : selectedKind === 'glint' ? '短记' : '内容' }}。</template>
             </p>
           </div>
           <button v-if="hasSearchError" ref="retryButton" type="button" class="search-error__retry" :aria-disabled="retrying" @click="retrySearch"><span aria-hidden="true">↻</span>{{ retrying ? '连接中…' : '再试一次' }}</button>
@@ -223,9 +223,9 @@ useSeoMeta({
 
           <div v-else-if="showResults" class="search-empty">
             <span class="search-empty__drawing" aria-hidden="true">✧<span>︶</span>✧</span>
-            <h2>这颗星星，还在远一点的地方</h2>
-            <template v-if="selectedKind !== 'all' && counts.all"><p>另一边还有 {{ counts.all }} 条线索，也许故事藏在那里。</p><NuxtLink :to="searchLocation({ kind: 'all' })" class="search-empty__reset">看看全部线索 <span aria-hidden="true">↗</span></NuxtLink></template>
-            <p v-else>试试更短的词，或换一种说法。<br />也可以让下面的小线索带路。</p>
+            <h2>没有匹配内容</h2>
+            <template v-if="selectedKind !== 'all' && counts.all"><p>全部内容里还有 {{ counts.all }} 条匹配结果，可以取消当前类型筛选。</p><NuxtLink :to="searchLocation({ kind: 'all' })" class="search-empty__reset">查看全部内容 <span aria-hidden="true">↗</span></NuxtLink></template>
+            <p v-else>试试更短的词，或换一种说法。<br />也可以从下面的搜索建议开始。</p>
             <section v-if="selectedKind === 'all' && tokens.length > 1" class="search-empty__loosen" aria-label="拆开关键词搜索">
               <p>把线索拆开，单独找找：</p>
               <div class="search-suggestions">
@@ -239,9 +239,9 @@ useSeoMeta({
             <span class="search-start__pin" aria-hidden="true">✦</span>
             <p class="search-start__eyebrow">还没想好找什么？</p>
             <h2 id="search-start-title">让一个词带路</h2>
-            <p>从写过的主题里，挑一枚感兴趣的小线索。</p>
+            <p>从已有标签里选一个，马上开始搜索。</p>
             <div class="search-suggestions"><NuxtLink v-for="term in suggestions" :key="term" :to="searchLocation({ q: term, kind: 'all' })"><span aria-hidden="true">#</span> {{ term }} <span aria-hidden="true">↗</span></NuxtLink></div>
-            <span class="search-start__note">每一个词后面，都住着一段小小的生活。</span>
+            <span class="search-start__note">支持标题、摘要、分类和标签。</span>
           </section>
         </div>
         <SearchDossierPager v-if="showResults && resultPage && visibleResults.length" :page="resultPage" :location="pageLocation" @navigate="requestPageFocus" />
@@ -249,16 +249,16 @@ useSeoMeta({
 
       <aside class="search-guide" aria-labelledby="search-guide-title">
         <span class="search-guide__tape" aria-hidden="true"></span>
-        <span class="search-guide__eyebrow">事务所便笺</span>
-        <h2 id="search-guide-title">{{ query ? '收到你的线索啦' : '偶遇，也很好' }}</h2>
+        <span class="search-guide__eyebrow">SEARCH NOTES</span>
+        <h2 id="search-guide-title">{{ query ? '搜索条件' : '怎么开始' }}</h2>
         <template v-if="query">
           <ul class="search-guide__tokens" aria-label="当前搜索关键词"><li v-for="token in tokens" :key="token">{{ token }}</li></ul>
-          <p>每个词都会参与寻找。少一个词，也许就能遇见更多故事。</p>
+          <p>每个词都会参与匹配。减少一个词，通常能得到更多结果。</p>
         </template>
-        <p v-else>没有明确的目的地，也能遇见喜欢的故事。</p>
-        <nav aria-label="继续发现故事">
-          <NuxtLink to="/explore"><span aria-hidden="true">✦</span><span>去灵感星图<small>让心情和运气带路</small></span><b aria-hidden="true">↗</b></NuxtLink>
-          <NuxtLink to="/archive"><span aria-hidden="true">▤</span><span>翻翻时光档案<small>顺着时间慢慢遇见</small></span><b aria-hidden="true">↗</b></NuxtLink>
+        <p v-else>也可以先按文章方向或年份浏览。</p>
+        <nav aria-label="继续浏览内容">
+          <NuxtLink to="/explore"><span aria-hidden="true">✦</span><span>按方向浏览<small>生活随笔 · 技术实践 · 设计实验</small></span><b aria-hidden="true">↗</b></NuxtLink>
+          <NuxtLink to="/archive"><span aria-hidden="true">▤</span><span>查看文章归档<small>按年份和内容类型筛选</small></span><b aria-hidden="true">↗</b></NuxtLink>
         </nav>
         <NuxtLink v-if="query" to="/search" class="search-guide__restart">收起线索，重新找找 <span aria-hidden="true">↻</span></NuxtLink>
         <span class="search-guide__sign" aria-hidden="true">愿你找到，心里那颗星。</span>

@@ -49,11 +49,11 @@ const retry = () => { if (ready.value) window.location.reload(); };
         </div>
         <!-- Native exits work even when application JavaScript fails. -->
         <form action="/search" method="get" class="recovery-search" role="search">
-          <label for="recovery-query">记得一点线索吗</label>
-          <p id="recovery-search-hint">一个词、一点灵感，都可以试试。</p>
+          <label for="recovery-query">输入搜索词</label>
+          <p id="recovery-search-hint">输入文章标题、标签或分类关键词。</p>
           <div class="recovery-search-row">
             <input id="recovery-query" type="search" name="q" :maxlength="MAX_SEARCH_LENGTH" placeholder="找一篇故事…" aria-describedby="recovery-search-hint" />
-            <button type="submit">出发寻星 <span aria-hidden="true">→</span></button>
+            <button type="submit">开始搜索 <span aria-hidden="true">→</span></button>
           </div>
         </form>
         <nav class="recovery-paths" aria-label="还可以去这些地方">

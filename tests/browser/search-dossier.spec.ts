@@ -28,8 +28,8 @@ const hydrated = (page: Page) => page.waitForFunction(() => {
   return root?.__vue_app__?.config.globalProperties.$nuxt?.isHydrating === false;
 });
 const submit = async (page: Page, query = '星光') => {
-  await page.getByRole('searchbox', { name: '写下一点点线索' }).fill(query);
-  await page.getByRole('button', { name: '出发寻星', exact: true }).click();
+  await page.getByRole('searchbox', { name: '输入搜索词' }).fill(query);
+  await page.getByRole('button', { name: '开始搜索', exact: true }).click();
 };
 
 test.beforeEach(async ({ page }) => {
@@ -60,7 +60,7 @@ test('the paper dossier gives real counts, global numbering and keyboard page/hi
   await page.getByRole('link', { name: '微光 2', exact: true }).click();
   await expect(page.locator('.search-slip')).toHaveCount(2);
   await expect(page).not.toHaveURL(/page=/);
-  await expect(page.locator('.search-status__count')).toContainText('2 束微光');
+  await expect(page.locator('.search-status__count')).toContainText('2 条短记');
   await page.goBack();
   await expect(page).toHaveURL(/page=2/);
   await expect(page.locator('.search-slip__number').first()).toHaveText('13');
@@ -151,7 +151,7 @@ test('a superseded page cannot replace a newer type filter', async ({ page }) =>
   await submit(page);
   await page.getByRole('link', { name: '下一叠线索' }).click();
   await seen;
-  await page.locator('.search-filters a').filter({ hasText: '微光' }).click();
+  await page.locator('.search-filters a').filter({ hasText: '短记' }).click();
   await expect(page.locator('.search-slip')).toHaveCount(2);
   release(); await done;
   await expect(page.locator('.search-slip')).toHaveCount(2);
@@ -171,13 +171,13 @@ test('a late page receipt preserves a new draft and its input focus', async ({ p
   await submit(page);
   await page.getByRole('link', { name: '下一叠线索' }).click();
   await seen;
-  const input = page.getByRole('searchbox', { name: '写下一点点线索' });
+  const input = page.getByRole('searchbox', { name: '输入搜索词' });
   await input.fill('猫');
   release();
   await expect(page.locator('.search-slip__number').first()).toHaveText('13');
   await expect(input).toBeFocused();
   await expect(input).toHaveValue('猫');
-  await page.getByRole('button', { name: '出发寻星', exact: true }).click();
+  await page.getByRole('button', { name: '开始搜索', exact: true }).click();
   await expect(page.locator('.search-slip')).toHaveCount(1);
   await expect(page).not.toHaveURL(/page=/);
 });

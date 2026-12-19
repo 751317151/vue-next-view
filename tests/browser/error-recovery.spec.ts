@@ -138,16 +138,16 @@ test.describe('native exits without JavaScript', () => {
 
   test('the labelled GET form actually searches and preserves its shared input limit', async ({ page }) => {
     await page.goto(missingPath);
-    const input = recovery(page).getByLabel('记得一点线索吗', { exact: true });
+    const input = recovery(page).getByLabel('输入搜索词', { exact: true });
     await expect(input).toHaveAttribute('type', 'search');
     await expect(input).toHaveAttribute('name', 'q');
     await expect(input).toHaveAttribute('maxlength', String(MAX_SEARCH_LENGTH));
     await expect(input.locator('xpath=ancestor::form')).toHaveAttribute('method', /get/i);
     await expect(input.locator('xpath=ancestor::form')).toHaveAttribute('action', '/search');
     await input.fill('Nuxt');
-    await recovery(page).getByRole('button', { name: '出发寻星', exact: true }).click();
+    await recovery(page).getByRole('button', { name: '开始搜索', exact: true }).click();
     await expect(page).toHaveURL((url) => url.pathname === '/search' && url.searchParams.get('q') === 'Nuxt');
-    await expect(page.locator('.search-office h1')).toContainText('寻星事务所');
+    await expect(page.locator('.search-office h1')).toContainText('站内搜索');
     await expect(page.locator('.search-slip').filter({ hasText: 'Nuxt 4 上线前' }).first()).toBeVisible();
     await expect(recovery(page)).toHaveCount(0);
   });
@@ -185,8 +185,8 @@ for (const viewport of [{ width: 320, height: 740 }, { width: 844, height: 320 }
     await setup(page, { dark: viewport.width === 320, reduced: true });
     await page.goto(missingPath);
     await expect(encourage(page)).toBeEnabled();
-    const input = recovery(page).getByLabel('记得一点线索吗', { exact: true });
-    const submit = recovery(page).getByRole('button', { name: '出发寻星', exact: true });
+    const input = recovery(page).getByLabel('输入搜索词', { exact: true });
+    const submit = recovery(page).getByRole('button', { name: '开始搜索', exact: true });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
     for (const control of [input, submit, encourage(page), recovery(page).getByRole('link', { name: '回到首页', exact: true })]) {
       await expect(control).toBeVisible();
@@ -213,7 +213,7 @@ test('a real same-site router history offers a native return to the previous sea
   await expect(previous(page)).toHaveAttribute('href', sourcePath);
   await previous(page).click();
   await expect(page).toHaveURL((url) => url.pathname === '/search' && url.searchParams.get('q') === 'Nuxt');
-  await expect(page.locator('.search-office h1')).toContainText('寻星事务所');
+  await expect(page.locator('.search-office h1')).toContainText('站内搜索');
 });
 
 test('external, scheme-relative, backslash and self history cannot become a previous-page link', async ({ page }) => {

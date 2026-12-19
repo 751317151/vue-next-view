@@ -11,7 +11,7 @@ test.beforeEach(({ page }) => {
 });
 test.afterEach(({ page }) => { expect(browserErrors.get(page)).toEqual([]); });
 const storageKey = 'blackstar-search-history';
-const input = (page: Page) => page.getByRole('searchbox', { name: '写下一点点线索', exact: true });
+const input = (page: Page) => page.getByRole('searchbox', { name: '输入搜索词', exact: true });
 const tray = (page: Page) => page.getByRole('region', { name: '最近线索', exact: true });
 const clear = (page: Page) => page.getByRole('button', { name: '清空回访线索', exact: true });
 const records: PublicSearchResult[] = Array.from({ length: 25 }, (_, index) => ({
@@ -44,7 +44,7 @@ const setup = async (page: Page) => {
 };
 const submit = async (page: Page, term: string) => {
   await input(page).fill(term);
-  await page.getByRole('button', { name: '出发寻星', exact: true }).click();
+  await page.getByRole('button', { name: '开始搜索', exact: true }).click();
   await expect(page).toHaveURL((url) => url.searchParams.get('q') === term.trim().replace(/\s+/g, ' '));
   await expect(page.locator('.search-status__count')).toContainText('25');
 };
@@ -97,7 +97,7 @@ test('a recalled clue is a native complete-search link and only a plain activati
   await setup(page);
   await submit(page, '猫');
   await submit(page, '星光');
-  await page.getByRole('navigation', { name: '搜索内容类型' }).getByRole('link', { name: /长文/ }).click();
+  await page.getByRole('navigation', { name: '搜索内容类型' }).getByRole('link', { name: /文章/ }).click();
   await page.getByRole('link', { name: '最近写下', exact: true }).click();
   await page.getByRole('link', { name: '下一叠线索', exact: true }).click();
   await expect(page).toHaveURL((url) => url.searchParams.get('kind') === 'article' && url.searchParams.get('sort') === 'recent' && url.searchParams.get('page') === '2');

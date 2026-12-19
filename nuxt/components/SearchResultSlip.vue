@@ -17,7 +17,7 @@ const matchLabel = computed(() => ({
     <span class="search-slip__stamp" :style="art.style" aria-hidden="true">{{ result.emoji || art.emoji }}</span>
     <div class="search-slip__body">
       <div class="search-slip__meta">
-        <span class="search-slip__kind">{{ result.kind === 'glint' ? '微光' : '长文' }}</span>
+          <span class="search-slip__kind">{{ result.kind === 'glint' ? '短记' : '文章' }}</span>
         <span v-if="result.category">{{ result.category }}</span>
         <span class="search-slip__match">{{ matchLabel }}</span>
       </div>
@@ -26,7 +26,7 @@ const matchLabel = computed(() => ({
         <p class="search-slip__excerpt"><SearchHighlight :text="result.articleContent" :query="query" /></p>
         <span class="search-slip__foot">
           <time :datetime="result.createTime">{{ formatDate(result.createTime) }}</time>
-          <span class="search-slip__open">{{ result.kind === 'glint' ? '拾起这束微光' : '翻开这篇故事' }} <b aria-hidden="true">↗</b></span>
+        <span class="search-slip__open">{{ result.kind === 'glint' ? '打开这条短记' : '打开这篇文章' }} <b aria-hidden="true">↗</b></span>
         </span>
       </NuxtLink>
     </div>
