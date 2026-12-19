@@ -159,7 +159,7 @@ test('category lookup normalizes names, combines description terms and restores 
 
 test('tag lookup treats full-width letters as names and keeps association totals truthful', async ({ page }) => {
   await openFixture(page, 'tags');
-  await expect(index(page).locator('.catalog__ledger-total')).toHaveText('串起 14 次文章关联');
+  await expect(index(page).locator('.catalog__ledger-total')).toHaveText('共 14 次文章关联');
   expect(await hrefs(page)).toEqual(['nuxt', 'vue3', 'css', 'edge/中文 #'].map((slug) => destination('tags', slug)));
   await search(page, 'tags').fill('vUe3');
   await expect(cards(page)).toHaveAttribute('href', '/tags/vue3');
@@ -170,7 +170,7 @@ test('tag lookup treats full-width letters as names and keeps association totals
   await sort(page, '按名称').click();
   await expect(sort(page, '按名称')).toHaveAttribute('aria-pressed', 'true');
   expect((await hrefs(page)).filter((path) => path !== destination('tags', 'edge/中文 #'))).toEqual(['/tags/css', '/tags/nuxt', '/tags/vue3']);
-  await expect(index(page).locator('.catalog__ledger-total')).toHaveText('串起 14 次文章关联');
+  await expect(index(page).locator('.catalog__ledger-total')).toHaveText('共 14 次文章关联');
   expect((await schema(page)).mainEntity.numberOfItems).toBe(4);
 });
 
