@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-const shelf = (page: Page) => page.getByRole('region', { name: '续页书摊', exact: true });
+const shelf = (page: Page) => page.getByRole('region', { name: '相关文章', exact: true });
 const books = (page: Page) => shelf(page).locator('.next-books__book');
 const issues = new WeakMap<Page, string[]>();
 

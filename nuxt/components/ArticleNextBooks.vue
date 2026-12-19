@@ -22,9 +22,9 @@ const books = computed(() => (props.recommendations || []).slice(0, 4).map((arti
   <section v-if="books.length" class="next-books" aria-labelledby="recommendations-title">
     <header class="next-books__head">
       <div>
-        <p class="next-books__eyebrow">A LITTLE BOOKSTALL</p>
-        <h2 id="recommendations-title">续页书摊</h2>
-        <p class="next-books__intro">故事还没散场，挑一本陪你再走一小段。</p>
+        <p class="next-books__eyebrow">RELATED ARTICLES</p>
+        <h2 id="recommendations-title">相关文章</h2>
+        <p class="next-books__intro">根据当前文章的标签和分类，挑一篇接着读。</p>
       </div>
       <svg class="next-books__keeper" viewBox="0 0 100 85" fill="none" aria-hidden="true">
         <path d="M19 50C15 16 77 10 80 49L77 65H22Z" fill="var(--bs-tint-pink)" stroke="var(--bs-ink-line)" stroke-width="1.4"/>
@@ -63,7 +63,7 @@ const books = computed(() => (props.recommendations || []).slice(0, 4).map((arti
         </details>
       </li>
     </ol>
-    <p class="next-books__foot"><span aria-hidden="true">✦</span> 慢慢挑，喜欢的故事一直在。</p>
+    <p class="next-books__foot"><span aria-hidden="true">✦</span> 也可以回到归档，按年份继续找。</p>
   </section>
 </template>
 

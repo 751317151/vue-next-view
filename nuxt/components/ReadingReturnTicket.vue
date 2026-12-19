@@ -15,14 +15,14 @@ const ordinal = (value: number) => String(value).padStart(2, '0');
     </div>
     <div class="reading-return__paper">
       <div class="reading-return__caption"><span>停泊书签</span><span aria-hidden="true">A LITTLE PAUSE, CONTINUED</span></div>
-      <h2>故事替你留了一页。</h2>
-      <p class="reading-return__place"><span>上次读到</span><strong>{{ headingText || '故事里的这个位置' }}</strong></p>
+      <h2>上次读到这里。</h2>
+      <p class="reading-return__place"><span>文章位置</span><strong>{{ headingText || '正文里的这个位置' }}</strong></p>
       <div class="reading-return__route" aria-hidden="true">
         <span class="reading-return__line"><i :style="{ '--return-progress': `${percent}%` }"></i></span>
         <span class="reading-return__ticks"><i v-for="tick in 12" :key="tick"></i></span>
       </div>
       <div class="reading-return__footer">
-        <p class="reading-return__position"><strong>已读 {{ percent }}%</strong><span v-if="chapter && chapters">第 {{ ordinal(chapter) }} / {{ ordinal(chapters) }} 节</span><span v-else>沿着上次的书签，慢慢读</span></p>
+        <p class="reading-return__position"><strong>已读 {{ percent }}%</strong><span v-if="chapter && chapters">第 {{ ordinal(chapter) }} / {{ ordinal(chapters) }} 节</span><span v-else>沿书签继续阅读</span></p>
         <div class="reading-return__actions">
           <button type="button" class="reading-return__start" @click="emit('start')">从头看</button>
           <button type="button" class="reading-return__continue" aria-label="接着读 ✦" @click="emit('resume')">接着读 <span aria-hidden="true">✦</span></button>
