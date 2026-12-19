@@ -46,8 +46,8 @@ test.afterEach(({ page }) => { expect(errors.get(page) || []).toEqual([]); });
 
 test('a stacked date preserves every daily destination and a singleton still opens directly', async ({ page }) => {
   await openFixture(page);
-  await expect(page.locator('.calendar-month__count')).toHaveText(['4 束光', '1 束光']);
-  await expect(stacked(page)).toHaveAccessibleName('11 月 6 日 · 3 束微光，翻看这一天');
+  await expect(page.locator('.calendar-month__count')).toHaveText(['4 条短记', '1 条短记']);
+  await expect(stacked(page)).toHaveAccessibleName('11 月 6 日 · 3 条短记，翻看这一天');
   await expect(stacked(page)).toHaveAttribute('href', '#glint-day:2026-11-06');
   await expect(bundle(page).getByRole('link')).toHaveText([
     /同一天的第一束光/, /把这一天长长地写下来/, /同一天的另一束光/,

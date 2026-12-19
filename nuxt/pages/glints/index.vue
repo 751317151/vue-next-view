@@ -12,7 +12,7 @@ if (import.meta.server && error.value) setResponseStatus(503);
 useCollectionSeo({
   path: '/glints',
   title: `微光 | ${siteConfig.name}`,
-  description: '生活里那些值得记一笔的小事：一段路、一句话、一束光。',
+  description: '生活里那些适合一两分钟读完的短记：一段路、一句话、一个当天的小发现。',
   items: () => (glints.value || []).map((glint) => ({
     articleTitle: glint.title,
     slug: glint.slug,
@@ -45,21 +45,21 @@ watch([() => route.hash, glints], showLinkedGlint, { flush: 'post' });
       </span>
       <div>
         <h1>微光</h1>
-        <p class="glints-page__lede">不必每件事都写成文章。有些日子，记住一束光就够了。</p>
+        <p class="glints-page__lede">不必每件事都写成文章，这里收着适合一两分钟读完的短记。</p>
       </div>
-      <span v-if="!error" class="glints-page__count">{{ total }} 则</span>
+      <span v-if="!error" class="glints-page__count">{{ total }} 条短记</span>
     </header>
 
     <section v-if="error" class="glints-page__unavailable" role="status">
       <span aria-hidden="true">⌁</span>
-      <h2>微光暂时没有显影</h2>
-      <p>这次没能读到记录，稍后重新打开看看。</p>
+      <h2>短记暂时无法加载</h2>
+      <p>这次没有取到公开短记，可以稍后重试。</p>
       <a href="/glints">重新看看 <span aria-hidden="true">↗</span></a>
     </section>
     <template v-else-if="glints?.length">
       <GlintProjector :glints="glints" />
       <div class="glints-page__browsing">
-        <div class="glints-page__view" role="group" aria-label="微光浏览方式">
+        <div class="glints-page__view" role="group" aria-label="短记浏览方式">
           <button
             type="button"
             class="glints-page__view-btn"
@@ -84,7 +84,7 @@ watch([() => route.hash, glints], showLinkedGlint, { flush: 'post' });
         <GlintStrip v-else :glints="glints" :limit="999" />
       </div>
     </template>
-    <p v-else class="glints-page__empty">第一束微光还在路上。</p>
+    <p v-else class="glints-page__empty">还没有公开短记。</p>
   </div>
 </template>
 

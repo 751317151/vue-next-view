@@ -24,15 +24,15 @@ const destination = (glint: PublicGlint) => glint.path || `/glints/${encodeURICo
   <section v-if="frames.length" class="glint-projector" aria-labelledby="glint-projector-title">
     <header class="glint-projector__head">
       <div>
-        <p class="glint-projector__eyebrow"><span aria-hidden="true">✳</span> BLACKSTAR · MEMORY LAB</p>
-        <h2 id="glint-projector-title">把平凡的一瞬，慢慢显影。</h2>
-        <p class="glint-projector__lede">选一格胶片，重看一束留住的光。</p>
+        <p class="glint-projector__eyebrow"><span aria-hidden="true">✳</span> BLACKSTAR · SHORT NOTES</p>
+        <h2 id="glint-projector-title">最近写下的短记。</h2>
+        <p class="glint-projector__lede">从最近五条开始，挑一条打开全文。</p>
       </div>
-      <p class="glint-projector__roll"><b>{{ String(frames.length).padStart(2, '0') }}</b><span>最近的片刻</span><i aria-hidden="true">⌁</i></p>
+      <p class="glint-projector__roll"><b>{{ String(frames.length).padStart(2, '0') }}</b><span>最近短记</span><i aria-hidden="true">⌁</i></p>
     </header>
 
     <fieldset class="glint-projector__stage" aria-describedby="glint-projector-help">
-      <legend class="glint-projector__sr">挑一格微光</legend>
+    <legend class="glint-projector__sr">选择一条短记</legend>
       <div class="glint-projector__film" :style="{ '--frame-count': frames.length }">
         <template v-for="(glint, index) in frames" :key="glint.slug">
           <input :id="`glint-film-${index + 1}`" v-model="initialChoice" class="glint-projector__choice" type="radio" name="glint-film" :value="glint.slug" :aria-label="`第 ${index + 1} 格：${glint.date} · ${glint.title}`">
@@ -50,10 +50,10 @@ const destination = (glint: PublicGlint) => glint.path || `/glints/${encodeURICo
               <span class="glint-projector__scene-star">✧</span>
             </div>
             <div class="glint-projector__story">
-              <p class="glint-projector__meta"><time :datetime="glint.date">{{ glint.date }}</time><span>片刻手记 / {{ number(index) }}</span></p>
+              <p class="glint-projector__meta"><time :datetime="glint.date">{{ glint.date }}</time><span>短记 / {{ number(index) }}</span></p>
               <h3 :id="`glint-film-title-${index + 1}`">{{ glint.title }}</h3>
               <p class="glint-projector__excerpt">{{ glint.summary || glint.text }}</p>
-              <NuxtLink :to="destination(glint)" class="glint-projector__open">打开这束微光 <span aria-hidden="true">↗</span></NuxtLink>
+              <NuxtLink :to="destination(glint)" class="glint-projector__open">打开这条短记 <span aria-hidden="true">↗</span></NuxtLink>
               <p class="glint-projector__negative" aria-hidden="true">LIGHT HELD, MOMENT KEPT. <span>{{ number(index) }} / {{ String(frames.length).padStart(2, '0') }}</span></p>
             </div>
           </article>

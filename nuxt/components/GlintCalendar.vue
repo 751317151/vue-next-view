@@ -55,11 +55,11 @@ const glintLink = (glint: PublicGlint) =>
         <p class="calendar-month__title">
           <strong>{{ month.month }}</strong><span>月</span>
         </p>
-        <p class="calendar-month__count">{{ month.count }} 束光</p>
+        <p class="calendar-month__count">{{ month.count }} 条短记</p>
       </header>
 
       <div class="calendar-month__body">
-        <div class="calendar-month__grid" :aria-label="`${month.year} 年 ${month.month} 月的微光日期`">
+        <div class="calendar-month__grid" :aria-label="`${month.year} 年 ${month.month} 月的短记日期`">
           <span v-for="weekday in WEEKDAYS" :key="weekday" class="calendar-month__weekday" aria-hidden="true">
             {{ weekday }}
           </span>
@@ -71,7 +71,7 @@ const glintLink = (glint: PublicGlint) =>
               :href="'#' + dayId(cell.group.date)"
               class="calendar-day is-lit calendar-day--stacked"
               :class="{ 'is-active': activeDate === cell.group.date }"
-              :aria-label="`${month.month} 月 ${cell.day} 日 · ${cell.group.glints.length} 束微光，翻看这一天`"
+              :aria-label="`${month.month} 月 ${cell.day} 日 · ${cell.group.glints.length} 条短记，翻看这一天`"
               @pointerenter="lightUp(cell.group.date)"
               @pointerleave="coolDown(cell.group.date)"
               @focus="lightUp(cell.group.date)"
@@ -101,7 +101,7 @@ const glintLink = (glint: PublicGlint) =>
           </template>
         </div>
 
-        <ul class="calendar-month__slips" :aria-label="`${month.year} 年 ${month.month} 月的微光`">
+        <ul class="calendar-month__slips" :aria-label="`${month.year} 年 ${month.month} 月的短记`">
           <li
             v-for="day in month.days"
             :id="dayId(day.date)"
@@ -117,7 +117,7 @@ const glintLink = (glint: PublicGlint) =>
           >
             <p :id="dayId(day.date) + '-label'" class="calendar-notes__label">
               <time :datetime="day.date">{{ month.month }} 月 <b>{{ day.day }}</b> 日</time>
-              <span v-if="day.glints.length > 1">同日微光 · {{ day.glints.length }} 束</span>
+              <span v-if="day.glints.length > 1">同日短记 · {{ day.glints.length }} 条</span>
               <i v-else aria-hidden="true">✦</i>
             </p>
             <ul class="calendar-notes__bundle">

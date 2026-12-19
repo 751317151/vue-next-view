@@ -92,7 +92,7 @@ const dayLabel = (value: string) => {
             <div class="glint__body-content">
               <div v-html="glint.html"></div>
               <NuxtLink :to="glint.path || `/glints/${encodeURIComponent(glint.slug)}`" class="glint__permalink">
-                这条微光 <span aria-hidden="true">→</span>
+                这条短记 <span aria-hidden="true">→</span>
               </NuxtLink>
             </div>
           </div>

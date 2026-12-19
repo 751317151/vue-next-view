@@ -58,7 +58,7 @@ const expectRecord = async (page: Page, record: PublicGlint) => {
   await expect(shown(page)).toContainText(record.title);
   await expect(shown(page)).toContainText(record.summary || record.text);
   await expect(shown(page).locator('time')).toHaveAttribute('datetime', record.date);
-  await expect(shown(page).getByRole('link', { name: '打开这束微光', exact: true })).toHaveAttribute('href', destination(record));
+  await expect(shown(page).getByRole('link', { name: '打开这条短记', exact: true })).toHaveAttribute('href', destination(record));
 };
 const openFixture = async (page: Page, entries: PublicGlint[] | 'unavailable' = fixture) => {
   // A cold client route lets the fixture exercise the real page without an old
@@ -190,7 +190,7 @@ test('without JavaScript native film choices, keyboard and detail links remain u
     await expectRecord(page, expected[0]!);
     expect((await schema(page)).mainEntity.numberOfItems).toBe(entries.length);
     const target = destination(expected[0]!);
-    await shown(page).getByRole('link', { name: '打开这束微光', exact: true }).click();
+  await shown(page).getByRole('link', { name: '打开这条短记', exact: true }).click();
     await expect(page).toHaveURL((url) => url.pathname === target);
     await expect(page.locator('.glint-detail h1')).toHaveText(expected[0]!.title);
   } finally { await context.close(); }
@@ -225,7 +225,7 @@ test('hydration preserves a native film selected while entry scripts are still l
 test('a failed client read has a safe unavailable state and a native healthy document reopen', async ({ page }) => {
   await openFixture(page, 'unavailable');
   const unavailable = page.locator('.glints-page__unavailable');
-  await expect(unavailable).toContainText('微光暂时没有显影');
+  await expect(unavailable).toContainText('短记暂时无法加载');
   await expect(page.locator('.glints-page')).not.toContainText('private_projector_upstream_failure');
   await expect(projector(page)).toHaveCount(0);
   await expect(page.locator('.glints-page__empty, .glints-page__count')).toHaveCount(0);
@@ -243,7 +243,7 @@ test('a failed client read has a safe unavailable state and a native healthy doc
 
 test('an actually empty collection retains its original empty state instead of a pretend film', async ({ page }) => {
   await openFixture(page, []);
-  await expect(page.locator('.glints-page__empty')).toHaveText('第一束微光还在路上。');
+  await expect(page.locator('.glints-page__empty')).toHaveText('还没有公开短记。');
   await expect(page.locator('.glints-page__unavailable')).toHaveCount(0);
   await expect(projector(page)).toHaveCount(0);
   await expect(page.locator('.glints-page__count')).toHaveText('0 则');
