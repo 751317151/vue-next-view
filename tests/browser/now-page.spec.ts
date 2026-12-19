@@ -1,16 +1,18 @@
 import { expect, test } from '@playwright/test';
 
-test('the now page explains current work and links recent public entries', async ({ page }) => {
-  await page.route('**/api/articles**', (route) => route.fulfill({ json: [{
-    id: 1, slug: 'now-article', articleTitle: '给组件留一点呼吸', articleCover: '',
-    createTime: '2026-12-18', updateTime: '2026-12-18', category: '前端手记', tags: ['Vue'],
-    summary: '整理组件边界时记下的几件事。', excerpt: '组件边界', wordCount: 20, readingMinutes: 1,
-  }] }));
-  await page.route('**/api/glints**', (route) => route.fulfill({ json: [{
-    id: 2, slug: 'now-glint', title: '下班路上的橘色云', body: '一小段日常。',
-    summary: '回家时看见云边被夕阳照亮。', text: '回家时看见云边被夕阳照亮。',
-    html: '<p>回家时看见云边被夕阳照亮。</p>', date: '2026-12-19', emoji: '🍊', path: '/glints/now-glint',
-  }] }));
+test('the now page explains current work and links the latest public entries', async ({ page, request }) => {
+  const [articleResponse, glintResponse] = await Promise.all([
+    request.get('/api/articles'),
+    request.get('/api/glints'),
+  ]);
+  expect(articleResponse.status()).toBe(200);
+  expect(glintResponse.status()).toBe(200);
+  const articles = await articleResponse.json() as Array<{ slug: string; createTime: string }>;
+  const glints = await glintResponse.json() as Array<{ slug: string; date: string; path?: string }>;
+  const expected = [
+    ...articles.map((article) => ({ date: article.createTime, href: `/article/${article.slug}` })),
+    ...glints.map((glint) => ({ date: glint.date, href: glint.path || `/glints/${encodeURIComponent(glint.slug)}` })),
+  ].sort((left, right) => right.date.localeCompare(left.date)).slice(0, 5).map((entry) => entry.href);
   const response = await page.goto('/now');
   expect(response?.status()).toBe(200);
   await expect(page.getByRole('heading', { name: '最近在做', level: 1 })).toBeVisible();
@@ -20,10 +22,8 @@ test('the now page explains current work and links recent public entries', async
   await expect(page.locator('.now-note__link')).toHaveAttribute('href', '/colophon');
   await expect(page.getByRole('link', { name: '打开完整归档' })).toHaveAttribute('href', '/archive');
   const recent = page.locator('.now-recent__list a');
-  await expect(recent).toHaveCount(2);
-  await expect(recent.first()).toHaveAttribute('href', '/glints/now-glint');
-  await expect(recent.first()).toContainText('下班路上的橘色云');
-  await expect(recent.nth(1)).toHaveAttribute('href', '/article/now-article');
+  await expect(recent).toHaveCount(expected.length);
+  expect(await recent.evaluateAll((links) => links.map((link) => (link as HTMLAnchorElement).getAttribute('href')))).toEqual(expected);
   for (const width of [320, 390, 768, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `${width}px layout`).toBe(true);
