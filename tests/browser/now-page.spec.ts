@@ -50,3 +50,16 @@ test('the now page remains readable without JavaScript', async ({ browser }) => 
     await context.close();
   }
 });
+
+test('the colophon pauses its ambient twinkle without disabling the paper controls', async ({ page }) => {
+  await page.goto('/colophon');
+  const star = page.locator('.colophon__doodle-star');
+  const spark = page.locator('.colophon__doodle-spark');
+  await expect(star).toHaveCSS('animation-name', /colophon-twinkle/);
+  await page.evaluate(() => document.documentElement.classList.add('bs-motion-paused'));
+  await expect(star).toHaveCSS('animation-play-state', 'paused');
+  await expect(spark).toHaveCSS('animation-play-state', 'paused');
+  const sample = page.getByRole('group', { name: '选择纸样' }).getByRole('button').nth(1);
+  await sample.click();
+  await expect(page.locator('.colophon__sample-preview')).toContainText('窗边夜色');
+});
