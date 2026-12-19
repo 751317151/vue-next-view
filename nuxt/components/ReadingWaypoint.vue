@@ -109,7 +109,7 @@ onBeforeUnmount(() => {
         </span>
         <span class="waypoint__copy">
           <small>随读书签 <span aria-hidden="true">·</span> {{ index < 0 ? `${items.length} 个章节` : `第 ${index + 1} / ${items.length} 节` }}</small>
-          <strong :title="current?.text">{{ current?.text || '故事从这里开始' }}</strong>
+          <strong :title="current?.text">{{ current?.text || '文章从这里开始' }}</strong>
         </span>
         <span class="waypoint__fold" aria-hidden="true">⌄</span>
       </summary>

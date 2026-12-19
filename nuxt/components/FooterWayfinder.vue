@@ -29,7 +29,7 @@ const lanes = navigationGroups.map((group) => ({
       <div>
         <p class="station__eyebrow">BLACKSTAR · LITTLE WANDER</p>
         <h2 id="walking-station-title">散步车站</h2>
-        <p class="station__intro">故事翻到这里，下一站也可以慢慢选。</p>
+        <p class="station__intro">页面翻到这里，可以从下面选下一站。</p>
       </div>
       <div class="station__train" aria-hidden="true">
         <span class="station__engine"><i class="station__mochi">• ᴗ •<b class="station__hand">ノ</b></i><b>✦</b></span>
