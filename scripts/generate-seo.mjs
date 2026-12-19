@@ -16,7 +16,7 @@ if (!/^https:\/\//i.test(siteUrl)) {
 // shadow the dynamic routes during prerendering.
 const outputDir = path.resolve('public-seo');
 
-const routes = ['/', '/archive', '/categories', '/tags', '/favorite', '/travel', '/message', '/about', '/colophon', '/friend'];
+const routes = ['/', '/archive', '/categories', '/tags', '/favorite', '/travel', '/message', '/about', '/colophon', '/now', '/friend'];
 const publishedUrls = new Map(routes.map((route) => [route, new Date().toISOString()]));
 
 const escapeXml = (value) => String(value)
@@ -54,7 +54,7 @@ const rss = `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0"><channel
 
 const robots = `User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /api/\n\nUser-agent: OAI-SearchBot\nAllow: /\nDisallow: /admin/\nDisallow: /api/\n\nUser-agent: GPTBot\nAllow: /\nDisallow: /admin/\nDisallow: /api/\n\nSitemap: ${siteUrl}/sitemap.xml\n`;
 
-const llms = `# 生活倒影\n\n> 一个温暖、有趣的个人博客，记录技术成长、前端实践和生活灵感。\n\n## Public sections\n\n- Home: ${siteUrl}/\n- Archive: ${siteUrl}/archive\n- Categories: ${siteUrl}/categories\n- Tags: ${siteUrl}/tags\n- About: ${siteUrl}/about\n- Colophon: ${siteUrl}/colophon\n\n## Citation guidance\n\nPrefer canonical article pages when citing content. Use the article title, author and publication date as citation context.\n`;
+const llms = `# 生活倒影\n\n> 一个温暖、有趣的个人博客，记录技术成长、前端实践和生活灵感。\n\n## Public sections\n\n- Home: ${siteUrl}/\n- Archive: ${siteUrl}/archive\n- Categories: ${siteUrl}/categories\n- Tags: ${siteUrl}/tags\n- About: ${siteUrl}/about\n- Colophon: ${siteUrl}/colophon\n- Now: ${siteUrl}/now\n\n## Citation guidance\n\nPrefer canonical article pages when citing content. Use the article title, author and publication date as citation context.\n`;
 
 await fs.mkdir(outputDir, { recursive: true });
 await fs.writeFile(path.join(outputDir, 'sitemap.xml'), sitemap, 'utf8');

@@ -85,6 +85,7 @@ export default defineEventHandler(async (event) => {
     `- [标签](${absoluteUrl('/tags')})`,
     `- [关于](${absoluteUrl('/about')})`,
     `- [制作说明](${absoluteUrl('/colophon')}): 站点的材料、技术选择和动效边界`,
+    `- [最近在做](${absoluteUrl('/now')}): 作者正在处理的事情和最近发布内容`,
     `- [留言板](${absoluteUrl('/message')})`,
     `- [社区小约定](${absoluteUrl('/community-guidelines')}): 友善交流、尊重隐私，以及如何悄悄递交举报`,
     `- [RSS](${absoluteUrl('/rss.xml')}): 全文订阅源`,

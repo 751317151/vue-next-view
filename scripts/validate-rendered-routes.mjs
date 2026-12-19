@@ -12,7 +12,7 @@ import path from 'node:path';
 const root = process.cwd();
 const dir = path.resolve(process.env.SEO_DIR || path.join(root, 'dist'));
 const d1Mode = process.env.NUXT_CONTENT_SOURCE === 'd1';
-const runtimeCollections = new Set(['/', '/about', '/archive', '/categories', '/explore', '/tags']);
+const runtimeCollections = new Set(['/', '/about', '/archive', '/categories', '/explore', '/now', '/tags']);
 const runtimeRoutes = d1Mode ? runtimeCollections : new Set(['/archive', '/explore']);
 const routes = [
   '/',
@@ -26,6 +26,7 @@ const routes = [
   '/friend',
   '/glints',
   '/message',
+  '/now',
   '/subscribe',
   '/tags',
 ].filter((route) => !runtimeRoutes.has(route));

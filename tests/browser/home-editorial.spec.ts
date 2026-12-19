@@ -98,7 +98,7 @@ test('the desk note switches between current work, the latest post and the next 
 
   await expect(now).toHaveAttribute('aria-pressed', 'true');
   await expect(status).toContainText('把博客迁到 Nuxt 4');
-  await expect(note.getByRole('link', { name: /看看制作取舍/ })).toHaveAttribute('href', '/colophon');
+  await expect(note.getByRole('link', { name: /查看最近进度/ })).toHaveAttribute('href', '/now');
 
   await recent.focus();
   await page.keyboard.press('Space');

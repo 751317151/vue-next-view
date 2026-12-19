@@ -6,7 +6,7 @@ import { navigationLocation } from '../src/utils/navigation-location.ts';
 test('every public destination has one local route and one place on the walking map', () => {
   const routes = siteDestinations.map((item) => item.to);
   assert.equal(new Set(routes).size, routes.length);
-  assert.deepEqual([...routes].sort(), ['/', '/about', '/archive', '/categories', '/colophon', '/community-guidelines', '/desk', '/explore', '/friend', '/glints', '/message', '/search', '/subscribe', '/tags'].sort());
+  assert.deepEqual([...routes].sort(), ['/', '/about', '/archive', '/categories', '/colophon', '/community-guidelines', '/desk', '/explore', '/friend', '/glints', '/message', '/now', '/search', '/subscribe', '/tags'].sort());
   const grouped = navigationGroups.flatMap((group) => siteDestinations.filter((item) => item.group === group.id));
   assert.equal(grouped.length, siteDestinations.length);
   assert.equal(new Set(grouped.map((item) => item.id)).size, siteDestinations.length);

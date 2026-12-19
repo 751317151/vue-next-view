@@ -61,8 +61,8 @@ const observatoryModes = computed(() => [
     description: '先把旧页面搬稳，再给每个入口补上清楚的反馈。现在正在收拾导航、焦点和移动端细节。',
     value: '进行中',
     mark: '01',
-    to: '/colophon',
-    action: '看看制作取舍',
+    to: '/now',
+    action: '查看最近进度',
   },
   {
     id: 'recent' as const,

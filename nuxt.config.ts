@@ -172,6 +172,9 @@ export default defineNuxtConfig({
     '/about': useD1Content
       ? { prerender: false, cache: false, headers: { 'cache-control': 'no-store' } }
       : { prerender: true },
+    '/now': useD1Content
+      ? { prerender: false, cache: false, headers: { 'cache-control': 'no-store' } }
+      : { prerender: true },
     // The subscription preview reads the latest published article and glint.
     // Keep the content-backed build static, but render D1-backed content per
     // request so the mailbag cannot freeze at deploy time.
@@ -233,6 +236,7 @@ export default defineNuxtConfig({
         '/desk',
         ...(!useD1Content ? ['/about'] : []),
         '/colophon',
+        ...(!useD1Content ? ['/now'] : []),
         '/friend',
         '/message',
         '/community-guidelines',

@@ -14,6 +14,7 @@ const requiredFiles = [
   'nuxt/pages/glints/[slug].vue',
   'nuxt/pages/desk.vue',
   'nuxt/pages/colophon.vue',
+  'nuxt/pages/now.vue',
   'nuxt/components/GlintStrip.vue',
   'nuxt/components/GlintCalendar.vue',
   'nuxt/components/GrowthRings.vue',
