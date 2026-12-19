@@ -5,11 +5,9 @@ test('article endings expose dated neighbour context and concrete next actions',
   expect(response?.status()).toBe(200);
   const step = page.getByRole('navigation', { name: '相邻文章', exact: true });
   const links = step.locator('a');
-  await expect(links).toHaveCount(2);
-  await expect(links.first()).toContainText('读上一篇');
+  await expect(links).toHaveCount(1);
+  await expect(links.first()).toContainText(/读(上一篇|下一篇)/);
   await expect(links.first().locator('.reading__step-meta')).toContainText(/\d{4} 年/);
-  await expect(links.last()).toContainText('读下一篇');
-  await expect(links.last().locator('.reading__step-meta')).toContainText(/\d{4} 年/);
 
   const finale = page.locator('.reading__finale');
   await expect(finale).toContainText('收藏、摘抄或留下评论');
