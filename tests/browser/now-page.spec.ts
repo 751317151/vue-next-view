@@ -59,7 +59,7 @@ test('the colophon pauses its ambient twinkle without disabling the paper contro
   await page.evaluate(() => document.documentElement.classList.add('bs-motion-paused'));
   await expect(star).toHaveCSS('animation-play-state', 'paused');
   await expect(spark).toHaveCSS('animation-play-state', 'paused');
-  const sample = page.getByRole('group', { name: '选择纸样' }).getByRole('button').nth(1);
+  const sample = page.getByRole('group', { name: '选择纸样' }).getByRole('button', { name: /窗边夜色/ });
   await sample.click();
   await expect(page.locator('.colophon__sample-preview')).toContainText('窗边夜色');
 });
