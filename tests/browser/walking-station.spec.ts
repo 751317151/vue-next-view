@@ -101,7 +101,7 @@ test('the drawer and compass discover RSS and describe the official resource str
   await expect(input).toBeFocused();
   await input.fill('RSS');
   await expect(compass.getByRole('option', { name: /订阅 · 星光投递所/ })).toBeVisible();
-  await input.fill('友人');
+  await input.fill('资源');
   await expect(compass.getByRole('option', { name: /资源小街/ })).toContainText('官方工具与文档');
 });
 
