@@ -1,12 +1,12 @@
 import { expect, test } from '@playwright/test';
 
 test('the now page explains current work and links recent public entries', async ({ page }) => {
-  await page.route('**/api/articles', (route) => route.fulfill({ json: [{
+  await page.route('**/api/articles**', (route) => route.fulfill({ json: [{
     id: 1, slug: 'now-article', articleTitle: '给组件留一点呼吸', articleCover: '',
     createTime: '2026-12-18', updateTime: '2026-12-18', category: '前端手记', tags: ['Vue'],
     summary: '整理组件边界时记下的几件事。', excerpt: '组件边界', wordCount: 20, readingMinutes: 1,
   }] }));
-  await page.route('**/api/glints', (route) => route.fulfill({ json: [{
+  await page.route('**/api/glints**', (route) => route.fulfill({ json: [{
     id: 2, slug: 'now-glint', title: '下班路上的橘色云', body: '一小段日常。',
     summary: '回家时看见云边被夕阳照亮。', text: '回家时看见云边被夕阳照亮。',
     html: '<p>回家时看见云边被夕阳照亮。</p>', date: '2026-12-19', emoji: '🍊', path: '/glints/now-glint',
