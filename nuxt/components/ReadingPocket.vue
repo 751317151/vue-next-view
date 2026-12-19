@@ -18,7 +18,7 @@
       <footer class="reading-pocket__foot">
         <div id="reading-pocket-jump" class="reading-pocket__slot"></div>
         <NuxtLink to="/desk" @click="leaveForDesk"><span aria-hidden="true">✎</span> 去我的书桌</NuxtLink>
-        <button class="reading-pocket__compass" type="button" @click="emit('compass')"><span aria-hidden="true">⌖</span> 星海罗盘 <small>去找下一篇故事 ↗</small></button>
+        <button class="reading-pocket__compass" type="button" @click="emit('compass')"><span aria-hidden="true">⌖</span> 星海罗盘 <small>搜索文章、短记或页面 ↗</small></button>
       </footer>
     </section>
   </div>

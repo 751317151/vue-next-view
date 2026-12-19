@@ -266,7 +266,7 @@ test('Control K hands the pocket to the compass without unlocking or trapping fo
   await expect(pocket(page)).toBeHidden();
   await expect(page.locator('[aria-modal="true"]:visible')).toHaveCount(1);
   await expectScrollLocked(page, true);
-  await expect(compass.getByRole('combobox', { name: '搜索故事或页面' })).toBeFocused();
+  await expect(compass.getByRole('combobox', { name: '搜索文章、短记或页面' })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(compass).toBeHidden();
   await expectScrollLocked(page, false);

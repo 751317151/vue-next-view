@@ -40,8 +40,8 @@
             autocomplete="off"
             autocapitalize="off"
             spellcheck="false"
-            placeholder="搜索故事，或输入页面名字…"
-            aria-label="搜索故事或页面"
+            placeholder="搜索文章、短记或页面…"
+            aria-label="搜索文章、短记或页面"
             @keydown="onInputKeydown"
           />
           <button v-if="query" type="button" class="compass__clear" aria-label="清空搜索" @click="clearQuery">×</button>
@@ -85,7 +85,7 @@
               >
                 <span class="compass__option-emoji" aria-hidden="true">{{ item.emoji }}</span>
                 <span class="compass__option-body">
-                  <strong>{{ item.kind === 'random' && randomLoading ? '星星正在挑…' : item.label }}</strong>
+                  <strong>{{ item.kind === 'random' && randomLoading ? '正在挑文章…' : item.label }}</strong>
                   <small>{{ item.hint }}</small>
                   <span
                     v-if="typeof item.progress === 'number'"
@@ -222,8 +222,8 @@ const searchCommand = computed<CompassCommand>(() => ({
 const randomCommand = computed<CompassCommand>(() => ({
   id: 'random-story',
   kind: 'random',
-  label: randomLoading.value ? '星星正在挑…' : '替我抽一篇今日小笺',
-  hint: '让星星从全部故事里挑一封',
+  label: randomLoading.value ? '正在挑文章…' : '随机打开一篇文章',
+  hint: '从全部文章里随机选一篇，避开当前正在看的文章',
   emoji: '🎐',
 }));
 
@@ -277,14 +277,14 @@ const groups = computed<CompassGroup[]>(() => {
     }
     next.push(
       { label: '去哪儿？', layout: 'grid', items: pageCommands.value },
-      { label: '让星星决定', layout: 'list', items: [randomCommand.value] },
+      { label: '随机挑选', layout: 'list', items: [randomCommand.value] },
       { label: '调一调', layout: 'list', items: [settingsCommand] },
     );
     return next;
   }
 
   const next: CompassGroup[] = [];
-  if (articleCommands.value.length) next.push({ label: '故事', layout: 'list', items: articleCommands.value });
+  if (articleCommands.value.length) next.push({ label: '文章与短记', layout: 'list', items: articleCommands.value });
   if (pageCommands.value.length) next.push({ label: '页面', layout: 'list', items: pageCommands.value });
   next.push({ label: '继续找', layout: 'list', items: [searchCommand.value] });
   return next;
@@ -299,13 +299,13 @@ const statusText = computed(() => {
       ? '从上次停下的地方接着读，或输入关键词寻找新的星星。'
       : '输入标题、关键词，或直接挑一条航线。';
   }
-  if (searching.value) return '正在星海里翻找…';
-  if (searchError.value) return '星海有点吵，没听清。换个关键词，或去搜索页再试一次。';
+  if (searching.value) return '正在搜索文章与短记…';
+  if (searchError.value) return '搜索暂时失败，可以换个关键词，或打开完整搜索页。';
   if (searchResults.value.length) {
-    return `找到 ${searchResults.value.length} 篇故事${pageCommands.value.length ? ` · ${pageCommands.value.length} 个页面` : ''}`;
+    return `匹配 ${searchResults.value.length} 条内容${pageCommands.value.length ? ` · ${pageCommands.value.length} 个页面` : ''}`;
   }
-  if (pageCommands.value.length) return `没有匹配的故事，但有 ${pageCommands.value.length} 个页面可以直达。`;
-  return '没有找到这颗星星，换一个关键词试试看。';
+  if (pageCommands.value.length) return `没有匹配的文章，但有 ${pageCommands.value.length} 个页面可以直达。`;
+  return '没有匹配内容，换一个关键词试试看。';
 });
 
 const close = () => emit('close');
