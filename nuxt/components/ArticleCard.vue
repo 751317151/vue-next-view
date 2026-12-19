@@ -93,7 +93,7 @@ onBeforeUnmount(() => {
   <div ref="paperEl" class="article-card-wrap" :class="{ 'article-card-wrap--featured': featured, 'article-card-wrap--immersive': immersive, 'is-tracking': tracking }" @pointermove.passive="movePaper" @pointerleave="resetPaper" @pointercancel="resetPaper">
     <NuxtLink :to="article.url || `/article/${article.slug}`" class="article-card">
       <span class="article-card__art" :class="`article-card__art--${art.variant}`" :style="art.style" aria-hidden="true">
-        <span class="article-card__plate"><span>{{ coverKind }}</span><time :datetime="article.createTime">{{ formatDate(article.createTime) }}</time></span>
+        <span class="article-card__plate">{{ coverKind }}</span>
         <svg class="article-card__sky" viewBox="0 0 320 200" fill="none">
           <path class="article-card__axis" d="M26 100h268M160 18v164" />
           <g class="article-card__orbits">
@@ -164,9 +164,7 @@ onBeforeUnmount(() => {
 .article-card:focus-visible { outline: 3px solid var(--bs-link-strong); outline-offset: 4px; }
 .article-card__art { position: relative; display: grid; place-items: center; flex: 0 0 auto; height: 9rem; overflow: hidden; border-bottom: 1px solid rgba(57,45,79,.16); color: #594263; isolation: isolate; }
 .article-card__art::before { position: absolute; inset: 0; z-index: -1; background: repeating-linear-gradient(0deg, transparent 0 23px, rgba(57,45,79,.08) 23px 24px), repeating-linear-gradient(90deg, transparent 0 23px, rgba(57,45,79,.08) 23px 24px); content: ''; }
-.article-card__plate { position: absolute; top: .75rem; left: .85rem; display: grid; gap: .08rem; font-family: ui-monospace, monospace; font-size: .48rem; font-weight: 700; line-height: 1.6; letter-spacing: .12em; }
-.article-card__plate span { color: currentColor; }
-.article-card__plate time { color: rgba(57,45,79,.68); font-size: .9em; font-weight: 500; letter-spacing: .04em; }
+.article-card__plate { position: absolute; top: .75rem; left: .85rem; font-family: ui-monospace, monospace; font-size: .48rem; font-weight: 700; line-height: 1.6; letter-spacing: .12em; }
 .article-card__sky { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; stroke: currentColor; stroke-width: .8; }
 .article-card__axis { opacity: .2; stroke-dasharray: 2 4; }
 .article-card__orbits { opacity: .42; transform-origin: 50% 50%; transition: transform var(--bs-dur-slow) var(--bs-ease-pop); }

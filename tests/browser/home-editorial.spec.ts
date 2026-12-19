@@ -81,6 +81,9 @@ test('paper cards and category controls fit narrow screens in either theme', asy
       expect(first).not.toBeNull();
       expect(second).not.toBeNull();
       if (width >= 768) expect(first!.width).toBeGreaterThan(second!.width * 1.7);
+      const featured = links(page).first();
+      await expect(featured.locator('.article-card__plate time')).toHaveCount(0);
+      await expect(featured.locator('.article-card__meta time')).toHaveAttribute('datetime', stories[0]!.createTime);
     }
   }
   await filters(page).getByRole('button', { name: '只看前端手记', exact: true }).click();
