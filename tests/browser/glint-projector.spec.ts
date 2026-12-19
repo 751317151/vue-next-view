@@ -179,7 +179,7 @@ test('without JavaScript native film choices, keyboard and detail links remain u
     expect(response?.status()).toBe(200);
     const html = await response!.text();
     expect(html).toContain('class="glint-projector__choice"');
-    expect(html).toContain('挑一格微光');
+    expect(html).toContain('选择一条短记');
     await expectRecord(page, expected[0]!);
     await thumbs(page).last().click();
     await expectRecord(page, expected.at(-1)!);
@@ -246,7 +246,7 @@ test('an actually empty collection retains its original empty state instead of a
   await expect(page.locator('.glints-page__empty')).toHaveText('还没有公开短记。');
   await expect(page.locator('.glints-page__unavailable')).toHaveCount(0);
   await expect(projector(page)).toHaveCount(0);
-  await expect(page.locator('.glints-page__count')).toHaveText('0 则');
+  await expect(page.locator('.glints-page__count')).toHaveText('0 条短记');
   expect((await schema(page)).mainEntity.numberOfItems).toBe(0);
 });
 
