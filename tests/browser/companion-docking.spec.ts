@@ -116,10 +116,10 @@ test('an open mobile companion keeps its header visible while scrolling and yiel
   await assertFits(page);
 });
 
-test.describe('fine-pointer companion gaze', () => {
-  test.use({ ...devices['Desktop Chrome'], viewport: { width: 1280, height: 900 }, isMobile: false, hasTouch: false });
-
-  test('the mochi follows the pointer and stays still when motion is paused or docked on mobile', async ({ page }) => {
+test('desktop mochi eyes follow a fine pointer and stay still when motion is paused or docked on mobile', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ ...devices['Desktop Chrome'], baseURL, viewport: { width: 1280, height: 900 }, isMobile: false, hasTouch: false });
+  try {
+    const page = await context.newPage();
     await page.goto('/message');
     const orb = page.locator('.mochi-companion__orb');
     await expect(orb).toBeVisible();
@@ -141,5 +141,7 @@ test.describe('fine-pointer companion gaze', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.mouse.move(0, 400);
     await expect(orb.locator('.mochi-companion__face')).toHaveCSS('transform', 'none');
-  });
+  } finally {
+    await context.close();
+  }
 });
