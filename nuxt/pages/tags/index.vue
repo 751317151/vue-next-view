@@ -14,7 +14,7 @@ const entries = computed(() => error.value ? [] : (tags.value || []).map((tag) =
 useCollectionSeo({
   path: '/tags',
   title: `标签 | ${siteConfig.name}`,
-  description: '沿着主题标签漫游，发现彼此关联的技术文章、生活记录与创意灵感。',
+  description: '按标签查找彼此关联的技术文章、生活记录和创意实验。',
   items: () => entries.value.map((tag) => ({
     articleTitle: `#${tag.name}`,
     slug: tag.slug,

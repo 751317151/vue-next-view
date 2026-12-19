@@ -28,37 +28,37 @@ onMounted(() => { hydrated.value = true; });
 </script>
 
 <template>
-  <section class="topic-index" :class="'is-' + kind" :aria-label="label + '索引馆'">
+  <section class="topic-index" :class="'is-' + kind" :aria-label="label + '目录'">
     <header class="catalog__intro">
       <div class="catalog__welcome">
-        <p class="catalog__eyebrow"><span aria-hidden="true">✳</span> THE CURIOSITY CATALOGUE <span>/ {{ kind === 'category' ? '01' : '02' }}</span></p>
-        <h2>{{ kind === 'category' ? '给好奇心，找一格住处。' : '把灵感，一枚枚归档。' }}</h2>
-        <p class="catalog__lede">{{ kind === 'category' ? '推开一间主题房间，沿着喜欢的方向慢慢读。' : '每一枚标签，都是通向另一篇故事的小线索。' }}</p>
+        <p class="catalog__eyebrow"><span aria-hidden="true">✳</span> BLACKSTAR · {{ kind === 'category' ? 'CATEGORY INDEX' : 'TAG INDEX' }} <span>/ {{ kind === 'category' ? '01' : '02' }}</span></p>
+        <h2>{{ kind === 'category' ? '按主题筛选文章。' : '按标签查找文章。' }}</h2>
+        <p class="catalog__lede">{{ kind === 'category' ? '分类按文章数量整理，打开一项就能查看对应文章。' : '标签按关联文章整理，适合从一个关键词继续浏览。' }}</p>
         <nav class="catalog__crosslinks" aria-label="主题索引切换">
-          <NuxtLink to="/categories" :aria-current="kind === 'category' ? 'page' : undefined">01 分类房间 <span aria-hidden="true">↗</span></NuxtLink>
-          <NuxtLink to="/tags" :aria-current="kind === 'tag' ? 'page' : undefined">02 灵感标签 <span aria-hidden="true">↗</span></NuxtLink>
+          <NuxtLink to="/categories" :aria-current="kind === 'category' ? 'page' : undefined">01 分类目录 <span aria-hidden="true">↗</span></NuxtLink>
+          <NuxtLink to="/tags" :aria-current="kind === 'tag' ? 'page' : undefined">02 标签目录 <span aria-hidden="true">↗</span></NuxtLink>
         </nav>
       </div>
       <div class="catalog__ledger">
         <span class="catalog__ledger-punch" aria-hidden="true"><i></i><i></i><i></i></span>
         <p class="catalog__ledger-caption">BLACKSTAR · INDEX RECEIPT</p>
         <template v-if="!unavailable">
-          <strong class="catalog__ledger-number">{{ String(items.length).padStart(2, '0') }}<span>{{ kind === 'category' ? '间房间' : '枚标签' }}</span></strong>
-          <p class="catalog__ledger-total">{{ kind === 'category' ? `收着 ${total} 篇文章` : `串起 ${total} 次文章关联` }}</p>
+          <strong class="catalog__ledger-number">{{ String(items.length).padStart(2, '0') }}<span>{{ kind === 'category' ? '个分类' : '个标签' }}</span></strong>
+          <p class="catalog__ledger-total">{{ kind === 'category' ? `共 ${total} 篇文章` : `共 ${total} 次文章关联` }}</p>
         </template>
-        <p v-else class="catalog__ledger-total">索引暂未打开，稍后再来。</p>
+        <p v-else class="catalog__ledger-total">目录暂时不可用，请稍后重试。</p>
         <span class="catalog__ledger-stamp" aria-hidden="true">随时<br>来逛</span>
       </div>
     </header>
 
     <div v-if="unavailable" class="catalog__empty" role="status">
-      <span aria-hidden="true">⌁</span><h3>索引暂时没有打开</h3>
-      <p>这次没能读到清单，稍后重新打开试试。</p>
+      <span aria-hidden="true">⌁</span><h3>目录暂时不可用</h3>
+      <p>这次没有取到公开列表，可以稍后重新打开。</p>
       <a :href="base">重新打开{{ label }} <span aria-hidden="true">↗</span></a>
     </div>
     <div v-else-if="!items.length" class="catalog__empty">
-      <span aria-hidden="true">✧</span><h3>{{ kind === 'category' ? '第一间房间，还在等故事入住。' : '第一枚灵感，还没贴上索引。' }}</h3>
-      <p>新故事归档后，就会出现在这里。</p>
+      <span aria-hidden="true">✧</span><h3>{{ kind === 'category' ? '还没有公开分类。' : '还没有公开标签。' }}</h3>
+      <p>发布文章并填写分类或标签后，这里会自动出现。</p>
       <NuxtLink to="/explore">按方向找文章 <span aria-hidden="true">↗</span></NuxtLink>
     </div>
     <template v-else>
@@ -83,8 +83,8 @@ onMounted(() => { hydrated.value = true; });
             <span class="catalog__paper" aria-hidden="true"></span>
             <span class="catalog__card-head"><span class="catalog__card-no">{{ kind === 'category' ? 'ROOM' : 'TAG' }} / {{ String(item.index + 1).padStart(2, '0') }}</span><span class="catalog__mark" aria-hidden="true">{{ kind === 'category' ? '⌂' : '#' }}</span></span>
             <strong class="catalog__name">{{ kind === 'tag' ? '#' : '' }}{{ item.name }}</strong>
-            <span v-if="kind === 'category'" class="catalog__description">{{ item.description || '这一格里，住着值得慢读的故事。' }}</span>
-            <span class="catalog__card-foot"><span>{{ item.count }} 篇文章</span><span class="catalog__open">{{ kind === 'category' ? '推门看看' : '沿着标签读' }} <b aria-hidden="true">↗</b></span></span>
+            <span v-if="kind === 'category'" class="catalog__description">{{ item.description || '查看这个分类下的文章。' }}</span>
+            <span class="catalog__card-foot"><span>{{ item.count }} 篇文章</span><span class="catalog__open">{{ kind === 'category' ? '查看文章' : '按标签查看' }} <b aria-hidden="true">↗</b></span></span>
           </NuxtLink>
         </li>
       </ul>
@@ -93,7 +93,7 @@ onMounted(() => { hydrated.value = true; });
         <p>试试更短的词，或者重新看看全部{{ label }}。</p>
         <button type="button" @click="clear">清空并查看全部{{ label }}</button>
       </div>
-      <footer class="catalog__footer"><span aria-hidden="true">✦</span><p>这份索引会随新故事一起生长。<NuxtLink to="/archive">也可以沿时间翻阅 <span aria-hidden="true">→</span></NuxtLink></p></footer>
+      <footer class="catalog__footer"><span aria-hidden="true">✦</span><p>目录会随新文章更新。<NuxtLink to="/archive">也可以按日期查看 <span aria-hidden="true">→</span></NuxtLink></p></footer>
     </template>
   </section>
 </template>

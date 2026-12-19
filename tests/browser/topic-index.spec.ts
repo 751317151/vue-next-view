@@ -177,7 +177,7 @@ test('tag lookup treats full-width letters as names and keeps association totals
 test('taxonomy API outages show safe unavailability and a native reopen reaches a healthy document', async ({ page }) => {
   for (const kind of kinds) {
     await openFixture(page, kind, 'unavailable');
-    await expect(count(page)).toContainText('索引暂时没有打开');
+    await expect(count(page)).toContainText('目录暂时不可用');
     await expect(index(page)).not.toContainText('private_upstream_failure');
     await expect(index(page).locator('.catalog__ledger-number')).toHaveCount(0);
     await expect(cards(page)).toHaveCount(0);
@@ -199,8 +199,8 @@ test('taxonomy API outages show safe unavailability and a native reopen reaches 
 test('an actually empty public taxonomy is distinct from a failed request or an unmatched search', async ({ page }) => {
   for (const kind of kinds) {
     await openFixture(page, kind, []);
-    await expect(index(page).getByRole('heading', { name: kind === 'categories' ? '第一间房间，还在等故事入住。' : '第一枚灵感，还没贴上索引。', exact: true })).toBeVisible();
-    await expect(index(page)).not.toContainText('索引暂时没有打开');
+    await expect(index(page).getByRole('heading', { name: kind === 'categories' ? '还没有公开分类。' : '还没有公开标签。', exact: true })).toBeVisible();
+    await expect(index(page)).not.toContainText('目录暂时不可用');
     await expect(index(page)).not.toContainText('没有找到这条线索');
     await expect(cards(page)).toHaveCount(0);
     await expect(index(page).getByRole('link', { name: '按方向找文章', exact: true })).toHaveAttribute('href', '/explore');
