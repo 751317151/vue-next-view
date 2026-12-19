@@ -1,4 +1,4 @@
-import { expect, test, type Page, type Route } from '@playwright/test';
+import { devices, expect, test, type Page, type Route } from '@playwright/test';
 
 const orb = (page: Page) => page.locator('.mochi-companion__orb');
 const header = (page: Page) => page.locator('.site-shell__header');
@@ -116,21 +116,30 @@ test('an open mobile companion keeps its header visible while scrolling and yiel
   await assertFits(page);
 });
 
-test('desktop mochi eyes follow a fine pointer and stay still when ambient motion is paused', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto('/message');
-  const orb = page.locator('.mochi-companion__orb');
-  await expect(orb).toBeVisible();
-  const box = (await orb.boundingBox())!;
-  await page.mouse.move(box.x - 260, box.y + box.height / 2);
-  await expect.poll(() => orb.evaluate((node) => node.style.getPropertyValue('--mochi-look-x'))).not.toBe('0px');
-  const left = await orb.evaluate((node) => node.style.getPropertyValue('--mochi-look-x'));
-  await page.mouse.move(box.x + box.width + 260, box.y + box.height / 2);
-  const right = await orb.evaluate((node) => node.style.getPropertyValue('--mochi-look-x'));
-  expect(right).not.toBe(left);
-  await page.evaluate(() => document.documentElement.classList.add('bs-motion-paused'));
-  await expect(orb.locator('.mochi-companion__face')).toHaveCSS('transform', 'none');
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.mouse.move(0, 400);
-  await expect(orb.locator('.mochi-companion__face')).toHaveCSS('transform', 'none');
+test.describe('fine-pointer companion gaze', () => {
+  test.use({ ...devices['Desktop Chrome'], viewport: { width: 1280, height: 900 }, isMobile: false, hasTouch: false });
+
+  test('the mochi follows the pointer and stays still when motion is paused or docked on mobile', async ({ page }) => {
+    await page.goto('/message');
+    const orb = page.locator('.mochi-companion__orb');
+    await expect(orb).toBeVisible();
+    const box = (await orb.boundingBox())!;
+    await page.mouse.move(box.x - 260, box.y + box.height / 2);
+    await expect.poll(() => orb.evaluate((node) => node.style.getPropertyValue('--mochi-look-x'))).not.toBe('0px');
+    const left = await orb.evaluate((node) => node.style.getPropertyValue('--mochi-look-x'));
+    await page.mouse.move(box.x + box.width + 260, box.y + box.height / 2);
+    const right = await orb.evaluate((node) => node.style.getPropertyValue('--mochi-look-x'));
+    expect(right).not.toBe(left);
+
+    const pause = page.getByRole('navigation', { name: '主导航', exact: true }).getByRole('button', { name: '暂停环境动效', exact: true });
+    await pause.click();
+    await expect(pause).toHaveAttribute('aria-pressed', 'true');
+    await expect(orb.locator('.mochi-companion__face')).toHaveCSS('transform', 'none');
+    await page.mouse.move(box.x - 200, box.y + box.height / 2);
+    await expect(orb).toHaveAttribute('style', /--mochi-look-x: 0px/);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.mouse.move(0, 400);
+    await expect(orb.locator('.mochi-companion__face')).toHaveCSS('transform', 'none');
+  });
 });
