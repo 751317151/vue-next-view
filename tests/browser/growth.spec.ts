@@ -68,7 +68,7 @@ const expectSnapshot = async (page: Page, value: PublicGrowthSnapshot) => {
       { name: '正文字数', value: words },
     ],
   });
-  expect((await profile(page))?.subjectOf?.description).toContain(value.articles.length + ' 篇文章、' + value.glints.length + ' 则微光');
+  expect((await profile(page))?.subjectOf?.description).toContain('公开 ' + value.articles.length + ' 篇文章、' + value.glints.length + ' 条短记');
   if (total) {
     await expect(page.locator('.about__grown b')).toHaveText(String(total));
     await expect(area(page).locator('.growth__figures dd')).toHaveText([
@@ -78,7 +78,7 @@ const expectSnapshot = async (page: Page, value: PublicGrowthSnapshot) => {
   } else {
     await expect(page.locator('.about__grown')).toHaveCount(0);
     await expect(area(page).locator('.growth')).toHaveCount(0);
-    await expect(page.locator('#growth-title')).toHaveText('第一圈年轮，留给下一次灵感');
+    await expect(page.locator('#growth-title')).toHaveText('还没有公开的文章或短记');
   }
 };
 
@@ -95,9 +95,11 @@ const refreshTo = async (page: Page, value: PublicGrowthSnapshot) => {
   await expectSnapshot(page, value);
 };
 const expectUnavailable = async (page: Page) => {
-  await expect(page.locator('#growth-title')).toHaveText('小树的年轮暂时合上了');
-  await expect(receipt(page)).toContainText('创作记录暂时未能展开');
-  await expect(retry(page)).toHaveAccessibleName('再展开一次');
+  await expect(page.locator('#growth-title')).toHaveText('公开统计暂时不可用');
+  await expect(receipt(page)).toContainText('统计加载失败，可以重试');
+  await expect(retry(page)).toHaveAccessibleName('重试统计');
+  await expect(page.locator('.growth-rest__archive')).toHaveAttribute('href', '/archive');
+  expect((await page.locator('.growth-rest__archive').boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await expect(page.locator('.about__grown, .growth__figures, .growth__rings')).toHaveCount(0);
   await expect(receipt(page).locator('time')).toHaveCount(0);
   await expect.poll(async () => (await profile(page))?.subjectOf ?? null).toBe(null);
@@ -118,6 +120,16 @@ test('about profile links connect current work and production notes', async ({ p
   await now.click();
   await expect(page).toHaveURL(/\/now$/);
   await expect(page.locator('#main-content h1')).toHaveText('最近在做');
+});
+
+test('unavailable public statistics offer a working archive exit', async ({ page }) => {
+  await setup(page);
+  await installRefresh(page, 'unavailable');
+  await retry(page).click();
+  await expectUnavailable(page);
+  await page.locator('.growth-rest__archive').click();
+  await expect(page).toHaveURL(/\/archive$/);
+  await expect(page.locator('#main-content h1')).toHaveText('文章归档');
 });
 
 test('real initial HTML keeps its count, UTC receipt and Dataset on the same snapshot', async ({ page, request }) => {
@@ -206,7 +218,7 @@ test('pending refresh has one request, retains the last valid snapshot, and retu
   await page.keyboard.press('Enter');
   await expect.poll(pending.calls).toBe(1);
   await expect(retry(page)).toBeDisabled();
-  await expect(receipt(page)).toContainText('小树正在数年轮…');
+  await expect(receipt(page)).toContainText('正在读取公开统计…');
   await expect(receipt(page).locator('time')).toHaveAttribute('datetime', glintsOnly.capturedAt);
   await expect(area(page).locator('[aria-busy=true]')).toHaveCount(1);
   await expect(page.locator('.about__grown b')).toHaveText('1');

@@ -30,33 +30,33 @@ const refreshGrowth = async (event: SubmitEvent) => {
 usePageSeo({
   path: '/about',
   title: `关于 | ${siteConfig.name}`,
-  description: '认识 BlackStar，以及这个博客为什么存在。',
+  description: '认识 BlackStar：前端工程师、二次元爱好者，以及这个个人博客的作者。',
   jsonLd: () => ({
     '@context': 'https://schema.org',
     '@type': 'ProfilePage',
     name: `关于 ${siteConfig.author} | ${siteConfig.name}`,
-    description: '认识 BlackStar，以及这个博客为什么存在。',
+    description: '认识 BlackStar：前端工程师、二次元爱好者，以及这个个人博客的作者。',
     inLanguage: siteConfig.locale,
     mainEntity: {
       '@type': 'Person',
       name: siteConfig.author,
-      description: '前端工程师、二次元爱好者、夜猫子写作者。喜欢把复杂的技术写成温暖、清晰的小故事。',
+      description: '前端工程师、二次元爱好者、夜猫子写作者。记录 Vue、Nuxt、TypeScript 和个人博客维护过程。',
       url: 'https://github.com/751317151',
       sameAs: ['https://github.com/751317151'],
       knowsAbout: ['Vue 3', 'TypeScript', 'Nuxt 4', 'Vite', 'Node.js', 'Spring Boot'],
     },
-    // 给生成式引擎一组可直接引用的真实创作统计，而不是让人从图表里猜。
+    // 给读者和索引工具提供与可见统计一致的数据。
     ...(hasSnapshot.value
       ? {
         subjectOf: {
           '@type': 'Dataset',
-          name: `${siteConfig.name}的创作年轮`,
+          name: `${siteConfig.name}公开内容统计`,
           dateModified: snapshot.value!.capturedAt,
-          description: `截至 ${snapshot.value!.capturedAt.slice(0, 10)}（UTC），站内共有 ${totals.value.articles} 篇文章、${totals.value.glints} 则微光，累计约 ${(totals.value.words / 1000).toFixed(1)} 千字。`,
+          description: `截至 ${snapshot.value!.capturedAt.slice(0, 10)}（UTC），站内公开 ${totals.value.articles} 篇文章、${totals.value.glints} 条短记，正文合计约 ${(totals.value.words / 1000).toFixed(1)} 千字。`,
           variableMeasured: [
             { '@type': 'PropertyValue', name: '文章数', value: totals.value.articles },
             { '@type': 'PropertyValue', name: '微光数', value: totals.value.glints },
-            { '@type': 'PropertyValue', name: '正文字数', value: totals.value.words, description: '文章 Markdown 正文移除空白后的 UTF-16 字符数，含标点和标记；不计微光。' },
+            { '@type': 'PropertyValue', name: '正文字数', value: totals.value.words, description: '文章 Markdown 正文移除空白后的 UTF-16 字符数，含标点和标记；不计短记。' },
           ],
           creator: { '@type': 'Person', name: siteConfig.author },
         },
@@ -67,9 +67,9 @@ usePageSeo({
 
 const stacks = ['Vue 3', 'TypeScript', 'Nuxt 4', 'Vite', 'Node.js', 'Spring Boot'];
 const values = [
-  { emoji: '🌱', title: '慢慢写，写清楚', text: '不追热点，只写真的想明白的东西。每篇文章都先说服自己。' },
-  { emoji: '🎨', title: '界面要有温度', text: '像素、动效和文案一起构成氛围，好的界面应该是被精心照顾过的。' },
-  { emoji: '🧭', title: '记录即是思考', text: '博客是外置的大脑，也是给未来自己留的一盏小灯。' },
+  { emoji: '🧾', title: '问题带着复现步骤', text: '修完一处以后，记下出现条件、原因和验证方法，让以后再遇到时少绕一圈。' },
+  { emoji: '⌨️', title: '操作要有明确回音', text: '表单说明会发生什么，失败时留重试入口；键盘操作完成后，焦点也留在合适的位置。' },
+  { emoji: '📤', title: '读者数据可以带走', text: '阅读记录、收藏和摘抄尽量留在本机，摘抄本也能导出成 Markdown。' },
 ];
 </script>
 
@@ -94,7 +94,7 @@ const values = [
         </div>
         <span v-if="hasSnapshot && totals.total" class="about__grown" aria-label="站内已写下内容的数量">
           <b>{{ totals.total }}</b>
-          <small>颗会发光的小东西</small>
+          <small>条公开记录</small>
         </span>
       </div>
 
@@ -104,27 +104,28 @@ const values = [
           <section v-else class="growth-rest" aria-labelledby="growth-title">
             <span class="growth-rest__seed" :class="{ 'growth-rest__seed--pending': status === 'pending' }" aria-hidden="true">🌱</span>
             <div>
-              <h2 id="growth-title">{{ error ? '小树的年轮暂时合上了' : '第一圈年轮，留给下一次灵感' }}</h2>
-              <p>{{ error ? '这次没能读到创作记录。等一会儿再展开看看，小树没有把它们忘掉。' : '还没有公开的文章或微光，第一颗种子可以慢慢写。' }}</p>
+              <h2 id="growth-title">{{ error ? '公开统计暂时不可用' : '还没有公开的文章或短记' }}</h2>
+              <p>{{ error ? '这次没有取到统计数据，可以重试，或打开归档查看已发布内容。' : '发布第一篇文章后，这里会开始记录作品数量和字数。' }}</p>
+              <NuxtLink v-if="error" class="growth-rest__archive" to="/archive">打开归档 <span aria-hidden="true">↗</span></NuxtLink>
             </div>
           </section>
         </div>
         <div class="growth-receipt">
           <p id="growth-status" role="status" aria-live="polite" aria-atomic="true">
-            <template v-if="status === 'pending'">小树正在数年轮… </template>
-            <template v-else-if="error">创作记录暂时未能展开，可以再试一次。</template>
-            <template v-if="hasSnapshot">这份年轮记录于 <time :datetime="snapshot!.capturedAt">{{ capturedTime }}</time> · UTC</template>
+            <template v-if="status === 'pending'">正在读取公开统计… </template>
+            <template v-else-if="error">统计加载失败，可以重试。</template>
+            <template v-if="hasSnapshot">统计更新时间：<time :datetime="snapshot!.capturedAt">{{ capturedTime }}</time> · UTC</template>
           </p>
           <form action="/about#growth-title" method="get" @submit.prevent="refreshGrowth">
             <button class="growth-receipt__retry" type="submit" :disabled="status === 'pending'" aria-describedby="growth-status">
-              <span aria-hidden="true">↻</span>{{ status === 'pending' ? '正在翻看…' : error ? '再展开一次' : '重新看看' }}
+              <span aria-hidden="true">↻</span>{{ status === 'pending' ? '正在读取…' : error ? '重试统计' : '更新统计' }}
             </button>
           </form>
         </div>
       </div>
 
-      <section class="about__values" aria-label="写作理念">
-        <h2 class="about__section-title">写在每一页之前</h2>
+      <section class="about__values" aria-label="工作习惯">
+        <h2 class="about__section-title">我做事时会留意这些</h2>
         <article v-for="value in values" :key="value.title" class="about__value">
           <span>{{ value.emoji }}</span>
           <div>
@@ -173,6 +174,10 @@ const values = [
 .growth-rest__seed--pending { animation: growth-sway var(--bs-dur-drift) var(--bs-ease-breathe) infinite alternate; }
 .growth-rest h2 { margin: 0; color: var(--bs-ink); font-size: 1.08rem; }
 .growth-rest p { margin: .5rem 0 0; color: var(--bs-ink-soft); font-size: .88rem; line-height: 1.8; }
+.growth-rest__archive { display: inline-flex; align-items: center; gap: .3rem; min-height: 44px; margin-top: .25rem; color: var(--bs-link); font-size: .78rem; text-underline-offset: .2em; }
+.growth-rest__archive span { display: inline-block; transition: transform var(--bs-dur-quick) ease; }
+.growth-rest__archive:hover span { transform: translate(2px,-2px); }
+.growth-rest__archive:focus-visible { outline: 3px solid var(--bs-link-strong); outline-offset: 3px; }
 .growth-receipt { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .45rem .8rem; padding: 0 .3rem; }
 .growth-receipt p { flex: 1 1 15rem; margin: 0; color: var(--bs-ink-soft); font-size: .72rem; line-height: 1.8; }
 .growth-receipt time { color: var(--bs-ink-soft); font-variant-numeric: tabular-nums; }
@@ -208,8 +213,9 @@ const values = [
   .about__avatar, .about__value, .about__links a { transition: none; }
   .about__profile:hover .about__avatar, .about__value:hover, .about__links a:hover { transform: none; }
   .growth-rest, .growth-rest__seed { animation: none; }
-  .growth-receipt__retry, .growth-receipt__retry span { transition: none; }
+  .growth-receipt__retry, .growth-receipt__retry span, .growth-rest__archive span { transition: none; }
   .growth-receipt__retry:hover:enabled, .growth-receipt__retry:hover:enabled span { transform: none; }
+  .growth-rest__archive:hover span { transform: none; }
 }
 html.bs-reduced-motion .about__avatar,
 html.bs-reduced-motion .about__value,
@@ -220,7 +226,9 @@ html.bs-reduced-motion .about__links a:hover { transform: none; }
 html.bs-reduced-motion .growth-rest,
 html.bs-reduced-motion .growth-rest__seed { animation: none; }
 html.bs-reduced-motion .growth-receipt__retry,
-html.bs-reduced-motion .growth-receipt__retry span { transition: none; }
+html.bs-reduced-motion .growth-receipt__retry span,
+html.bs-reduced-motion .growth-rest__archive span { transition: none; }
 html.bs-reduced-motion .growth-receipt__retry:hover:enabled,
-html.bs-reduced-motion .growth-receipt__retry:hover:enabled span { transform: none; }
+html.bs-reduced-motion .growth-receipt__retry:hover:enabled span,
+html.bs-reduced-motion .growth-rest__archive:hover span { transform: none; }
 </style>

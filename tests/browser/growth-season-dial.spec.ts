@@ -290,11 +290,11 @@ test('empty and unavailable snapshots do not invent a dial, while glint-only rec
   await refreshTo(page, empty);
   await expect(dial(page)).toHaveCount(0);
   await expect(page.locator('.growth__entries a')).toHaveCount(0);
-  await expect(page.locator('#growth-title')).toHaveText('第一圈年轮，留给下一次灵感');
+  await expect(page.locator('#growth-title')).toHaveText('还没有公开的文章或短记');
   await expectComplete(page, empty);
   await installRefresh(page, 'unavailable');
   await retry(page).click();
-  await expect(page.locator('#growth-title')).toHaveText('小树的年轮暂时合上了');
+  await expect(page.locator('#growth-title')).toHaveText('公开统计暂时不可用');
   await expect(dial(page)).toHaveCount(0);
   await expect(page.locator('.growth__entries a, #growth-status time')).toHaveCount(0);
   await expect.poll(async () => (await profile(page))?.subjectOf ?? null).toBe(null);
