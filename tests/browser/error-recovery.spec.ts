@@ -111,7 +111,7 @@ test('raw SSR keeps unknown routes and all missing content types at HTTP 404 wit
     const robots = html.match(/<meta\b[^>]*\bname=["']robots["'][^>]*>/i)?.[0];
     expect(robots, path).toMatch(/\bcontent=["']noindex, nofollow["']/i);
     expect(html, path).toContain('recovery-page');
-    expect(html, path).toContain('记得一点线索吗');
+    expect(html, path).toContain('输入搜索词');
   }
 });
 

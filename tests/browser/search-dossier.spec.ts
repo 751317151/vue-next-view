@@ -43,7 +43,7 @@ test('the paper dossier gives real counts, global numbering and keyboard page/hi
   await submit(page);
   await expect(page.locator('.search-status__count')).toContainText('47');
   await expect(page.locator('.search-slip')).toHaveCount(12);
-  await expect(page.getByRole('link', { name: '微光 2', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: '短记 2', exact: true })).toBeVisible();
   const next = page.getByRole('link', { name: '下一叠线索' });
   await expect(next).toHaveAttribute('href', /page=2/);
   await next.focus();
@@ -57,7 +57,7 @@ test('the paper dossier gives real counts, global numbering and keyboard page/hi
     return Boolean(status && header && status.y >= header.y + header.height + 4);
   }).toBe(true);
   await expect(page.locator('.search-dossier')).toContainText('第 13—24 条 · 共 47 条');
-  await page.getByRole('link', { name: '微光 2', exact: true }).click();
+  await page.getByRole('link', { name: '短记 2', exact: true }).click();
   await expect(page.locator('.search-slip')).toHaveCount(2);
   await expect(page).not.toHaveURL(/page=/);
   await expect(page.locator('.search-status__count')).toContainText('2 条短记');
