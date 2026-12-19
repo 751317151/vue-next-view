@@ -87,6 +87,26 @@ test('paper cards and category controls fit narrow screens in either theme', asy
   await expect(count(page)).toHaveText('显示 3 / 6 篇故事');
 });
 
+test('featured covers draw different small motifs for technical, creative and life categories', async ({ page }) => {
+  await page.route('**/api/articles', (route) => route.fulfill({ json: [
+    { ...stories[0]!, category: '前端架构' },
+    { ...stories[1]!, category: '创意实验' },
+    { ...stories[2]!, category: '生活手记' },
+  ] }));
+  await page.route('**/_payload.json*', (route) => route.fulfill({ status: 404, body: '' }));
+  await page.goto('/friend');
+  await expect(page.locator('.site-shell')).toHaveClass(/site-shell--tools-ready/);
+  await page.locator('.site-shell__brand').click();
+  await expect(links(page)).toHaveCount(3);
+  const covers = section(page).locator('.article-card__art');
+  await expect(covers.nth(0)).toHaveClass(/article-card__art--technical/);
+  await expect(covers.nth(1)).toHaveClass(/article-card__art--creative/);
+  await expect(covers.nth(2)).toHaveClass(/article-card__art--life/);
+  await expect(covers.nth(0).locator('.article-card__motif--technical')).toBeVisible();
+  await expect(covers.nth(1).locator('.article-card__motif--creative')).toBeVisible();
+  await expect(covers.nth(2).locator('.article-card__motif--life')).toBeVisible();
+});
+
 test('the desk note switches between current work, the latest post and the next stop', async ({ page }) => {
   await openFixture(page);
   const note = page.locator('.home__observatory');

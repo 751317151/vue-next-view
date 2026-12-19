@@ -5,6 +5,7 @@ export interface ArticleLike {
   slug?: string;
   articleContent?: string;
   category?: string;
+  kind?: 'article' | 'glint';
 }
 
 const PALETTES = [
@@ -33,8 +34,19 @@ const paletteFor = (seed: string) => {
 /** Deterministic pastel cover art: the same article always looks the same. */
 export function articleArt(article: ArticleLike) {
   const palette = paletteFor(article.slug || String(article.id));
+  const category = (article.category || '').toLowerCase();
+  const variant = article.kind === 'glint'
+    ? 'glint'
+    : /前端|技术|架构|开发|工程|代码|vue|nuxt/.test(category)
+      ? 'technical'
+      : /创意|设计|动画|实验|灵感/.test(category)
+        ? 'creative'
+        : /生活|随笔|日常|记录|心情/.test(category)
+          ? 'life'
+          : 'night';
   return {
     ...palette,
+    variant,
     emoji: CATEGORY_EMOJI[article.category || ''] || palette.emoji,
     style: {
       // Colour stops are tokens so cover art dims with the star-sky theme.

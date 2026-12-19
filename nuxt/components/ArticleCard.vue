@@ -92,7 +92,7 @@ onBeforeUnmount(() => {
 <template>
   <div ref="paperEl" class="article-card-wrap" :class="{ 'article-card-wrap--featured': featured, 'article-card-wrap--immersive': immersive, 'is-tracking': tracking }" @pointermove.passive="movePaper" @pointerleave="resetPaper" @pointercancel="resetPaper">
     <NuxtLink :to="article.url || `/article/${article.slug}`" class="article-card">
-      <span class="article-card__art" :style="art.style" aria-hidden="true">
+      <span class="article-card__art" :class="`article-card__art--${art.variant}`" :style="art.style" aria-hidden="true">
         <span class="article-card__plate"><span>{{ coverKind }}</span><time :datetime="article.createTime">{{ formatDate(article.createTime) }}</time></span>
         <svg class="article-card__sky" viewBox="0 0 320 200" fill="none">
           <path class="article-card__axis" d="M26 100h268M160 18v164" />
@@ -107,6 +107,18 @@ onBeforeUnmount(() => {
           </g>
           <path class="article-card__trace" d="M58 130C80 178 222 173 252 51" />
           <path class="article-card__finder" d="M14 36V14h22M284 14h22v22M306 164v22h-22M36 186H14v-22" />
+          <g v-if="art.variant === 'technical'" class="article-card__motif article-card__motif--technical">
+            <path d="M74 151V91M74 91h46M120 91v60M74 121h46M202 60v80M202 60h44M246 60v80M202 100h44" />
+            <circle cx="74" cy="91" r="4" /><circle cx="120" cy="91" r="4" /><circle cx="202" cy="60" r="4" /><circle cx="246" cy="140" r="4" />
+          </g>
+          <g v-else-if="art.variant === 'creative'" class="article-card__motif article-card__motif--creative">
+            <path d="M46 142C78 105 89 168 122 125S168 88 186 126s43 43 88-11" />
+            <path d="M218 54l5 12 13 5-13 5-5 13-5-13-13-5 13-5z" />
+          </g>
+          <g v-else-if="art.variant === 'life' || art.variant === 'glint'" class="article-card__motif article-card__motif--life">
+            <path d="M55 55h52v55H55zM81 55v55M55 82h52M188 145c10-28 30-37 51-45-4 24-15 43-39 48-8 2-13 1-12-3z" />
+            <path d="M201 142c-8-19-17-26-27-33M215 129c11-15 20-21 31-26" />
+          </g>
         </svg>
         <span class="article-card__light"></span>
         <b class="article-card__emblem">{{ art.emoji }}</b>
@@ -161,6 +173,11 @@ onBeforeUnmount(() => {
 .article-card__stars { fill: #fffaf5; stroke-width: 1.2; }
 .article-card__trace { stroke: #fffaf5; stroke-width: 1.7; stroke-linecap: round; stroke-dasharray: 280; stroke-dashoffset: 280; opacity: 0; transition: stroke-dashoffset 700ms var(--bs-ease-glide), opacity 300ms ease; }
 .article-card__finder { opacity: .28; stroke-width: .8; }
+.article-card__motif { fill: none; stroke: #fffaf5; stroke-linecap: round; stroke-linejoin: round; opacity: .76; stroke-width: 1.35; }
+.article-card__motif circle { fill: #fffaf5; stroke: none; }
+.article-card__motif--technical { opacity: .64; stroke-dasharray: 1 2; }
+.article-card__motif--creative { stroke-width: 1.8; stroke-dasharray: 3 3; }
+.article-card__motif--life { opacity: .62; stroke-width: 1.5; }
 .article-card__light { position: absolute; inset: -60%; pointer-events: none; background: linear-gradient(115deg, transparent 35%, rgba(255,255,255,.4) 47%, rgba(255,255,255,.08) 55%, transparent 66%); opacity: 0; transform: translate3d(calc(var(--paper-x, 0) * 16%), calc(var(--paper-y, 0) * 8%), 0); transition: opacity 420ms ease, transform 420ms var(--bs-ease-glide); }
 .article-card-wrap--immersive .article-card__sky { transform: perspective(600px) translate3d(calc(var(--paper-x, 0) * -6px), calc(var(--paper-y, 0) * -4px), 0) rotateX(calc(var(--paper-y, 0) * -4deg)) rotateY(calc(var(--paper-x, 0) * 5deg)); transition: transform 420ms var(--bs-ease-glide); }
 .article-card-wrap--immersive.is-tracking :is(.article-card__sky, .article-card__emblem, .article-card__light) { transition-duration: 100ms; }
