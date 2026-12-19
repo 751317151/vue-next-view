@@ -21,7 +21,7 @@ const STEPS = [
     title: '把喜欢的收进瓶子',
     text: '文章标题旁有一颗小星星，点一下就不会走丢。',
     note: '收进星愿瓶',
-    action: '去星图看看',
+    action: '按方向找文章',
     to: '/explore',
   },
   {

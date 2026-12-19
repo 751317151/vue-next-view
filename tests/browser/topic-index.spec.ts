@@ -203,7 +203,7 @@ test('an actually empty public taxonomy is distinct from a failed request or an 
     await expect(index(page)).not.toContainText('索引暂时没有打开');
     await expect(index(page)).not.toContainText('没有找到这条线索');
     await expect(cards(page)).toHaveCount(0);
-    await expect(index(page).getByRole('link', { name: '去星图逛逛', exact: true })).toHaveAttribute('href', '/explore');
+    await expect(index(page).getByRole('link', { name: '按方向找文章', exact: true })).toHaveAttribute('href', '/explore');
     expect((await schema(page)).mainEntity.numberOfItems).toBe(0);
   }
 });

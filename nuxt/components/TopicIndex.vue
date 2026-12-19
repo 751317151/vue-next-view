@@ -59,7 +59,7 @@ onMounted(() => { hydrated.value = true; });
     <div v-else-if="!items.length" class="catalog__empty">
       <span aria-hidden="true">✧</span><h3>{{ kind === 'category' ? '第一间房间，还在等故事入住。' : '第一枚灵感，还没贴上索引。' }}</h3>
       <p>新故事归档后，就会出现在这里。</p>
-      <NuxtLink to="/explore">去星图逛逛 <span aria-hidden="true">↗</span></NuxtLink>
+      <NuxtLink to="/explore">按方向找文章 <span aria-hidden="true">↗</span></NuxtLink>
     </div>
     <template v-else>
       <fieldset class="catalog__tools" :disabled="!hydrated" :aria-label="label + '索引工具'">

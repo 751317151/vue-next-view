@@ -115,7 +115,7 @@ const openExplore = async (page: Page) => {
   await page.goto('/message');
   await page.locator('.letter-desk[data-ready="true"]').waitFor({ state: 'attached' });
   await expect(page.locator('.mochi-companion__orb')).toBeVisible();
-  await navigate(page, /灵感漫游/);
+  await navigate(page, /文章漫游/);
   await expect(page).toHaveURL((url) => url.pathname === '/explore');
   await expect(page.locator('.explore__result')).toHaveCount(4);
 };

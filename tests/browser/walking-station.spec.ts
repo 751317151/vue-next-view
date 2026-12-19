@@ -43,7 +43,7 @@ test('native keyboard folding keeps focus and does not persist a visitor prefere
   await expect(map(page)).toHaveAttribute('open', '');
   await expect(foldLabel).toHaveText('三条纸路已展开');
   await page.keyboard.press('Tab');
-  await expect(station(page).getByRole('link', { name: '灵感星图', exact: true })).toBeFocused();
+  await expect(station(page).getByRole('link', { name: '文章漫游', exact: true })).toBeFocused();
   expect(await page.evaluate(() => ({ local: { ...localStorage }, session: { ...sessionStorage } }))).toEqual(before);
 });
 

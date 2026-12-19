@@ -78,7 +78,7 @@ export default defineEventHandler(async (event) => {
     '## 站点',
     '',
     `- [首页](${absoluteUrl('/')})`,
-    `- [灵感星图](${absoluteUrl('/explore')}): 按心情、年份和主题漫游，或随机抽取一篇今日小笺`,
+    `- [文章漫游](${absoluteUrl('/explore')}): 按文章方向、分类和年份筛选，或随机打开一篇`,
     `- [微光](${absoluteUrl('/glints')}): 生活里值得记一笔的小事`,
     `- [归档](${absoluteUrl('/archive')}): 按时间排列的全部文章`,
     `- [分类](${absoluteUrl('/categories')})`,

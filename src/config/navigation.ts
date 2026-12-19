@@ -18,7 +18,7 @@ interface SiteDestination {
 
 export const siteDestinations = [
   { id: 'home', to: '/', label: '首页', hint: '回到故事开始的地方', emoji: '🌙', keywords: 'home index start 首页', group: 'keep' },
-  { id: 'explore', to: '/explore', label: '灵感星图', hint: '让心情和运气带路', emoji: '🌠', keywords: 'explore star map 漫游 星图 随机', group: 'read' },
+  { id: 'explore', to: '/explore', label: '文章漫游', hint: '按文章方向、分类和年份筛选', emoji: '🌠', keywords: 'explore articles browse 文章漫游 分类 年份 随机', group: 'read' },
   { id: 'glints', to: '/glints', label: '微光', hint: '生活里值得记一笔的小事', emoji: '🕯️', keywords: 'glints micro moments 微光 日常 生活', group: 'read' },
   { id: 'archive', to: '/archive', label: '归档', hint: '按时间翻阅所有故事', emoji: '📚', keywords: 'archive timeline 归档 时间', group: 'read' },
   { id: 'categories', to: '/categories', label: '分类', hint: '每间小房间的主题', emoji: '🏠', keywords: 'categories 分类 目录', group: 'read' },
@@ -34,8 +34,5 @@ export const siteDestinations = [
   { id: 'guidelines', to: '/community-guidelines', label: '社区小约定', hint: '一起照顾这片小天地', emoji: '🌱', keywords: 'community guidelines rules report 社区 约定 规则 举报', group: 'visit' },
 ] as const satisfies readonly SiteDestination[];
 
-// Preserve the mobile label readers already know; routes and descriptions have
-// a single owner, while each navigation surface can keep its useful wording.
 export const drawerDestinations = siteDestinations
-  .filter((item) => item.id !== 'home' && item.id !== 'guidelines')
-  .map((item) => ({ ...item, label: item.id === 'explore' ? '灵感漫游' : item.label }));
+  .filter((item) => item.id !== 'home' && item.id !== 'guidelines');
