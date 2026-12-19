@@ -57,9 +57,11 @@
 <script setup lang="ts">
 import { announceDockPanel, DOCK_PANEL_EVENT } from '../utils/dock-panels';
 import { useReadingPocket } from '../composables/useReadingPocket';
+import { onReducedMotionChange, prefersReducedMotion } from '../utils/motion';
 
 const emit = defineEmits<{ 'expanded-change': [expanded: boolean] }>();
 const { compact: compactTools } = useReadingPocket();
+const { ambientMotion } = useAppearance();
 const mobileDocked = ref(false);
 const companionEl = ref<HTMLElement | null>(null);
 let disposed = false;
@@ -135,6 +137,42 @@ const moodFromClock = (): Mood => {
 
 let bonusTimer = 0;
 let reactTimer = 0;
+let pointerMedia: MediaQueryList | null = null;
+let stopReducedMotion: (() => void) | undefined;
+let lookFrame = 0;
+let lookX = 0;
+let lookY = 0;
+
+const resetLook = () => {
+  if (lookFrame) window.cancelAnimationFrame(lookFrame);
+  lookFrame = 0;
+  lookX = 0;
+  lookY = 0;
+  orbEl.value?.style.setProperty('--mochi-look-x', '0px');
+  orbEl.value?.style.setProperty('--mochi-look-y', '0px');
+};
+const canLook = () => Boolean(pointerMedia?.matches)
+  && !mobileDocked.value
+  && ambientMotion.value !== 'paused'
+  && !prefersReducedMotion()
+  && !document.hidden;
+const onPointerLook = (event: PointerEvent) => {
+  if (event.pointerType === 'touch' || !canLook() || !orbEl.value) { resetLook(); return; }
+  const rect = orbEl.value.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  const clamp = (value: number) => Math.max(-1, Math.min(1, value));
+  const nextX = clamp((event.clientX - (rect.left + rect.width / 2)) / (window.innerWidth / 2));
+  const nextY = clamp((event.clientY - (rect.top + rect.height / 2)) / (window.innerHeight / 2));
+  lookX = nextX * 2;
+  lookY = nextY * 1.5;
+  if (lookFrame) return;
+  lookFrame = window.requestAnimationFrame(() => {
+    lookFrame = 0;
+    if (!canLook() || !orbEl.value) { resetLook(); return; }
+    orbEl.value.style.setProperty('--mochi-look-x', `${lookX}px`);
+    orbEl.value.style.setProperty('--mochi-look-y', `${lookY}px`);
+  });
+};
 
 /** 星愿瓶或摘抄本展开时，团子把位置让出来。 */
 const onOtherPanel = (event: Event) => {
@@ -166,6 +204,7 @@ const onViewportChange = (event: MediaQueryListEvent) => {
   // mood and timers. Close the card before moving its keyboard entry point.
   collapse();
   mobileDocked.value = event.matches;
+  resetLook();
   if (hadFocus) nextTick(() => { if (!disposed) orbEl.value?.focus({ preventScroll: true }); });
 };
 
@@ -175,6 +214,8 @@ watch(() => route.fullPath, () => {
   // over the next view, especially search suggestions and result lists.
   if (shouldAutoCollapse()) collapse();
 });
+watch(ambientMotion, resetLook);
+watch(mobileDocked, resetLook);
 
 const toggle = () => {
   collapsed.value = !collapsed.value;
@@ -248,6 +289,9 @@ onMounted(() => {
   mobileViewport = window.matchMedia(MOBILE_VIEWPORT_QUERY);
   mobileDocked.value = mobileViewport.matches;
   mobileViewport.addEventListener('change', onViewportChange);
+  pointerMedia = window.matchMedia('(any-hover: hover) and (any-pointer: fine)');
+  pointerMedia.addEventListener('change', resetLook);
+  stopReducedMotion = onReducedMotionChange(resetLook);
   // 小屏默认就收成团子：展开卡会挡住正文和刚点亮的星座。
   // 窄屏入口借住在导航栏里，把正文底边留给阅读和纸条操作。
   if (shouldAutoCollapse()) {
@@ -255,6 +299,7 @@ onMounted(() => {
     unread.value = true;
   }
   window.addEventListener('scroll', onScroll, { passive: true });
+  window.addEventListener('pointermove', onPointerLook, { passive: true });
   window.addEventListener('pointermove', onIdle, { passive: true });
   window.addEventListener('star-jar:fly', onStarCollected);
   window.addEventListener(DOCK_PANEL_EVENT, onOtherPanel);
@@ -264,14 +309,19 @@ onBeforeUnmount(() => {
   disposed = true;
   emit('expanded-change', false);
   mobileViewport?.removeEventListener('change', onViewportChange);
+  pointerMedia?.removeEventListener('change', resetLook);
+  pointerMedia = null;
+  stopReducedMotion?.();
   mobileViewport = null;
   window.removeEventListener('scroll', onScroll);
+  window.removeEventListener('pointermove', onPointerLook);
   window.removeEventListener('pointermove', onIdle);
   window.removeEventListener('star-jar:fly', onStarCollected);
   window.removeEventListener(DOCK_PANEL_EVENT, onOtherPanel);
   window.clearTimeout(idleTimer);
   window.clearTimeout(bonusTimer);
   window.clearTimeout(reactTimer);
+  resetLook();
 });
 </script>
 
@@ -315,7 +365,7 @@ onBeforeUnmount(() => {
 .mochi-companion__orb-inner { position: absolute; inset: 0; display: block; animation: mochi-float var(--bs-dur-drift) var(--bs-ease-breathe) infinite; }
 .mochi-companion__orb.is-reacting .mochi-companion__orb-inner { animation: mochi-react var(--bs-dur-mid) var(--bs-ease-pop); }
 
-.mochi-companion__face { position: absolute; top: 1rem; left: 0; right: 0; font-size: .82rem; font-weight: 700; letter-spacing: .06em; line-height: 1; }
+.mochi-companion__face { position: absolute; top: 1rem; left: 0; right: 0; font-size: .82rem; font-weight: 700; letter-spacing: .06em; line-height: 1; transform: translate3d(var(--mochi-look-x, 0px), var(--mochi-look-y, 0px), 0); transition: transform var(--bs-dur-quick) var(--bs-ease-soft); }
 .mochi-companion__mouth { position: absolute; top: 1.65rem; left: 0; right: 0; font-size: .95rem; font-weight: 700; line-height: 1; }
 .mochi-companion__spark { position: absolute; top: -.5rem; right: -.3rem; color: var(--bs-paper); font-size: 1rem; text-shadow: 0 1px 4px rgba(57, 45, 79, .35); }
 .mochi-companion__blush { position: absolute; top: 1.5rem; width: .5rem; height: .28rem; border-radius: 50%; background: rgba(255, 143, 179, .55); filter: blur(1px); }
@@ -436,12 +486,15 @@ onBeforeUnmount(() => {
   .mochi-companion__orb-inner,
   .mochi-companion__pip,
   .mochi-companion__whisper-text,
-  .mochi-companion__card { animation: none; }
+  .mochi-companion__card,
+  .mochi-companion__face { animation: none; transition: none; transform: none; }
 }
 /* 应用内的"减少动效"开关也要管到团子，和系统的 reduce 行为一致。 */
 html.bs-reduced-motion .mochi-companion__orb,
 html.bs-reduced-motion .mochi-companion__orb-inner,
 html.bs-reduced-motion .mochi-companion__pip,
 html.bs-reduced-motion .mochi-companion__whisper-text,
-html.bs-reduced-motion .mochi-companion__card { animation: none; }
+html.bs-reduced-motion .mochi-companion__card,
+html.bs-reduced-motion .mochi-companion__face { animation: none; transition: none; transform: none; }
+:global(html.bs-motion-paused .mochi-companion__face) { transition: none; transform: none; }
 </style>

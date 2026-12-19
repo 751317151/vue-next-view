@@ -115,3 +115,22 @@ test('an open mobile companion keeps its header visible while scrolling and yiel
   await expect(page.getByRole('button', { name: '主题与设置', exact: true }).first()).toBeFocused();
   await assertFits(page);
 });
+
+test('desktop mochi eyes follow a fine pointer and stay still when ambient motion is paused', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/message');
+  const orb = page.locator('.mochi-companion__orb');
+  await expect(orb).toBeVisible();
+  const box = (await orb.boundingBox())!;
+  await page.mouse.move(box.x - 260, box.y + box.height / 2);
+  await expect.poll(() => orb.evaluate((node) => node.style.getPropertyValue('--mochi-look-x'))).not.toBe('0px');
+  const left = await orb.evaluate((node) => node.style.getPropertyValue('--mochi-look-x'));
+  await page.mouse.move(box.x + box.width + 260, box.y + box.height / 2);
+  const right = await orb.evaluate((node) => node.style.getPropertyValue('--mochi-look-x'));
+  expect(right).not.toBe(left);
+  await page.evaluate(() => document.documentElement.classList.add('bs-motion-paused'));
+  await expect(orb.locator('.mochi-companion__face')).toHaveCSS('transform', 'none');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.mouse.move(0, 400);
+  await expect(orb.locator('.mochi-companion__face')).toHaveCSS('transform', 'none');
+});
