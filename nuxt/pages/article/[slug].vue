@@ -558,25 +558,27 @@ onBeforeUnmount(() => {
     <!-- 上一篇 / 下一篇：按发布时间给出确定性的内部链接，比随机推荐更好翻。 -->
     <nav v-if="articleNeighbours" class="reading__step" aria-label="相邻文章">
       <NuxtLink v-if="articleNeighbours.previous" :to="`/article/${articleNeighbours.previous.slug}`" class="reading__step-link">
-        <small>上一篇</small>
+        <small>读上一篇</small>
         <strong>{{ articleNeighbours.previous.articleTitle }}</strong>
+        <span class="reading__step-meta">{{ articleNeighbours.previous.category || '文章' }} · {{ formatDate(articleNeighbours.previous.createTime) }}</span>
       </NuxtLink>
       <span v-else class="reading__step-link is-empty" aria-hidden="true"></span>
       <NuxtLink v-if="articleNeighbours.next" :to="`/article/${articleNeighbours.next.slug}`" class="reading__step-link is-next">
-        <small>下一篇</small>
+        <small>读下一篇</small>
         <strong>{{ articleNeighbours.next.articleTitle }}</strong>
+        <span class="reading__step-meta">{{ articleNeighbours.next.category || '文章' }} · {{ formatDate(articleNeighbours.next.createTime) }}</span>
       </NuxtLink>
     </nav>
 
     <section ref="finaleEl" class="reading__finale" aria-label="读完啦">
       <p class="reading__finale-mark">✧･ﾟ</p>
       <strong>读到这里啦</strong>
-      <p class="reading__finale-text">谢谢你把这篇小故事读完。愿它给你的今天，加一点柔软的光。</p>
+      <p class="reading__finale-text">如果这篇文章帮你理清了一件事，欢迎收藏、摘抄或留下评论；想回到刚才的内容，也可以用上方的阅读书签。</p>
       <div class="reading__finale-actions">
         <button type="button" @click="backToTop">回到顶部 ☝</button>
         <NuxtLink to="/desk" class="reading__finale-ghost">回书桌看看 ✦</NuxtLink>
         <NuxtLink to="/archive" class="reading__finale-ghost">再读一篇</NuxtLink>
-        <NuxtLink to="/subscribe" class="reading__finale-ghost">订阅下一束星光 ✉</NuxtLink>
+        <NuxtLink to="/subscribe" class="reading__finale-ghost">订阅新文章和短记 ✉</NuxtLink>
       </div>
 
       <ArticleShareNote
@@ -729,6 +731,7 @@ html.bs-reduced-motion .reading__revision-jump { transition: none; }
 .reading__step-link { display: grid; gap: .18rem; padding: .8rem .95rem; border: 1px solid var(--bs-border); border-radius: 1rem; background: var(--bs-surface); color: var(--bs-ink-body); text-decoration: none; transition: transform var(--bs-dur-base) var(--bs-ease-pop), border-color var(--bs-dur-base) ease, box-shadow var(--bs-dur-base) ease; }
 .reading__step-link small { color: var(--bs-accent-ink); font-size: .68rem; letter-spacing: .12em; }
 .reading__step-link strong { overflow: hidden; color: var(--bs-ink); font-size: .88rem; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
+.reading__step-meta { overflow: hidden; color: var(--bs-ink-muted); font-size: .65rem; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
 .reading__step-link:hover { border-color: var(--bs-border-accent); transform: translateY(-3px) rotate(-.3deg); box-shadow: 0 14px 30px rgba(255, 143, 179, .18); }
 .reading__step-link.is-next { text-align: right; }
 .reading__step-link.is-empty { border-style: dashed; background: transparent; box-shadow: none; }

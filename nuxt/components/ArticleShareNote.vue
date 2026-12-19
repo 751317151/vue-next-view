@@ -139,7 +139,7 @@ onBeforeUnmount(() => { active = false; operation += 1; copyController?.abort();
     <span class="story-share__fold" aria-hidden="true">✧</span>
     <p class="story-share__kicker">这篇文章 · SHARE</p>
     <h2>把这篇文章分享出去。</h2>
-    <p class="story-share__text">复制永久链接，或生成一张带标题和摘要的纸卡。</p>
+    <p class="story-share__text">复制永久链接，或生成一张带文章标题、摘要和日期的纸卡。</p>
     <a class="story-share__address" :href="url">{{ url }}</a>
     <p v-if="!ready" class="story-share__text">可以直接选中上面的永久链接复制；开启 JavaScript 后还能生成纸卡。</p>
     <div class="story-share__actions">
