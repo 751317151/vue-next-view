@@ -4,20 +4,20 @@ import { createFriendCard, formatFriendCard } from '../../src/utils/friend-card'
 
 usePageSeo({
   path: '/friend',
-  title: `友人帐 | ${siteConfig.name}`,
-  description: '逛逛常去的工具与文档小街，带走本站的友链名片，再写信交换下一次相遇。',
+  title: `资源小街 | ${siteConfig.name}`,
+  description: '常用官方工具与文档的入口，也提供本站公开链接资料供资源页引用。',
   jsonLd: {
     '@context': 'https://schema.org',
     '@type': 'CollectionPage',
-    name: `友人帐 | ${siteConfig.name}`,
-    description: '常用的官方工具与文档站，以及本站的公开友链交换资料。',
+    name: `资源小街 | ${siteConfig.name}`,
+    description: '常用的官方工具与文档站，以及本站的公开链接资料。',
     inLanguage: siteConfig.locale,
   },
 });
 
 const RULES = [
   { emoji: '🌱', text: '站点能正常打开，内容以原创为主' },
-  { emoji: '💌', text: '互相加好友链后，留言或邮件告诉我' },
+  { emoji: '💌', text: '引用本站公开资料后，欢迎留言或邮件告诉我' },
   { emoji: '🚫', text: '不收纯采集站、广告站和长期停更的站' },
 ];
 
@@ -30,7 +30,7 @@ const cardDownload = computed(() => 'data:application/json;charset=utf-8,' + enc
 </script>
 
 <template>
-  <MigrationPage class="friend-page" title="友人帐" description="推开一扇小窗，遇见另一处认真发光的地方。">
+  <MigrationPage class="friend-page" title="资源小街" description="常用的官方工具与文档集中在这里，选一扇窗就能直接拜访。">
     <div class="friends">
       <FriendNeighborhood />
 
@@ -38,8 +38,8 @@ const cardDownload = computed(() => 'data:application/json;charset=utf-8,' + enc
         <header class="friends__apply-head">
           <span class="friends__apply-mark" aria-hidden="true">💌</span>
           <div>
-            <h2 id="friends-apply-title">想在这里添一页？</h2>
-            <p>把下面这张小名片带走，换你的那一页。</p>
+            <h2 id="friends-apply-title">想引用本站？</h2>
+            <p>把下面这张公开名片带走，放进你的资源页或友链页。</p>
           </div>
         </header>
 
@@ -58,13 +58,13 @@ const cardDownload = computed(() => 'data:application/json;charset=utf-8,' + enc
 
         <details class="friends__card-details">
           <summary>看看完整名片 <span aria-hidden="true">＋</span></summary>
-          <pre tabindex="0" role="group" aria-label="本站完整友链资料">{{ friendCard }}</pre>
+          <pre tabindex="0" role="group" aria-label="本站完整公开链接资料">{{ friendCard }}</pre>
           <a :href="cardDownload" download="blackstar-friend.json">下载 JSON 名片 <span aria-hidden="true">↓</span></a>
-          <p>只有本站的公开资料，可作友链配置参考。下载或复制后，还需要在你的网站里添加。</p>
+          <p>这是本站的公开资料，可作资源页或友链配置参考。下载或复制后，还需要在你的网站里添加。</p>
         </details>
 
         <div class="friends__actions">
-          <CopyTextAction :text="friendCard" label="复制我的友链名片 ↗" success-label="名片收好啦 ✦" manual-label="手动复制友链名片" />
+          <CopyTextAction :text="friendCard" label="复制公开链接资料 ↗" success-label="资料收好啦 ✦" manual-label="手动复制公开链接资料" />
           <a class="friends__mail" href="mailto:751317151@qq.com">写信给我 ✉</a>
         </div>
       </section>

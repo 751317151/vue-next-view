@@ -1,6 +1,6 @@
 import { devices, expect, test, type Page, type Route } from '@playwright/test';
 
-const street = (page: Page) => page.getByRole('region', { name: '常去的小街', exact: true });
+const street = (page: Page) => page.getByRole('region', { name: '官方资源街', exact: true });
 const windowChoice = (page: Page, name: string) => street(page).getByRole('radio', { name, exact: true });
 const visibleDoor = (page: Page) => street(page).locator('.neighborhood__door:visible');
 const errors = new WeakMap<Page, string[]>();
@@ -87,7 +87,7 @@ test('the JSON card downloads the same public identity as the visible plain text
   await open(page);
   const details = page.locator('.friends__card-details');
   await details.locator('summary').click();
-  await expect(details.getByRole('group', { name: '本站完整友链资料', exact: true })).toBeVisible();
+  await expect(details.getByRole('group', { name: '本站完整公开链接资料', exact: true })).toBeVisible();
   const plain = await details.locator('pre').textContent();
   const [download] = await Promise.all([page.waitForEvent('download'), details.getByRole('link', { name: /下载 JSON 名片/ }).click()]);
   expect(download.suggestedFilename()).toBe('blackstar-friend.json');
@@ -157,7 +157,7 @@ test.describe('street without JavaScript', () => {
     expect(Object.keys(card).sort()).toEqual(['avatar', 'descr', 'link', 'name', 'rss']);
     expect(card.name).toBe('生活倒影');
     await expect(page.locator('.friends__card-details pre')).toContainText('链接：' + card.link);
-    await expect(page.getByRole('button', { name: '复制我的友链名片 ↗', exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: '复制公开链接资料 ↗', exact: true })).toBeDisabled();
   });
 });
 

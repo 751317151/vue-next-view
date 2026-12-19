@@ -18,12 +18,12 @@ const open = async (page: Page, path = '/friend') => {
 test('the walking map keeps every destination visible and labels the real current stop', async ({ page }) => {
   await open(page);
   await expect(station(page)).toContainText('散步车站');
-  await expect(station(page)).toContainText('此刻停靠 · 友人帐');
+  await expect(station(page)).toContainText('此刻停靠 · 资源小街');
   await expect(map(page)).toHaveAttribute('open', '');
   const links = station(page).getByRole('link');
   await expect(links).toHaveCount(15);
   expect(new Set(await links.evaluateAll((items) => items.map((item) => item.getAttribute('href')))).size).toBe(15);
-  await expect(station(page).getByRole('link', { name: '友人帐', exact: true })).toHaveAttribute('aria-current', 'page');
+  await expect(station(page).getByRole('link', { name: '资源小街', exact: true })).toHaveAttribute('aria-current', 'page');
   await expect(station(page).getByRole('link', { name: '社区小约定', exact: true })).toBeVisible();
   await expect(station(page).getByRole('link', { name: '订阅 · 星光投递所', exact: true })).toBeVisible();
 });
@@ -38,7 +38,7 @@ test('native keyboard folding keeps focus and does not persist a visitor prefere
   await expect(map(page)).not.toHaveAttribute('open');
   await expect(foldLabel).toHaveText('三条纸路已收好');
   await expect(summary).toBeFocused();
-  await expect(station(page).getByRole('link', { name: '友人帐', exact: true })).toBeHidden();
+  await expect(station(page).getByRole('link', { name: '资源小街', exact: true })).toBeHidden();
   await page.keyboard.press('Space');
   await expect(map(page)).toHaveAttribute('open', '');
   await expect(foldLabel).toHaveText('三条纸路已展开');
@@ -57,9 +57,9 @@ test('route changes update the stop and carry focus into the destination page', 
   await expect(station(page)).toContainText('此刻停靠 · 订阅 · 星光投递所');
   await expect(station(page).locator('[aria-current="page"]')).toHaveAttribute('href', '/subscribe');
   await expect(map(page)).toHaveAttribute('open', '');
-  await station(page).getByRole('link', { name: '友人帐', exact: true }).click();
+  await station(page).getByRole('link', { name: '资源小街', exact: true }).click();
   await expect(page).toHaveURL(/[/]friend[/]?$/);
-  await expect(page.getByRole('region', { name: '常去的小街', exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: '官方资源街', exact: true })).toBeVisible();
   await expect(page.locator('#main-content')).toBeFocused();
 });
 
@@ -91,7 +91,7 @@ test('the drawer and compass discover RSS and describe the official resource str
   await open(page);
   await page.getByRole('button', { name: '打开菜单', exact: true }).click();
   const drawer = page.getByRole('navigation', { name: '移动端导航' });
-  await expect(drawer.getByRole('link', { name: /友人帐/ })).toContainText('官方工具与文档');
+  await expect(drawer.getByRole('link', { name: /资源小街/ })).toContainText('官方工具与文档');
   await drawer.getByRole('link', { name: /订阅 · 星光投递所/ }).click();
   await expect(page).toHaveURL(/\/subscribe\/?$/);
   await expect(page.locator('#main-content')).toBeFocused();
@@ -102,7 +102,7 @@ test('the drawer and compass discover RSS and describe the official resource str
   await input.fill('RSS');
   await expect(compass.getByRole('option', { name: /订阅 · 星光投递所/ })).toBeVisible();
   await input.fill('友人');
-  await expect(compass.getByRole('option', { name: /友人帐/ })).toContainText('官方工具与文档');
+  await expect(compass.getByRole('option', { name: /资源小街/ })).toContainText('官方工具与文档');
 });
 
 for (const theme of ['light', 'dark']) {
@@ -164,7 +164,7 @@ test('folding before hydration survives the first client render', async ({ page 
     await expect(map(page)).not.toHaveAttribute('open');
     await expect(map(page).locator('.station__fold-label')).toHaveText('三条纸路已收好');
     await map(page).locator('summary').click();
-    await expect(station(page).getByRole('link', { name: '友人帐', exact: true })).toBeVisible();
+    await expect(station(page).getByRole('link', { name: '资源小街', exact: true })).toBeVisible();
     await expect(map(page).locator('.station__fold-label')).toHaveText('三条纸路已展开');
   } finally { release(); }
 });
@@ -177,7 +177,7 @@ test.describe('native map without JavaScript', () => {
     await map(page).locator('summary').click();
     await expect(map(page)).not.toHaveAttribute('open');
     await map(page).locator('summary').click();
-    for (const [name, path] of [['订阅 · 星光投递所', '/subscribe'], ['社区小约定', '/community-guidelines'], ['友人帐', '/friend']]) {
+    for (const [name, path] of [['订阅 · 星光投递所', '/subscribe'], ['社区小约定', '/community-guidelines'], ['资源小街', '/friend']]) {
       await station(page).getByRole('link', { name, exact: true }).click();
       await expect(page).toHaveURL(new RegExp(path + '/?$'));
       await expect(page.locator('#main-content h1')).toBeVisible();

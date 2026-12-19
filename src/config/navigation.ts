@@ -26,7 +26,7 @@ export const siteDestinations = [
   { id: 'desk', to: '/desk', label: '我的书桌', hint: '接着读、收藏与摘抄', emoji: '🕯️', keywords: 'desk personal reading trail star jar excerpt 书桌 收藏 摘抄 足迹', group: 'keep' },
   { id: 'search', to: '/search', label: '搜索', hint: '在星海里找一颗星', emoji: '🔍', keywords: 'search 搜索 查找', group: 'read' },
   { id: 'message', to: '/message', label: '留言板', hint: '贴上一张温柔的便利贴', emoji: '✉️', keywords: 'message guestbook 留言 留言板', group: 'visit' },
-  { id: 'friend', to: '/friend', label: '友人帐', hint: '常去的小街，官方工具与文档', emoji: '🫧', keywords: 'friends links resources 友链 友人 小街 工具 文档', group: 'visit' },
+  { id: 'friend', to: '/friend', label: '资源小街', hint: '常用的官方工具与文档', emoji: '🫧', keywords: 'resources links official tools docs 资源 小街 工具 文档', group: 'visit' },
   { id: 'about', to: '/about', label: '关于', hint: '认识写这些字的人', emoji: '🌿', keywords: 'about profile 关于 作者', group: 'visit' },
   { id: 'colophon', to: '/colophon', label: '制作说明', hint: '看看这张纸的材料与取舍', emoji: '🖋️', keywords: 'colophon making design materials 制作 设计 材料 技术', group: 'visit' },
   { id: 'now', to: '/now', label: '最近在做', hint: '看看这个博客现在在忙什么', emoji: '📌', keywords: 'now recent current status 最近 正在做 当前 项目', group: 'visit' },

@@ -18,8 +18,8 @@ onMounted(() => { ready.value = true; });
 <template>
   <section id="friend-neighborhood" class="neighborhood" aria-labelledby="neighborhood-title">
     <header class="neighborhood__head">
-      <div><p class="neighborhood__eyebrow">A SMALL STREET OF GOOD IDEAS</p><h2 id="neighborhood-title">常去的小街</h2><p>亮起一扇窗，再决定去哪里坐坐。</p></div>
-      <span class="neighborhood__street-sign" aria-hidden="true">灵感里<br><b>{{ String(friendSites.length).padStart(2, '0') }}</b> 扇窗</span>
+      <div><p class="neighborhood__eyebrow">A SMALL STREET OF GOOD TOOLS</p><h2 id="neighborhood-title">官方资源街</h2><p>亮起一扇窗，直接打开对应的工具或文档。</p></div>
+      <span class="neighborhood__street-sign" aria-hidden="true">资源街<br><b>{{ String(friendSites.length).padStart(2, '0') }}</b> 扇窗</span>
     </header>
     <p class="neighborhood__honesty">这里是陪本站成长的官方工具与文档，<br>不是已交换的个人友链。</p>
     <fieldset class="neighborhood__fieldset" :data-neighborhood-ready="ready">
