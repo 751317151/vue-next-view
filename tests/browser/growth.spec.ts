@@ -106,6 +106,20 @@ const expectUnavailable = async (page: Page) => {
   await expect(page.locator('body')).not.toContainText('__private_growth_reason__');
 };
 
+test('about profile links connect current work and production notes', async ({ page }) => {
+  await setup(page);
+  const now = page.locator('.about__links a[href="/now"]');
+  const colophon = page.locator('.about__links a[href="/colophon"]');
+  await expect(now).toHaveText('最近在做 ↗');
+  await expect(colophon).toHaveText('制作说明 ✎');
+  for (const link of [now, colophon]) {
+    expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  }
+  await now.click();
+  await expect(page).toHaveURL(/\/now$/);
+  await expect(page.locator('#main-content h1')).toHaveText('最近在做');
+});
+
 test('real initial HTML keeps its count, UTC receipt and Dataset on the same snapshot', async ({ page, request }) => {
   const response = await setup(page);
   const html = await response.text();

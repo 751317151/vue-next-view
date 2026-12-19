@@ -88,6 +88,8 @@ const values = [
             <a href="https://github.com/751317151" target="_blank" rel="noopener">GitHub ↗</a>
             <a href="mailto:751317151@qq.com">Email ✉</a>
             <NuxtLink to="/subscribe">RSS 订阅 ✉</NuxtLink>
+            <NuxtLink to="/now">最近在做 ↗</NuxtLink>
+            <NuxtLink to="/colophon">制作说明 ✎</NuxtLink>
           </div>
         </div>
         <span v-if="hasSnapshot && totals.total" class="about__grown" aria-label="站内已写下内容的数量">
@@ -154,8 +156,9 @@ const values = [
 .about__intro strong { color: var(--bs-ink); font-size: 1.1rem; }
 .about__intro p { margin: .25rem 0 .5rem; color: var(--bs-ink-soft); }
 .about__links { display: flex; flex-wrap: wrap; gap: .7rem; }
-.about__links a { color: var(--bs-link); font-size: .88rem; text-decoration: none; transition: var(--bs-dur-quick) ease; }
-.about__links a:hover { color: var(--bs-accent-strong); transform: translateY(-2px); }
+.about__links a { display: inline-flex; align-items: center; min-height: 44px; color: var(--bs-link); font-size: .82rem; text-decoration: underline dotted transparent; text-underline-offset: .2em; transition: color var(--bs-dur-quick) ease, text-decoration-color var(--bs-dur-quick) ease, transform var(--bs-dur-quick) ease; }
+.about__links a:hover { color: var(--bs-accent-strong); text-decoration-color: currentColor; transform: translateY(-2px); }
+.about__links a:focus-visible { outline: 3px solid var(--bs-link-strong); outline-offset: 3px; border-radius: .2rem; }
 
 /* 数量像一张别在衣角的小票，给介绍一个轻量的“仍在生长”提示。 */
 .about__grown { display: grid; place-items: center; align-self: start; gap: .05rem; min-width: 5rem; padding: .5rem .65rem; border: 1px dashed var(--bs-border-accent); border-radius: .9rem; background: var(--bs-tint-yellow); text-align: center; transform: rotate(1.2deg); }
@@ -202,16 +205,18 @@ const values = [
   .growth-rest__seed { width: 2.3rem; height: 2.3rem; font-size: 1.3rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .about__avatar, .about__value { transition: none; }
-  .about__profile:hover .about__avatar, .about__value:hover { transform: none; }
+  .about__avatar, .about__value, .about__links a { transition: none; }
+  .about__profile:hover .about__avatar, .about__value:hover, .about__links a:hover { transform: none; }
   .growth-rest, .growth-rest__seed { animation: none; }
   .growth-receipt__retry, .growth-receipt__retry span { transition: none; }
   .growth-receipt__retry:hover:enabled, .growth-receipt__retry:hover:enabled span { transform: none; }
 }
 html.bs-reduced-motion .about__avatar,
-html.bs-reduced-motion .about__value { transition: none; }
+html.bs-reduced-motion .about__value,
+html.bs-reduced-motion .about__links a { transition: none; }
 html.bs-reduced-motion .about__profile:hover .about__avatar,
-html.bs-reduced-motion .about__value:hover { transform: none; }
+html.bs-reduced-motion .about__value:hover,
+html.bs-reduced-motion .about__links a:hover { transform: none; }
 html.bs-reduced-motion .growth-rest,
 html.bs-reduced-motion .growth-rest__seed { animation: none; }
 html.bs-reduced-motion .growth-receipt__retry,
