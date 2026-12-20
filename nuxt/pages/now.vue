@@ -85,6 +85,8 @@ usePageSeo({
         </ol>
       </section>
 
+      <NuxtMigrationBoard />
+
       <section class="now-recent" aria-labelledby="now-recent-title">
         <header class="now-section-head">
           <div><p>内容会继续更新</p><h2 id="now-recent-title">最近发布</h2></div>

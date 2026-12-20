@@ -15,7 +15,7 @@ const entries = computed(() => error.value ? [] : (categories.value || []).map((
 useCollectionSeo({
   path: '/categories',
   title: `分类 | ${siteConfig.name}`,
-  description: '按技术、生活与创意主题筛选生活倒影中的文章。',
+  description: '按技术、生活与创意主题筛选生活倒影中的文章，找到适合此刻阅读的灵感。',
   items: () => entries.value.map((category) => ({
     articleTitle: category.name,
     slug: category.slug,

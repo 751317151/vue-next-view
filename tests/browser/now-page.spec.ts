@@ -19,6 +19,10 @@ test('the now page explains current work and links the latest public entries', a
   await expect(page.getByRole('heading', { name: '把功能的真实状态写清楚。', level: 2 })).toBeVisible();
   await expect(page.getByRole('heading', { name: '这阵子在忙这些', level: 2 })).toBeVisible();
   await expect(page.locator('.now-work__item')).toHaveCount(3);
+  await expect(page.getByRole('heading', { name: '把搬家变成看得见的进度', level: 2 })).toBeVisible();
+  await expect(page.getByRole('progressbar', { name: 'Nuxt 4 迁移总体进度' })).toHaveAttribute('aria-valuenow', '82');
+  await expect(page.getByRole('progressbar')).toHaveCount(5);
+  await expect(page.locator('.migration-board__track')).toHaveCount(4);
   await expect(page.locator('.now-note__link')).toHaveAttribute('href', '/colophon');
   await expect(page.getByRole('link', { name: '打开完整归档' })).toHaveAttribute('href', '/archive');
   const recent = page.locator('.now-recent__list a');
@@ -45,6 +49,8 @@ test('the now page remains readable without JavaScript', async ({ browser }) => 
     expect(response?.status()).toBe(200);
     await expect(page.locator('#main-content h1')).toHaveText('最近在做');
     await expect(page.locator('.now-work__item')).toHaveCount(3);
+    await expect(page.locator('.migration-board__track')).toHaveCount(4);
+    await expect(page.getByRole('progressbar', { name: '阅读体验进度' })).toHaveAttribute('aria-valuenow', '82');
     await expect(page.locator('.now-recent__list')).toBeVisible();
   } finally {
     await context.close();
