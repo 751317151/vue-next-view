@@ -1,110 +1,108 @@
 <template>
   <nav class="sky-portal" aria-label="首页快捷入口">
-    <div class="sky-portal__drawing" aria-hidden="true">
-      <span class="sky-portal__caption">QUICK LINKS</span>
-      <svg class="sky-portal__chart" viewBox="0 0 500 500" fill="none">
-        <circle class="sky-portal__rim" cx="250" cy="250" r="205" />
-        <circle class="sky-portal__inner" cx="250" cy="250" r="153" />
-        <path class="sky-portal__axis" d="M250 24v452M24 250h452" />
-        <g class="sky-portal__rotor">
-          <circle cx="250" cy="250" r="221" stroke-dasharray="1 13" />
-          <path d="M250 23l5 6-5 6-5-6z" />
-          <circle cx="250" cy="471" r="4" />
-        </g>
-        <ellipse class="sky-portal__ellipse" cx="250" cy="250" rx="221" ry="92" transform="rotate(-33 250 250)" />
-        <path class="sky-portal__thread sky-portal__thread--1" d="M250 250Q293 191 316 109" />
-        <path class="sky-portal__thread sky-portal__thread--2" d="M250 250Q178 251 107 294" />
-        <path class="sky-portal__thread sky-portal__thread--3" d="M250 250Q268 329 341 376" />
-        <g class="sky-portal__points">
-          <circle cx="90" cy="121" r="2" /><circle cx="388" cy="91" r="2.5" />
-          <circle cx="437" cy="281" r="2" /><circle cx="223" cy="422" r="2.5" />
-          <path d="M66 231v10m-5-5h10M404 363v14m-7-7h14M211 72v10m-5-5h10" />
-        </g>
-      </svg>
-      <span class="sky-portal__core"><i>✦</i><span>BLACKSTAR<br><b>从这里继续</b></span></span>
-      <span class="sky-portal__note">挑一条入口 <i>↗</i></span>
+    <header class="sky-portal__head">
+      <p class="sky-portal__eyebrow">BLACKSTAR · 路边指示牌</p>
+      <h2>常走的三条路</h2>
+      <p class="sky-portal__intro">从最近写下的，到还没读完的。</p>
+    </header>
+
+    <div class="sky-portal__routes">
+      <span class="sky-portal__rail" aria-hidden="true"></span>
+      <span class="sky-portal__route-ink" aria-hidden="true"></span>
+      <NuxtLink to="/archive" class="sky-portal__link sky-portal__link--1">
+        <span class="sky-portal__stop" aria-hidden="true">01</span>
+        <span class="sky-portal__label"><small>ARCHIVE</small><strong>最近文章</strong><em>按日期翻到下一篇</em></span>
+        <span class="sky-portal__arrow" aria-hidden="true">↗</span>
+      </NuxtLink>
+      <NuxtLink to="/glints" class="sky-portal__link sky-portal__link--2">
+        <span class="sky-portal__stop" aria-hidden="true">02</span>
+        <span class="sky-portal__label"><small>SMALL NOTES</small><strong>短记</strong><em>一些不必长成文章的事</em></span>
+        <span class="sky-portal__arrow" aria-hidden="true">↗</span>
+      </NuxtLink>
+      <NuxtLink to="/desk" class="sky-portal__link sky-portal__link--3">
+        <span class="sky-portal__stop" aria-hidden="true">03</span>
+        <span class="sky-portal__label"><small>READING DESK</small><strong>书桌</strong><em>收藏、摘抄，或者接着读</em></span>
+        <span class="sky-portal__arrow" aria-hidden="true">↗</span>
+      </NuxtLink>
     </div>
-    <NuxtLink to="/archive" class="sky-portal__link sky-portal__link--1">
-      <span class="sky-portal__mark" aria-hidden="true">✦</span>
-      <span class="sky-portal__label"><small>01 / LATEST</small><strong>最近文章 <b aria-hidden="true">↗</b></strong><em>按日期挑一篇继续读</em></span>
-    </NuxtLink>
-    <NuxtLink to="/glints" class="sky-portal__link sky-portal__link--2">
-      <span class="sky-portal__mark" aria-hidden="true">✧</span>
-      <span class="sky-portal__label"><small>02 / SHORT NOTES</small><strong>短记 <b aria-hidden="true">↗</b></strong><em>看看最近写下的几行</em></span>
-    </NuxtLink>
-    <NuxtLink to="/desk" class="sky-portal__link sky-portal__link--3">
-      <span class="sky-portal__mark" aria-hidden="true">⌑</span>
-      <span class="sky-portal__label"><small>03 / READING DESK</small><strong>书桌 <b aria-hidden="true">↗</b></strong><em>收藏、摘抄和接着读</em></span>
-    </NuxtLink>
   </nav>
 </template>
 
 <style scoped>
-.sky-portal { position: relative; width: 100%; max-width: 34rem; aspect-ratio: 1; justify-self: center; color: #fff4df; isolation: isolate; }
-.sky-portal__drawing { position: absolute; inset: 0; pointer-events: none; }
-.sky-portal__drawing::before { position: absolute; inset: 14%; border-radius: 50%; background: radial-gradient(circle, rgba(28,25,46,.66), rgba(28,25,46,.22) 56%, transparent 72%); content: ''; }
-.sky-portal__chart { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; stroke: currentColor; stroke-width: .75; }
-.sky-portal__rim { opacity: .38; }
-.sky-portal__inner { opacity: .24; stroke-dasharray: 3 8; }
-.sky-portal__ellipse { stroke: #ffe3a7; opacity: .55; }
-.sky-portal__axis { stroke-dasharray: 1 7; opacity: .4; }
-.sky-portal__rotor { transform-origin: 250px 250px; animation: sky-orbit 80s linear infinite; animation-play-state: paused; opacity: .65; }
-.sky-portal__rotor path { fill: #ffe3a7; }
-.home-hero.is-running .sky-portal__rotor { animation-play-state: running; }
-.sky-portal__thread { stroke: #ffe3a7; stroke-dasharray: 3 6; opacity: .38; transition: opacity var(--bs-dur-base) ease, stroke-width var(--bs-dur-base) ease; }
-.sky-portal__points { opacity: .85; stroke-width: 1; }
-.sky-portal__points circle { fill: currentColor; }
-.sky-portal__caption, .sky-portal__note { position: absolute; font-size: .62rem; letter-spacing: .18em; text-shadow: 0 2px 8px #191327; }
-.sky-portal__caption { top: 7%; left: 9%; transform: rotate(-10deg); }
-.sky-portal__note { right: 1%; bottom: 3%; letter-spacing: .1em; }
-.sky-portal__note i { display: inline-block; margin-left: .4rem; color: #ffe3a7; font-size: 1.1rem; font-style: normal; }
-.sky-portal__core { position: absolute; top: 50%; left: 50%; display: grid; justify-items: center; gap: .8rem; transform: translate(-50%,-50%); text-align: center; }
-.sky-portal__core > i { display: grid; place-items: center; width: 3.6rem; height: 3.6rem; border: 1px solid rgba(255,227,167,.6); border-radius: 25% 0 25% 0; background: rgba(38,30,49,.55); color: #ffe3a7; font-size: 2.3rem; font-style: normal; box-shadow: 0 0 35px rgba(255,227,167,.12), inset 0 0 20px rgba(255,227,167,.08); transform: rotate(12deg); }
-.sky-portal__core > span { color: #fff4df; font-size: .7rem; line-height: 1.8; letter-spacing: .2em; text-shadow: 0 2px 8px #191327; }
-.sky-portal__core b { font-weight: 400; }
-.sky-portal__link { position: absolute; z-index: 1; display: flex; align-items: center; gap: .65rem; min-height: 4.8rem; padding: .65rem .9rem .65rem .65rem; border: 1px solid rgba(255,242,220,.5); border-radius: .45rem 1rem 1rem 1rem; background: rgba(32,26,45,.86); color: #fff4df; text-align: left; text-decoration: none; box-shadow: 0 10px 24px rgba(12,9,23,.16); transition: transform var(--bs-dur-base) var(--bs-ease-soft), border-color var(--bs-dur-base) ease, background-color var(--bs-dur-base) ease; }
-.sky-portal__link--1 { top: 15%; left: 54%; --star-color: #ffe3a7; transform: rotate(3deg); }
-.sky-portal__link--2 { top: 55%; left: 1%; --star-color: #ffb8cc; transform: rotate(-5deg); }
-.sky-portal__link--3 { top: 72%; left: 57%; --star-color: #bceee0; transform: rotate(4deg); }
-.sky-portal__mark { position: relative; display: grid; place-items: center; flex: 0 0 auto; width: 2.7rem; height: 2.7rem; border: 1px solid var(--star-color); border-radius: 50%; color: var(--star-color); font-size: 1.5rem; transition: transform var(--bs-dur-base) var(--bs-ease-pop); }
-.sky-portal__mark::after { position: absolute; inset: -.25rem; border: 1px dashed var(--star-color); border-radius: 50%; opacity: .4; content: ''; }
-.sky-portal__label { display: grid; gap: .15rem; white-space: nowrap; }
-.sky-portal__label small { color: var(--star-color); font-family: ui-monospace, monospace; font-size: .49rem; letter-spacing: .08em; }
-.sky-portal__label strong { color: #fff4df; font-size: 1rem; font-weight: 550; line-height: 1.5; }
-.sky-portal__label strong b { display: inline-block; margin-left: .4rem; color: var(--star-color); font-size: .8rem; font-weight: 400; transition: transform var(--bs-dur-quick) ease; }
-.sky-portal__label em { color: #ded1df; font-size: .62rem; font-style: normal; }
-.sky-portal__link:is(:hover,:focus-visible) { z-index: 2; border-color: var(--star-color); background: rgba(45,34,59,.97); transform: translateY(-5px) rotate(0); }
-.sky-portal__link:is(:hover,:focus-visible) .sky-portal__mark { transform: rotate(16deg); }
-.sky-portal__link:is(:hover,:focus-visible) .sky-portal__label strong b { transform: translate(2px,-2px); }
-.sky-portal__link:focus-visible { outline: 3px solid var(--star-color); outline-offset: 5px; }
-.sky-portal:has(.sky-portal__link--1:is(:hover,:focus-visible)) .sky-portal__thread--1,
-.sky-portal:has(.sky-portal__link--2:is(:hover,:focus-visible)) .sky-portal__thread--2,
-.sky-portal:has(.sky-portal__link--3:is(:hover,:focus-visible)) .sky-portal__thread--3 { opacity: 1; stroke-width: 1.5; }
-@keyframes sky-orbit { to { transform: rotate(360deg); } }
+.sky-portal {
+  position: relative;
+  width: min(100%, 30rem);
+  justify-self: center;
+  padding: 1.15rem 1.25rem 1rem 1.5rem;
+  border-left: 1px solid rgba(247, 239, 218, .38);
+  color: #f7f0e2;
+  isolation: isolate;
+}
+.sky-portal::before {
+  position: absolute;
+  z-index: -1;
+  inset: -.5rem -1.5rem -.5rem -.35rem;
+  background: linear-gradient(90deg, rgba(13, 30, 37, .1), rgba(13, 30, 37, .35) 22%, rgba(13, 30, 37, .16));
+  content: '';
+  pointer-events: none;
+  mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
+}
+.sky-portal__head { margin: 0 0 .45rem .05rem; }
+.sky-portal__eyebrow { margin: 0 0 .55rem; color: #e6d3ad; font: .58rem/1.5 ui-monospace, monospace; letter-spacing: .16em; }
+.sky-portal__head h2 { margin: 0; color: #fff8e9; font-size: clamp(1.35rem, 2.3vw, 1.8rem); font-weight: 500; letter-spacing: .03em; line-height: 1.35; text-shadow: 0 2px 14px rgba(10, 23, 28, .5); }
+.sky-portal__intro { margin: .35rem 0 0; color: rgba(247, 240, 226, .82); font-size: .75rem; line-height: 1.7; }
+.sky-portal__routes { position: relative; display: grid; margin-top: .75rem; }
+.sky-portal__rail { position: absolute; top: 1.7rem; bottom: 1.75rem; left: .62rem; width: 1px; background: linear-gradient(rgba(230, 211, 173, .1), rgba(230, 211, 173, .65) 18%, rgba(230, 211, 173, .26) 84%, rgba(230, 211, 173, .08)); }
+.sky-portal__route-ink { position: absolute; z-index: 1; top: 1.45rem; left: .36rem; width: .55rem; height: .55rem; border: 1px solid #fff4dc; border-radius: 50%; background: #e8c98c; box-shadow: 0 0 0 4px rgba(232, 201, 140, .15), 0 0 14px rgba(255, 230, 177, .46); animation: route-ink-travel 12s cubic-bezier(.45, 0, .35, 1) infinite; animation-play-state: paused; pointer-events: none; }
+.home-hero.is-running .sky-portal__route-ink { animation-play-state: running; }
+.sky-portal__link { position: relative; display: grid; grid-template-columns: 2rem minmax(0, 1fr) 1.25rem; gap: .75rem; align-items: center; min-height: 4.55rem; padding: .5rem .3rem .5rem .02rem; border-bottom: 1px solid rgba(247, 239, 218, .2); color: inherit; text-decoration: none; transition: padding-left 260ms cubic-bezier(.2, .75, .25, 1), border-color 260ms ease, background-color 260ms ease; }
+.sky-portal__link:last-child { border-bottom-color: transparent; }
+.sky-portal__stop { position: relative; z-index: 2; display: grid; place-items: center; width: 1.28rem; height: 1.28rem; border: 1px solid rgba(230, 211, 173, .66); border-radius: 50%; background: #283a3f; color: #f1dfb8; font: .48rem ui-monospace, monospace; transition: background-color 240ms ease, color 240ms ease, transform 360ms cubic-bezier(.2, .8, .25, 1); }
+.sky-portal__label { display: grid; gap: .08rem; min-width: 0; }
+.sky-portal__label small { color: #e6d3ad; font: .49rem/1.5 ui-monospace, monospace; letter-spacing: .12em; }
+.sky-portal__label strong { color: #fff8e9; font-size: 1rem; font-weight: 500; letter-spacing: .04em; line-height: 1.45; }
+.sky-portal__label em { color: rgba(247, 240, 226, .74); font-size: .66rem; font-style: normal; line-height: 1.55; }
+.sky-portal__arrow { color: #e6d3ad; opacity: .7; font-size: .95rem; transform: translate(-2px, 2px); transition: opacity 240ms ease, transform 360ms cubic-bezier(.2, .8, .25, 1); }
+.sky-portal__link:is(:hover, :focus-visible) { padding-left: .35rem; border-bottom-color: rgba(255, 244, 220, .56); background: linear-gradient(90deg, rgba(255, 246, 225, .08), transparent 78%); }
+.sky-portal__link:is(:hover, :focus-visible) .sky-portal__stop { transform: scale(1.12); background: #f1dfb8; color: #26373c; }
+.sky-portal__link:is(:hover, :focus-visible) .sky-portal__arrow { opacity: 1; transform: translate(2px, -2px); }
+.sky-portal__link:focus-visible { outline: 2px solid #f1dfb8; outline-offset: 3px; }
+.sky-portal__link--2 .sky-portal__stop { border-radius: 4px 50% 50%; }
+.sky-portal__link--3 .sky-portal__stop { border-radius: 3px; }
+@keyframes route-ink-travel {
+  0%, 8% { transform: translateY(0); opacity: .55; }
+  24%, 39% { transform: translateY(4.05rem); opacity: 1; }
+  56%, 72% { transform: translateY(8.6rem); opacity: .9; }
+  92%, 100% { transform: translateY(0); opacity: .55; }
+}
 @media (max-width: 900px) {
-  .sky-portal { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .5rem; max-width: 36rem; aspect-ratio: auto; }
-  .sky-portal__drawing { display: none; }
-  .sky-portal__link { position: relative; inset: auto; justify-content: center; gap: .4rem; min-width: 0; min-height: 3.8rem; padding: .55rem .4rem; border-radius: .4rem .7rem .7rem .7rem; transform: none; }
-  .sky-portal__mark { width: 1.5rem; height: 1.5rem; font-size: .9rem; }
+  .sky-portal { width: auto; max-width: 36rem; margin-inline: auto; padding: .85rem 0 0; border-top: 1px solid rgba(247, 239, 218, .28); border-left: 0; }
+  .sky-portal::before { inset: -.35rem -1rem -.25rem; mask-image: linear-gradient(180deg, transparent, #000 16%, #000 82%, transparent); }
+  .sky-portal__head { margin-bottom: .35rem; }
+  .sky-portal__eyebrow { margin-bottom: .3rem; }
+  .sky-portal__head h2 { font-size: 1.12rem; }
+  .sky-portal__intro { margin-top: .2rem; font-size: .68rem; }
+  .sky-portal__routes { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .25rem; margin-top: .5rem; }
+  .sky-portal__rail, .sky-portal__route-ink { display: none; }
+  .sky-portal__link { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .4rem; min-height: 3.35rem; padding: .4rem .45rem; border: 1px solid rgba(247, 239, 218, .22); border-radius: .2rem .55rem .25rem .4rem; background: rgba(16, 31, 37, .46); }
+  .sky-portal__link:last-child { border-bottom-color: rgba(247, 239, 218, .22); }
   .sky-portal__label small { font-size: .42rem; }
-  .sky-portal__label strong { font-size: .8rem; }
-  .sky-portal__label strong b { display: none; }
+  .sky-portal__label strong { font-size: .78rem; }
   .sky-portal__label em { display: none; }
+  .sky-portal__arrow { font-size: .75rem; }
+  .sky-portal__link:is(:hover, :focus-visible) { padding-left: .55rem; }
 }
 @media (max-width: 400px) {
-  .sky-portal { gap: .4rem; }
-  .sky-portal__mark { display: none; }
-  .sky-portal__label { gap: .1rem; }
-  .sky-portal__label strong { font-size: .78rem; }
+  .sky-portal__link { grid-template-columns: minmax(0, 1fr) auto; gap: .25rem; padding-inline: .35rem; }
+  .sky-portal__stop { display: none; }
 }
-html.bs-motion-paused .sky-portal__rotor { animation-play-state: paused; }
+html.bs-motion-paused .sky-portal__route-ink { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) {
-  .sky-portal__rotor { animation: none; }
-  .sky-portal__link, .sky-portal__mark, .sky-portal__label strong b { transition: none; transform: none; }
-  .sky-portal__link:is(:hover,:focus-visible), .sky-portal__link:is(:hover,:focus-visible) :is(.sky-portal__mark,.sky-portal__label strong b) { transform: none; }
+  .sky-portal__route-ink { animation: none; }
+  .sky-portal__link, .sky-portal__stop, .sky-portal__arrow { transition: none; transform: none; }
+  .sky-portal__link:is(:hover, :focus-visible) { padding-left: .02rem; }
 }
-html.bs-reduced-motion .sky-portal__rotor { animation: none; }
-html.bs-reduced-motion :is(.sky-portal__link, .sky-portal__mark, .sky-portal__label strong b),
-html.bs-reduced-motion .sky-portal__link:is(:hover,:focus-visible),
-html.bs-reduced-motion .sky-portal__link:is(:hover,:focus-visible) :is(.sky-portal__mark,.sky-portal__label strong b) { transition: none; transform: none; }
+html.bs-reduced-motion .sky-portal__route-ink { animation: none; }
+html.bs-reduced-motion :is(.sky-portal__link, .sky-portal__stop, .sky-portal__arrow) { transition: none; transform: none; }
+html.bs-reduced-motion .sky-portal__link:is(:hover, :focus-visible) { padding-left: .02rem; }
 </style>

@@ -107,7 +107,7 @@ const setMotion = async (page: Page, name: '完整' | '柔和') => {
 const ambientState = (page: Page) => page.evaluate(() => ({
   paused: document.documentElement.classList.contains('bs-motion-paused'),
   bodyBefore: getComputedStyle(document.body, '::before').animationPlayState,
-  heroTitle: getComputedStyle(document.querySelector('.home-hero__title-text')!).animationPlayState,
+  heroCamera: getComputedStyle(document.querySelector('.home-hero__bg-layer--2 .home-hero__bg-frame')!).animationPlayState,
 }));
 
 test('phone message walls keep notes readable without starting decorative schedulers', async ({ page }) => {
@@ -281,18 +281,18 @@ test('ambient motion can be paused independently, persists across reloads, and l
     return root?.__vue_app__?.config.globalProperties.$nuxt?.isHydrating === false;
   });
   await expect(page.locator('.home-hero__title-text')).toBeVisible();
-  await expect.poll(() => ambientState(page)).toMatchObject({ paused: false, bodyBefore: 'running', heroTitle: 'running' });
+  await expect.poll(() => ambientState(page)).toMatchObject({ paused: false, bodyBefore: 'running', heroCamera: 'running' });
   await openSettings(page);
   await settings(page).getByRole('radio', { name: '暂停' }).click();
-  await expect.poll(() => ambientState(page)).toMatchObject({ paused: true, bodyBefore: 'paused', heroTitle: 'paused' });
+  await expect.poll(() => ambientState(page)).toMatchObject({ paused: true, bodyBefore: 'paused', heroCamera: 'paused' });
   await settings(page).getByRole('button', { name: '关闭设置' }).click();
   await page.getByRole('link', { name: '归档', exact: true }).first().click();
   await expect(page).toHaveURL(/\/archive$/);
   await page.goto('/');
-  await expect.poll(() => ambientState(page)).toMatchObject({ paused: true, bodyBefore: 'paused', heroTitle: 'paused' });
+  await expect.poll(() => ambientState(page)).toMatchObject({ paused: true, bodyBefore: 'paused', heroCamera: 'paused' });
   await openSettings(page);
   await settings(page).getByRole('radio', { name: '播放' }).click();
-  await expect.poll(() => ambientState(page)).toMatchObject({ paused: false, bodyBefore: 'running', heroTitle: 'running' });
+  await expect.poll(() => ambientState(page)).toMatchObject({ paused: false, bodyBefore: 'running', heroCamera: 'running' });
   await settings(page).getByRole('button', { name: '关闭设置' }).click();
   await expect(page.getByRole('link', { name: '查看所有文章' })).toBeVisible();
 });
@@ -327,7 +327,7 @@ test.describe('ambient pause controls', () => {
       await expect(toggle).toHaveAttribute('aria-pressed', 'true');
       await expect(drawer).toBeVisible();
       await expect(page.locator('body')).toHaveCSS('overflow', 'hidden');
-      await expect.poll(() => ambientState(page)).toMatchObject({ paused: true, bodyBefore: 'paused', heroTitle: 'paused' });
+      await expect.poll(() => ambientState(page)).toMatchObject({ paused: true, bodyBefore: 'paused', heroCamera: 'paused' });
       await expect(drawer.locator('.drawer__spark')).toHaveCount(2);
       for (const spark of await drawer.locator('.drawer__spark').all()) {
         await expect(spark).toHaveCSS('animation-play-state', 'paused');
@@ -350,7 +350,7 @@ test.describe('ambient pause controls', () => {
       await expect(desktopToggle).toHaveAttribute('aria-pressed', 'true');
       await desktopToggle.focus();
       await page.keyboard.press('Enter');
-      await expect.poll(() => ambientState(page)).toMatchObject({ paused: false, bodyBefore: 'running', heroTitle: 'running' });
+      await expect.poll(() => ambientState(page)).toMatchObject({ paused: false, bodyBefore: 'running', heroCamera: 'running' });
       await page.setViewportSize({ width: 320, height: 568 });
       await menu.click();
       await expect(toggle).toHaveAttribute('aria-pressed', 'false');

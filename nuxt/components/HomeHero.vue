@@ -23,8 +23,9 @@
         class="home-hero__bg-layer"
         :class="[`home-hero__bg-layer--${index + 1}`, { 'is-loaded': loadedScenes.includes(index) }]"
         :style="{ '--hero-image': `url('${image}')` }"
-      ></span>
+      ><span class="home-hero__bg-frame"></span></span>
       <span class="home-hero__bg-tint" aria-hidden="true"></span>
+      <span class="home-hero__light-leak" aria-hidden="true"></span>
       <span class="home-hero__veil"></span>
       <span class="home-hero__blend"></span>
     </div>
@@ -35,22 +36,23 @@
       <h1 class="home-hero__title">
         <span class="home-hero__title-text">{{ siteConfig.author }}</span>
       </h1>
-      <p class="home-hero__manifesto">把复杂的界面，做得顺手。<span>把走过的弯路，写成下一次的起点。</span></p>
+      <p class="home-hero__manifesto">写前端，也记下路上想到的事。<span>希望下一次重来时，少绕一点路。</span></p>
       <div class="home-hero__identity">
         <span class="home-hero__avatar">
           <img src="/luffy.jpg" alt="" width="44" height="44" fetchpriority="high" />
-          <i class="home-hero__avatar-orbit" aria-hidden="true"></i>
         </span>
         <p class="home-hero__role">前端工程师 · 二次元爱好者 · 夜猫子写作者<small>Vue / Nuxt / TypeScript · 正在把博客迁到 Nuxt 4</small></p>
       </div>
-      <div class="home-hero__hitokoto" :class="{ 'is-ready': hitokotoShown }">
-        <p class="home-hero__hitokoto-text" aria-live="polite" aria-atomic="true" :aria-busy="hitokotoLoading">
-          {{ typedHitokoto }}<span v-if="hitokotoFrom" class="home-hero__hitokoto-from"> ——「{{ hitokotoFrom }}」</span>
-        </p>
+      <div v-if="quoteOptions.length" class="home-hero__hitokoto" :class="{ 'is-ready': hitokotoShown }">
+        <span class="home-hero__quote-mark" aria-hidden="true">“</span>
+        <div class="home-hero__quote-copy">
+          <p class="home-hero__hitokoto-text" aria-live="polite" aria-atomic="true" :aria-busy="hitokotoLoading">{{ typedHitokoto }}</p>
+          <small v-if="hitokotoFrom" class="home-hero__hitokoto-from">{{ hitokotoFrom }}</small>
+        </div>
         <button
           type="button"
           class="home-hero__hitokoto-refresh"
-          aria-label="换一句工作台短句"
+          aria-label="换一则微光"
           :disabled="hitokotoLoading || !ready"
           :class="{ 'is-busy': hitokotoLoading }"
           @click="refreshHitokoto"
@@ -60,7 +62,7 @@
       </div>
       <HomeLatestLetter v-if="latestArticle" :article="latestArticle" />
       <div class="home-hero__scene-bar">
-        <span class="home-hero__scene-label">换一张背景</span>
+        <span class="home-hero__scene-label">风景</span>
         <div class="home-hero__scenes" role="group" aria-label="首屏风景">
           <button v-for="scene in scenes" :key="scene.index" type="button" class="home-hero__scene" :aria-label="`风景：${scene.name}`" :aria-pressed="(manualScene ?? 1) === scene.index" :disabled="!ready" @click="selectScene(scene.index)"><i aria-hidden="true"></i>{{ scene.name }}</button>
         </div>
@@ -77,27 +79,20 @@
 </template>
 
 <script setup lang="ts">
-import type { Ref } from 'vue';
 import { siteConfig } from '../../src/config/site';
 import { onReducedMotionChange, prefersReducedMotion } from '../utils/motion';
-import type { PublicArticleListItem } from '../types/public';
+import type { PublicArticleListItem, PublicGlint } from '../types/public';
 
-defineProps<{ latestArticle?: PublicArticleListItem }>();
+const props = defineProps<{ latestArticle?: PublicArticleListItem; glints?: PublicGlint[] }>();
 
 interface Quote {
   text: string;
   from: string;
 }
 
-// Swap or extend the hero backgrounds here (public/ paths, in mouse-zone order: left / middle / right).
-const HERO_IMAGES = ['/bg2.webp', '/bg1.webp', '/bg3.webp'];
-const FALLBACK_HITOKOTO = [
-  { text: '正在把博客迁到 Nuxt 4，顺手把每个入口做得更好找。', from: '项目进行中' },
-  { text: '一个按钮先要好用，之后才轮到它发光。', from: '界面笔记' },
-  { text: '把三年前的状态理清楚，今天就能少绕一圈。', from: '重构记录' },
-  { text: '写一篇文章之前，先确认自己真的想明白了。', from: '写作习惯' },
-  { text: '读到喜欢的段落就夹起来，下次从这里继续。', from: '我的书桌' },
-];
+// Wide coast artwork rests in the centre; the two character scenes remain
+// available as deliberate mouse or touch choices.
+const HERO_IMAGES = ['/bg2.webp', '/home_bg.webp', '/bg3.webp'];
 
 const heroEl = ref<HTMLElement | null>(null);
 const backgroundEl = ref<HTMLElement | null>(null);
@@ -110,15 +105,22 @@ const pointerAvailable = ref(false);
 const running = computed(() =>
   onScreen.value && foreground.value && !motionReduced.value && ambientMotion.value !== 'paused',
 );
-const scenes = [{ index: 1, name: '同途' }, { index: 0, name: '远行' }, { index: 2, name: '飞雪' }];
+const scenes = [{ index: 1, name: '海边站台' }, { index: 0, name: '远行' }, { index: 2, name: '飞雪' }];
 const manualScene = ref<number | null>(null);
 const loadedScenes = ref<number[]>([]);
 let visibilityObserver: IntersectionObserver | undefined;
-const initialQuote = FALLBACK_HITOKOTO[0]!;
-const hitokotoShown = ref(true);
+const quoteOptions = computed<Quote[]>(() => (props.glints || []).slice(0, 5).flatMap((glint) => {
+  const text = (glint.summary || glint.text || '').trim();
+  if (!text) return [];
+  const month = Number(glint.date.slice(5, 7));
+  const day = Number(glint.date.slice(8, 10));
+  return [{ text, from: `${month}月${day}日 · 微光` }];
+}));
+const initialQuote = quoteOptions.value[0];
+const hitokotoShown = ref(Boolean(initialQuote));
 const hitokotoLoading = ref(false);
-const typedHitokoto = ref(initialQuote.text);
-const hitokotoFrom = ref(initialQuote.from);
+const typedHitokoto = ref(initialQuote?.text || '');
+const hitokotoFrom = ref(initialQuote?.from || '');
 let stopWatchingMotion: (() => void) | undefined;
 let quoteAnimation: AbortController | undefined;
 let currentQuote: Quote | undefined = initialQuote;
@@ -139,17 +141,6 @@ const wait = (ms: number, signal: AbortSignal) => {
   });
 };
 
-const typeText = async (target: Ref<string>, full: string, speed: number, signal: AbortSignal) => {
-  if (signal.aborted) return;
-  let partial = '';
-  target.value = '';
-  for (const character of full) {
-    partial += character;
-    target.value = partial;
-    if (!(await wait(speed, signal)) || signal.aborted) return;
-  }
-};
-
 const showFullQuote = (quote: Quote) => {
   typedHitokoto.value = quote.text;
   hitokotoFrom.value = quote.from;
@@ -167,26 +158,25 @@ const presentHitokoto = async (quote: Quote) => {
   quoteAnimation = animation;
   const { signal } = animation;
   try {
-    // Fade the previous quote before typing its replacement.
+    // Let each real short note settle in as one readable sentence.
     if (hitokotoShown.value) {
       hitokotoShown.value = false;
-      if (!(await wait(240, signal)) || signal.aborted) return;
+      if (!(await wait(180, signal)) || signal.aborted) return;
     }
-    hitokotoFrom.value = '';
+    typedHitokoto.value = quote.text;
+    hitokotoFrom.value = quote.from;
     hitokotoShown.value = true;
-    await typeText(typedHitokoto, quote.text, 70, signal);
-    if (!signal.aborted) hitokotoFrom.value = quote.from;
   } finally {
     if (quoteAnimation === animation) quoteAnimation = undefined;
   }
 };
 
 const refreshHitokoto = async () => {
-  if (hitokotoLoading.value) return;
+  if (hitokotoLoading.value || !quoteOptions.value.length) return;
   hitokotoLoading.value = true;
   try {
-    quoteIndex = (quoteIndex + 1) % FALLBACK_HITOKOTO.length;
-    await presentHitokoto(FALLBACK_HITOKOTO[quoteIndex]!);
+    quoteIndex = (quoteIndex + 1) % quoteOptions.value.length;
+    await presentHitokoto(quoteOptions.value[quoteIndex]!);
   } finally {
     hitokotoLoading.value = false;
   }
@@ -334,78 +324,84 @@ onBeforeUnmount(() => {
 
 <style scoped>
 
-.home-hero { position: relative; display: grid; place-items: center; width: 100vw; height: 100svh; min-height: 48rem; box-sizing: border-box; padding: 7.5rem 0 6rem; margin-inline: calc(50% - 50vw); overflow: hidden; isolation: isolate; --scene-x: 0px; --scene-y: 0px; }
+.home-hero { position: relative; display: grid; place-items: center; width: 100vw; height: 100svh; min-height: 40rem; box-sizing: border-box; padding: 6rem 0 4.5rem; margin-inline: calc(50% - 50vw); overflow: hidden; isolation: isolate; --scene-x: 0px; --scene-y: 0px; }
 .home-hero::after { position: absolute; inset: 7.4rem 2rem 4.5rem; z-index: 0; border-inline: 1px solid rgba(255,241,223,.22); content: ''; pointer-events: none; mask-image: linear-gradient(transparent, #000 18%, #000 78%, transparent); }
 .home-hero__bg { position: absolute; inset: 0; z-index: -1; --progress: .5; --left-reveal: clamp(0,(.5 - var(--progress)) * 2,1); --right-reveal: clamp(0,(var(--progress) - .5) * 2,1); --hero-shift: 0; --hero-travel: clamp(32px,5vw,72px); }
-.home-hero__bg-layer { position: absolute; inset: 0 calc(-1 * var(--hero-travel)); z-index: 1; background-position: center; background-size: cover; transform: translateZ(0); transition: opacity 480ms var(--bs-ease-glide), transform 480ms var(--bs-ease-glide); }
+.home-hero__bg-layer { position: absolute; inset: 0 calc(-1 * var(--hero-travel)); z-index: 1; overflow: hidden; transform: translateZ(0); transition: opacity 680ms cubic-bezier(.2,.72,.24,1), transform 780ms cubic-bezier(.2,.72,.24,1); }
+.home-hero__bg-frame { position: absolute; inset: -3%; background-position: center 54%; background-repeat: no-repeat; background-size: cover; transform: scale(1.035); }
 .home-hero__bg.is-tracking .home-hero__bg-layer { transition: none; }
 .home-hero__bg-layer--1 { opacity: var(--left-reveal); transform: translateX(calc((var(--left-reveal) - 1) * var(--hero-travel))); }
-.home-hero__bg-layer--2 { z-index: 0; background-image: var(--hero-image); opacity: 1; transform: translateX(calc(var(--hero-shift) * var(--hero-travel) * -.64)); }
+.home-hero__bg-layer--2 { z-index: 0; opacity: 1; transform: translateX(calc(var(--hero-shift) * var(--hero-travel) * -.64)); }
+.home-hero__bg-layer--2 .home-hero__bg-frame { background-image: var(--hero-image); animation: hero-camera-push 54s ease-in-out infinite alternate; animation-play-state: paused; }
+.home-hero.is-running .home-hero__bg-layer--2 .home-hero__bg-frame { animation-play-state: running; }
 .home-hero__bg-layer--3 { opacity: var(--right-reveal); transform: translateX(calc((1 - var(--right-reveal)) * var(--hero-travel))); }
 /* Side images remain opt-in on touch and gentle-motion visits. A deliberate
    scene choice can reveal them without enabling pointer-driven movement. */
-.home-hero__bg-layer.is-loaded { background-image: var(--hero-image); }
+.home-hero__bg-layer.is-loaded .home-hero__bg-frame { background-image: var(--hero-image); }
 @media (any-hover: hover) and (any-pointer: fine) and (prefers-reduced-motion: no-preference) {
-  html:not(.bs-reduced-motion) .home-hero__bg-layer--1,
-  html:not(.bs-reduced-motion) .home-hero__bg-layer--3 { background-image: var(--hero-image); }
+  html:not(.bs-reduced-motion) .home-hero__bg-layer--1 .home-hero__bg-frame,
+  html:not(.bs-reduced-motion) .home-hero__bg-layer--3 .home-hero__bg-frame { background-image: var(--hero-image); }
 }
-.home-hero__bg-tint, .home-hero__veil, .home-hero__blend { position: absolute; z-index: 2; pointer-events: none; }
-.home-hero__bg-tint { inset: 0; background: radial-gradient(ellipse at 80% 30%, rgba(255,219,163,.22), transparent 55%), linear-gradient(125deg,rgba(174,199,214,.15),rgba(240,165,184,.15)); mix-blend-mode: soft-light; animation: hero-tint-drift 18s ease-in-out infinite; }
-.home-hero__veil { inset: 0; background: linear-gradient(90deg,rgba(21,22,37,.84),rgba(28,25,43,.56) 38%,rgba(28,25,43,.25) 73%,rgba(28,25,43,.4)), linear-gradient(180deg,rgba(26,23,41,.22),transparent 40%,rgba(26,23,41,.35)); }
+.home-hero__bg-tint, .home-hero__light-leak, .home-hero__veil, .home-hero__blend { position: absolute; z-index: 2; pointer-events: none; }
+.home-hero__bg-tint { inset: 0; background: linear-gradient(180deg,rgba(20,33,38,.22),rgba(17,30,35,.12) 48%,rgba(17,30,35,.25)); }
+.home-hero__light-leak { inset: -20% -35%; background: linear-gradient(116deg,transparent 39%,rgba(255,239,205,.035) 47%,rgba(255,230,174,.13) 50%,rgba(255,239,205,.035) 53%,transparent 62%); mix-blend-mode: screen; opacity: 0; transform: translate3d(-18%,0,0) rotate(-8deg); animation: hero-light-leak 26s ease-in-out infinite; animation-play-state: paused; }
+.home-hero.is-running .home-hero__light-leak { animation-play-state: running; }
+.home-hero__veil { inset: 0; background: linear-gradient(90deg,rgba(14,26,31,.74),rgba(19,31,34,.5) 38%,rgba(20,32,34,.16) 72%,rgba(14,26,31,.22)), linear-gradient(180deg,rgba(14,26,31,.16),transparent 38%,rgba(14,26,31,.18)); }
 .home-hero__blend { inset: auto 0 0; height: 7rem; background: linear-gradient(180deg,transparent,var(--bs-blend-fade) 86%,var(--bs-page-bottom)); }
-.home-hero__stage { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0,1.08fr) minmax(0,1fr); align-items: center; gap: clamp(1.5rem,4vw,4rem); width: min(calc(100% - 8rem),74rem); }
+.home-hero__stage { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0,1.12fr) minmax(0,.88fr); align-items: center; gap: clamp(1.5rem,5vw,5rem); width: min(calc(100% - 7rem),78rem); }
 .home-hero__content { min-width: 0; color: #fff4df; text-align: left; }
-.home-hero__eyebrow { display: flex; align-items: center; gap: .65rem; margin: 0 0 1rem; color: #f1deca; font-family: ui-monospace,monospace; font-size: .65rem; letter-spacing: .2em; }
-.home-hero__eyebrow > span { color: #ffe3a7; font-size: 1rem; }
-.home-hero__title { margin: 0 0 1rem -.04em; font-size: clamp(4.4rem,8vw,7rem); font-weight: 500; line-height: 1.05; letter-spacing: -.055em; }
-.home-hero__title-text { background: linear-gradient(110deg,#fff8e9 12%,#ffe3a7 43%,#f7c1cb 65%,#fff8e9 90%); background-size: 220% 100%; background-clip: text; -webkit-background-clip: text; color: transparent; -webkit-text-fill-color: transparent; filter: drop-shadow(0 3px 12px rgba(16,13,29,.3)); animation: hero-title-flow 24s ease-in-out infinite alternate; }
-.home-hero__manifesto { margin: 0; font-size: clamp(1.25rem,2.2vw,1.8rem); line-height: 1.65; letter-spacing: .04em; text-shadow: 0 2px 8px rgba(12,9,24,.3); }
-.home-hero__manifesto > span { display: block; color: #e9dce4; font-size: .7em; letter-spacing: .1em; }
-.home-hero__identity { display: flex; align-items: center; gap: .8rem; margin-top: 1.4rem; }
-.home-hero__avatar { position: relative; display: grid; place-items: center; flex: 0 0 auto; width: 2.6rem; height: 2.6rem; border: 1px solid #fff1dc; border-radius: 50%; background: #30263f; }
+.home-hero__eyebrow { display: flex; align-items: center; gap: .55rem; margin: 0 0 .85rem; color: #efe3ca; font-family: ui-monospace,monospace; font-size: .63rem; letter-spacing: .12em; }
+.home-hero__eyebrow > span { color: #e9d0a1; font-size: .85rem; }
+.home-hero__title { margin: 0 0 .7rem -.045em; font-size: clamp(4.5rem,8.4vw,7.3rem); font-weight: 500; line-height: 1; letter-spacing: -.065em; }
+.home-hero__title-text { color: #fff8e9; text-shadow: 0 4px 24px rgba(10,20,23,.4); }
+.home-hero__manifesto { margin: 0; font-size: clamp(1.18rem,2vw,1.55rem); line-height: 1.6; letter-spacing: .025em; text-shadow: 0 2px 10px rgba(12,22,25,.38); }
+.home-hero__manifesto > span { display: block; margin-top: .1rem; color: rgba(247,240,226,.82); font-size: .72em; letter-spacing: .045em; }
+.home-hero__identity { display: flex; align-items: center; gap: .8rem; margin-top: 1.05rem; }
+.home-hero__avatar { position: relative; display: grid; place-items: center; flex: 0 0 auto; width: 2.6rem; height: 2.6rem; border: 1px solid rgba(255,248,233,.72); border-radius: 50%; background: #304047; box-shadow: 0 0 0 3px rgba(255,248,233,.08); }
 .home-hero__avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
-.home-hero__avatar-orbit { position: absolute; inset: -.3rem; border: 1px dashed rgba(255,227,167,.65); border-radius: 50%; animation: hero-avatar-orbit 30s linear infinite; }
-.home-hero__role { margin: 0; color: #fff4df; font-size: .78rem; line-height: 1.8; }
-.home-hero__role small { display: block; color: #e1d2df; font-size: .63rem; letter-spacing: .06em; }
-.home-hero__hitokoto { display: flex; align-items: center; gap: .55rem; width: min(100%,29rem); min-height: 4.8rem; box-sizing: border-box; margin: 1.3rem 0 0; padding: .7rem .65rem .7rem 1rem; border: 1px solid rgba(255,241,220,.32); border-left: 2px solid #ffe3a7; border-radius: .2rem .8rem .8rem .2rem; background: rgba(26,22,40,.66); color: #fff4df; opacity: 0; transform: translateY(5px); transition: opacity var(--bs-dur-mid) ease, transform var(--bs-dur-mid) ease; }
+.home-hero__role { margin: 0; color: #fff8e9; font-size: .76rem; line-height: 1.75; }
+.home-hero__role small { display: block; color: rgba(247,240,226,.78); font-size: .62rem; letter-spacing: .025em; }
+.home-hero__hitokoto { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: start; gap: .55rem; width: min(100%,29rem); min-height: 3.75rem; box-sizing: border-box; margin: .95rem 0 0; padding: .35rem 0 .45rem; color: #fff8e9; opacity: 0; transform: translateY(5px); transition: opacity 320ms ease, transform 420ms cubic-bezier(.2,.72,.24,1); }
 .home-hero__hitokoto.is-ready { opacity: 1; transform: none; }
-.home-hero__hitokoto-text { flex: 1; min-width: 0; margin: 0; font-size: .82rem; line-height: 1.85; }
-.home-hero__hitokoto-from { margin-left: .4em; color: #e4d1dd; font-size: .88em; }
-.home-hero__hitokoto-refresh { display: grid; place-items: center; flex: 0 0 auto; width: 44px; height: 44px; padding: 0; border: 1px solid rgba(255,241,220,.4); border-radius: 50%; background: rgba(255,241,220,.08); color: #fff4df; font-size: 1.2rem; cursor: pointer; transition: background-color var(--bs-dur-quick) ease, transform var(--bs-dur-mid) var(--bs-ease-soft); }
+.home-hero__quote-mark { margin-top: -.12rem; color: #e6d3ad; font: 2.2rem/.8 Georgia,serif; opacity: .8; }
+.home-hero__quote-copy { display: grid; gap: .2rem; min-width: 0; }
+.home-hero__hitokoto-text { min-width: 0; margin: 0; font-size: .77rem; line-height: 1.75; text-wrap: pretty; }
+.home-hero__hitokoto-from { color: #e6d3ad; font-size: .62rem; letter-spacing: .025em; }
+.home-hero__hitokoto-refresh { display: grid; place-items: center; flex: 0 0 auto; width: 40px; height: 40px; margin-top: -.25rem; padding: 0; border: 1px solid rgba(255,248,233,.3); border-radius: 50%; background: rgba(20,34,38,.22); color: #fff8e9; font-size: 1.1rem; cursor: pointer; transition: background-color 240ms ease, transform 360ms cubic-bezier(.2,.8,.25,1); }
 .home-hero__hitokoto-refresh:hover:not(:disabled) { background: rgba(255,227,167,.2); transform: rotate(90deg); }
 .home-hero__hitokoto-refresh:disabled { cursor: default; }
 .home-hero__hitokoto-refresh.is-busy { opacity: .6; cursor: wait; }
-.home-hero__hitokoto-refresh.is-busy span { animation: hero-avatar-orbit 1s linear infinite; }
+.home-hero__hitokoto-refresh.is-busy span { animation: hero-refresh 700ms cubic-bezier(.2,.72,.24,1) infinite; }
 .home-hero__content :deep(.latest-letter) { width: min(100%,29rem); margin-top: 1.15rem; background: rgba(255,248,231,.95); color: #392d4f; --bs-ink: #392d4f; --bs-ink-body: #4b3d60; --bs-accent-ink: #9b536e; --bs-paper-strong: #fff8e7; --bs-tint-yellow: #f4e4ba; --bs-border-accent: #d3bda2; }
-.home-hero__scene-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .75rem; margin-top: 1.35rem; }
-.home-hero__scene-label { color: #eadbcf; font-size: .65rem; white-space: nowrap; }
+.home-hero__scene-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .65rem; margin-top: 1rem; }
+.home-hero__scene-label { color: #e9dec8; font-size: .65rem; white-space: nowrap; }
 .home-hero__scenes { display: inline-flex; gap: .3rem; }
-.home-hero__scene { display: inline-flex; align-items: center; justify-content: center; gap: .35rem; min-width: 3.6rem; min-height: 44px; box-sizing: border-box; padding: .35rem .55rem; border: 1px solid rgba(255,241,220,.3); border-radius: .2rem .5rem .2rem .2rem; background: rgba(26,22,40,.5); color: #ede0dd; font: inherit; font-size: .7rem; cursor: pointer; transition: border-color var(--bs-dur-quick) ease, background-color var(--bs-dur-quick) ease; }
+.home-hero__scene { display: inline-flex; align-items: center; justify-content: center; gap: .35rem; min-width: 3.6rem; min-height: 44px; box-sizing: border-box; padding: .35rem .6rem; border: 1px solid rgba(255,248,233,.27); border-radius: .2rem .55rem .25rem .4rem; background: rgba(19,34,38,.32); color: rgba(255,248,233,.84); font: inherit; font-size: .68rem; cursor: pointer; transition: border-color 240ms ease, background-color 240ms ease, color 240ms ease, transform 360ms cubic-bezier(.2,.8,.25,1); }
 .home-hero__scene i { width: .3rem; height: .3rem; border: 1px solid currentColor; border-radius: 50%; }
-.home-hero__scene[aria-pressed='true'] { border-color: #ffe3a7; background: rgba(255,227,167,.15); color: #ffe3a7; }
+.home-hero__scene[aria-pressed='true'] { border-color: rgba(241,223,184,.8); background: rgba(241,223,184,.13); color: #fff4dc; }
 .home-hero__scene[aria-pressed='true'] i { background: currentColor; }
-.home-hero__scene:hover:not(:disabled) { border-color: #fff4df; background: rgba(255,241,220,.16); }
+.home-hero__scene:hover:not(:disabled) { border-color: #fff4df; background: rgba(255,241,220,.12); transform: translateY(-2px); }
 .home-hero__scene:disabled { cursor: default; }
 .home-hero__resume { display: inline-flex; align-items: center; justify-content: center; gap: .3rem; min-height: 44px; padding: .3rem .4rem; border: 0; background: transparent; color: #f1deca; font: inherit; font-size: .7rem; cursor: pointer; }
 .home-hero__resume span { text-decoration: underline; text-underline-offset: .25em; }
 .home-hero__content :is(button):focus-visible { outline: 3px solid #ffe3a7; outline-offset: 4px; }
-.home-hero__stage > :deep(.sky-portal) { transform: translate3d(var(--scene-x),var(--scene-y),0); transition: transform 500ms var(--bs-ease-glide); }
+.home-hero__stage > :deep(.sky-portal) { transform: translate3d(var(--scene-x),var(--scene-y),0); transition: transform 620ms cubic-bezier(.2,.72,.24,1); }
 .home-hero__scroll { position: absolute; bottom: 1.4rem; left: 50%; z-index: 2; display: inline-flex; align-items: center; justify-content: center; gap: .8rem; min-height: 44px; padding: .4rem .8rem .4rem 1rem; border: 1px solid rgba(255,241,220,.58); border-radius: 999px; background: rgba(32,26,45,.86); color: #fff4df; font: inherit; cursor: pointer; transform: translateX(-50%); transition: background-color var(--bs-dur-quick) ease; }
 .home-hero__scroll:hover { background: rgba(62,43,62,.96); }
 .home-hero__scroll:focus-visible { outline: 3px solid #ffe3a7; outline-offset: 4px; }
 .home-hero__scroll-label { font-size: .7rem; letter-spacing: .08em; }
 .home-hero__scroll > span:last-child { display: inline-block; animation: hero-arrow-bounce 2.5s ease-in-out infinite; }
-.home-hero:not(.is-running) :is(.home-hero__bg-tint,.home-hero__title-text,.home-hero__avatar-orbit,.home-hero__scroll > span:last-child) { animation-play-state: paused; }
-@keyframes hero-tint-drift { 0%,100% { opacity: .6; } 50% { opacity: 1; } }
-@keyframes hero-title-flow { from { background-position: 0% 50%; } to { background-position: 100% 50%; } }
-@keyframes hero-avatar-orbit { to { transform: rotate(360deg); } }
+@keyframes hero-camera-push { from { transform: scale(1.035) translate3d(0,0,0); } to { transform: scale(1.105) translate3d(-.65%, -.35%, 0); } }
+@keyframes hero-light-leak { 0%, 62% { opacity: 0; transform: translate3d(-18%,0,0) rotate(-8deg); } 68% { opacity: .75; } 82%, 100% { opacity: 0; transform: translate3d(18%,0,0) rotate(-8deg); } }
+@keyframes hero-refresh { to { transform: rotate(360deg); } }
 @keyframes hero-arrow-bounce { 0%,100% { transform: translateY(-2px); } 50% { transform: translateY(3px); } }
+.home-hero:not(.is-running) :is(.home-hero__bg-frame,.home-hero__light-leak,.home-hero__scroll > span:last-child) { animation-play-state: paused; }
 @media (max-width: 1100px) and (min-width: 901px) {
   .home-hero__stage { gap: 1rem; width: calc(100% - 5rem); }
   .home-hero__title { font-size: 7.8vw; }
 }
 @media (max-width: 900px) {
-  .home-hero { height: auto; min-height: 100svh; padding: 6.7rem 0 6.2rem; }
+  .home-hero { height: auto; min-height: 100svh; padding: 6.1rem 0 5.2rem; }
   .home-hero::after { inset-inline: 1rem; }
   .home-hero__stage { grid-template-columns: minmax(0,1fr); gap: 1.4rem; width: min(calc(100% - 3rem),36rem); }
   .home-hero__title { margin-bottom: .65rem; font-size: clamp(3rem,15vw,5.4rem); }
@@ -414,7 +410,7 @@ onBeforeUnmount(() => {
   .home-hero__hitokoto { width: 100%; margin-top: 1rem; }
   .home-hero__content :deep(.latest-letter) { width: 100%; margin-top: 1rem; }
   .home-hero__scene-bar { margin-top: .9rem; }
-  .home-hero__veil { background: linear-gradient(90deg,rgba(21,22,37,.76),rgba(28,25,43,.48)), linear-gradient(180deg,rgba(26,23,41,.12),transparent 40%,rgba(26,23,41,.3)); }
+  .home-hero__veil { background: linear-gradient(90deg,rgba(14,26,31,.64),rgba(19,31,34,.34) 56%,rgba(14,26,31,.16)), linear-gradient(180deg,rgba(14,26,31,.13),transparent 42%,rgba(14,26,31,.22)); }
   .home-hero__stage > :deep(.sky-portal) { transform: none; }
 }
 @media (max-width: 400px) {
@@ -428,12 +424,14 @@ onBeforeUnmount(() => {
 }
 @media (prefers-reduced-motion: reduce) {
   .home-hero__bg-layer { transition: none; transform: none; }
-  .home-hero__bg-tint, .home-hero__title-text, .home-hero__avatar-orbit, .home-hero__hitokoto-refresh span, .home-hero__scroll > span { animation: none; }
+  .home-hero__bg-frame, .home-hero__light-leak, .home-hero__hitokoto-refresh span, .home-hero__scroll > span { animation: none; }
+  .home-hero__bg-frame { transform: none; }
   .home-hero__hitokoto, .home-hero__hitokoto-refresh { transition: none; transform: none; }
   .home-hero__hitokoto-refresh:hover:not(:disabled), .home-hero__stage > :deep(.sky-portal) { transform: none; }
 }
 html.bs-reduced-motion .home-hero__bg-layer { transition: none; transform: none; }
-html.bs-reduced-motion :is(.home-hero__bg-tint,.home-hero__title-text,.home-hero__avatar-orbit,.home-hero__hitokoto-refresh span,.home-hero__scroll > span) { animation: none; }
+html.bs-reduced-motion :is(.home-hero__bg-frame,.home-hero__light-leak,.home-hero__hitokoto-refresh span,.home-hero__scroll > span) { animation: none; }
+html.bs-reduced-motion .home-hero__bg-frame { transform: none; }
 html.bs-reduced-motion :is(.home-hero__hitokoto,.home-hero__hitokoto-refresh),
 html.bs-reduced-motion .home-hero__hitokoto-refresh:hover:not(:disabled),
 html.bs-reduced-motion .home-hero__stage > :deep(.sky-portal) { transition: none; transform: none; }

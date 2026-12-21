@@ -19,22 +19,22 @@ test('touch visitors can choose a scene and download side artwork only on demand
   const paths = new Set<string>();
   page.on('request', (request) => {
     const path = new URL(request.url()).pathname;
-    if (/^\/bg[123]\.webp$/.test(path)) paths.add(path);
+  if (/^\/(?:bg[123]\.webp|home_bg\.webp)$/.test(path)) paths.add(path);
   });
   await page.goto('/');
   const snow = page.getByRole('button', { name: '风景：飞雪' });
   await expect(snow).toBeEnabled();
-  expect([...paths]).toEqual(['/bg1.webp']);
+  expect([...paths]).toEqual(['/home_bg.webp']);
   await snow.click();
   await expect(snow).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.home-hero__bg-layer--3')).toHaveCSS('opacity', '1');
-  await expect(page.locator('.home-hero__bg-layer--3')).toHaveCSS('background-image', /bg3\.webp/);
+  await expect(page.locator('.home-hero__bg-layer--3 .home-hero__bg-frame')).toHaveCSS('background-image', /bg3\.webp/);
   expect(paths.has('/bg2.webp')).toBe(false);
-  await page.getByRole('button', { name: '风景：同途' }).click();
+  await page.getByRole('button', { name: '风景：海边站台' }).click();
   await expect(page.locator('.home-hero__bg-layer--3')).toHaveCSS('opacity', '0');
   // The previous scene stays painted while fading, instead of disappearing
   // as soon as a touch visitor chooses the next scene.
-  await expect(page.locator('.home-hero__bg-layer--3')).toHaveCSS('background-image', /bg3\.webp/);
+  await expect(page.locator('.home-hero__bg-layer--3 .home-hero__bg-frame')).toHaveCSS('background-image', /bg3\.webp/);
 });
 
 test('narrow and short scenes preserve all content and large control targets', async ({ page }) => {
@@ -82,20 +82,20 @@ test.describe('desktop observation', () => {
 
   test('orbit animation rests offscreen and follows the live ambient preference', async ({ page }) => {
     await page.goto('/');
-    const ring = page.locator('.sky-portal__rotor');
-    await expect(ring).toHaveCSS('animation-play-state', 'running');
+    const routeInk = page.locator('.sky-portal__route-ink');
+    await expect(routeInk).toHaveCSS('animation-play-state', 'running');
     await page.getByRole('navigation', { name: '主导航', exact: true }).getByRole('button', { name: '暂停环境动效', exact: true }).click();
-    await expect(ring).toHaveCSS('animation-play-state', 'paused');
+    await expect(routeInk).toHaveCSS('animation-play-state', 'paused');
     await page.getByRole('navigation', { name: '主导航', exact: true }).getByRole('button', { name: '暂停环境动效', exact: true }).click();
-    await expect(ring).toHaveCSS('animation-play-state', 'running');
+    await expect(routeInk).toHaveCSS('animation-play-state', 'running');
     await page.locator('.home__latest').scrollIntoViewIfNeeded();
-    await expect(ring).toHaveCSS('animation-play-state', 'paused');
+    await expect(routeInk).toHaveCSS('animation-play-state', 'paused');
     await page.evaluate(() => window.scrollTo(0, 0));
-    await expect(ring).toHaveCSS('animation-play-state', 'running');
+    await expect(routeInk).toHaveCSS('animation-play-state', 'running');
     await page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, value: true }); document.dispatchEvent(new Event('visibilitychange')); });
-    await expect(ring).toHaveCSS('animation-play-state', 'paused');
+    await expect(routeInk).toHaveCSS('animation-play-state', 'paused');
     await page.evaluate(() => { delete (document as unknown as { hidden?: boolean }).hidden; document.dispatchEvent(new Event('visibilitychange')); });
-    await expect(ring).toHaveCSS('animation-play-state', 'running');
+    await expect(routeInk).toHaveCSS('animation-play-state', 'running');
   });
 
   for (const preference of ['system', 'saved'] as const) {
@@ -108,7 +108,7 @@ test.describe('desktop observation', () => {
       await snow.click();
       await expect(page.locator('.home-hero__bg-layer--3')).toHaveCSS('opacity', '1');
       await expect(page.locator('.home-hero__bg-layer--3')).toHaveCSS('transform', 'none');
-      await expect(page.locator('.sky-portal__rotor')).toHaveCSS('animation-name', 'none');
+      await expect(page.locator('.sky-portal__route-ink')).toHaveCSS('animation-name', 'none');
       const link = page.getByRole('navigation', { name: '首页快捷入口' }).getByRole('link', { name: /最近文章/ });
       // A scene was clicked with the mouse. Switch back to real keyboard
       // modality before checking the browser's :focus-visible treatment.
