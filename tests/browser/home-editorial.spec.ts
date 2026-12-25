@@ -128,6 +128,7 @@ test('the desk note switches between current work, the latest post and the next 
   await expect(recent).toHaveAttribute('aria-pressed', 'true');
   await expect(now).toHaveAttribute('aria-pressed', 'false');
   await expect(status).toContainText(stories[0]!.articleTitle);
+  await expect(status).toContainText(stories[0]!.summary!);
   await expect(note.getByRole('link', { name: /打开最近一篇/ })).toHaveAttribute('href', '/article/first-note');
 
   await next.click();

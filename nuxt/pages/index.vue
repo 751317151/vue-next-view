@@ -57,21 +57,17 @@ const observatoryModes = computed(() => [
     id: 'now' as const,
     label: '正在做',
     title: '把博客迁到 Nuxt 4',
-    meta: '路由 · 首屏 · 可访问性',
-    description: '先把旧页面搬稳，再给每个入口补上清楚的反馈。现在正在收拾导航、焦点和移动端细节。',
-    value: '进行中',
-    mark: '01',
+    description: '这次先搬首页。海边站台那张图我舍不得换，就把它留在了正中间。往两边拨一拨，还能看到另外两幅画。',
+    image: '/home_bg.webp',
     to: '/now',
     action: '查看最近进度',
   },
   {
     id: 'recent' as const,
     label: '最近写',
-    title: latest.value[0]?.articleTitle || '给未来的自己留一页',
-    meta: [latest.value[0]?.category || '随笔', latest.value[0]?.readingMinutes ? `约 ${latest.value[0].readingMinutes} 分钟` : '慢慢读'].join(' · '),
-    description: '最近一篇文章先放在这里。读完以后，可以顺手把喜欢的段落夹进书桌。',
-    value: latest.value.length ? `${latest.value.length} 篇` : '暂无',
-    mark: '02',
+    title: latest.value[0]?.articleTitle || '还没有新文章',
+    description: latest.value[0]?.summary?.trim() || latest.value[0]?.excerpt || '',
+    image: '/bg2.webp',
     to: latest.value[0] ? `/article/${latest.value[0].slug}` : '/archive',
     action: latest.value[0] ? '打开最近一篇' : '去看归档',
   },
@@ -79,15 +75,24 @@ const observatoryModes = computed(() => [
     id: 'next' as const,
     label: '下一步',
     title: '给首页再留一点空位',
-    meta: '短记 · 书桌 · 小实验',
-    description: '继续补一些真实的制作痕迹：正在读什么、哪里卡住了，以及下一次想试的交互。',
-    value: '排队中',
-    mark: '03',
+    description: '想从书桌的摘录里挑一句，偶尔放在首页。哪天没挑到合适的，就让那片海多露出来一点。',
+    image: '/bg3.webp',
     to: '/desk',
     action: '去我的书桌',
   },
 ]);
 const currentObservatory = computed(() => observatoryModes.value.find((mode) => mode.id === observatoryMode.value) || observatoryModes.value[0]!);
+const deskImage = ref(currentObservatory.value.image);
+watch(() => currentObservatory.value.image, async (src) => {
+  const image = new Image();
+  image.src = src;
+  try {
+    await image.decode();
+    if (currentObservatory.value.image === src) deskImage.value = src;
+  } catch {
+    return;
+  }
+});
 
 /**
  * 「接着读」只在客户端出现：localStorage 里没有记录时整块不渲染，
@@ -122,15 +127,14 @@ onMounted(() => { hydrateReadingTrail(); filtersReady.value = true; });
       </dl>
 
       <section class="home__observatory" aria-labelledby="home-observatory-title" data-home-reveal>
-        <div class="home__observatory-note" aria-hidden="true">
-          <span class="home__observatory-note-paper home__observatory-note-paper--back"></span>
-          <span class="home__observatory-note-paper home__observatory-note-paper--front"><b>{{ currentObservatory.id === 'recent' ? 'LAST' : currentObservatory.id === 'next' ? 'NEXT' : 'NOW' }}</b><strong>{{ currentObservatory.mark }}</strong><i>✦</i></span>
+        <div class="home__observatory-frame" aria-hidden="true">
+          <Transition name="desk">
+            <img :key="deskImage" :src="deskImage" alt="" decoding="async" />
+          </Transition>
         </div>
         <div class="home__observatory-copy">
-          <p class="home__eyebrow">BLACKSTAR DESK · THIS WEEK</p>
           <h2 id="home-observatory-title">这周在桌上</h2>
-          <p>{{ currentObservatory.description }}</p>
-          <div class="home__observatory-tabs" role="group" aria-label="查看桌上的不同记录">
+          <div v-if="filtersReady" class="home__observatory-tabs" role="group" aria-label="查看桌上的不同记录">
             <button
               v-for="mode in observatoryModes"
               :key="mode.id"
@@ -141,18 +145,13 @@ onMounted(() => { hydrateReadingTrail(); filtersReady.value = true; });
           </div>
           <div :id="`observatory-panel-${currentObservatory.id}`" class="home__observatory-detail" role="status" aria-live="polite">
             <strong>{{ currentObservatory.title }}</strong>
-            <small>{{ currentObservatory.meta }}</small>
+            <p v-if="currentObservatory.description">{{ currentObservatory.description }}</p>
           </div>
           <div class="home__observatory-actions">
             <NuxtLink :to="currentObservatory.to">{{ currentObservatory.action }} <span aria-hidden="true">↗</span></NuxtLink>
-            <NuxtLink to="/archive">按日期翻文章 <span aria-hidden="true">✦</span></NuxtLink>
+            <NuxtLink to="/archive">按日期翻文章</NuxtLink>
           </div>
         </div>
-        <aside class="home__observatory-ledger" aria-label="当前记录摘要">
-          <span>{{ currentObservatory.mark }}</span>
-          <strong>{{ currentObservatory.value }}</strong>
-          <small>{{ currentObservatory.label }}</small>
-        </aside>
       </section>
 
       <ClientOnly>
@@ -234,35 +233,22 @@ onMounted(() => { hydrateReadingTrail(); filtersReady.value = true; });
 .home__stats > div { padding: .8rem .5rem; border: 1px solid var(--bs-border); border-radius: 1.1rem; background: var(--bs-surface); text-align: center; }
 .home__stats dt { color: var(--bs-ink-muted); font-size: .78rem; }
 .home__stats dd { margin: .15rem 0 0; color: var(--bs-ink); font-size: 1.25rem; font-weight: 700; }
-.home__observatory { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 1rem; align-items: center; margin: 0 0 2.6rem; padding: 1.15rem 1.25rem; overflow: hidden; border: 1px solid var(--bs-border); border-radius: 1.4rem 1rem 1.6rem 1rem; background: linear-gradient(90deg, transparent 0 2.4rem, rgba(255,143,179,.13) 2.4rem 2.46rem, transparent 2.46rem), repeating-linear-gradient(0deg, transparent 0 30px, rgba(57,45,79,.045) 30px 31px), var(--bs-paper-strong); box-shadow: var(--bs-shadow-soft); }
-.home__observatory::after { position: absolute; top: 0; right: 0; width: 1.4rem; height: 1.4rem; background: linear-gradient(225deg, var(--bs-page-bottom) 0 48%, var(--bs-border-accent) 49% 52%, var(--bs-tint-yellow) 53%); content: ''; pointer-events: none; }
-.home__observatory-note { position: relative; display: grid; place-items: center; width: 5.2rem; height: 5.2rem; }
-.home__observatory-note-paper { position: absolute; display: grid; place-items: center; width: 3.65rem; height: 4.6rem; border: 1px solid var(--bs-ink-line); border-radius: .35rem .8rem .35rem .35rem; background: var(--bs-paper-strong); box-shadow: 2px 3px 0 var(--bs-ink-line); }
-.home__observatory-note-paper--back { transform: translate(-.45rem, .35rem) rotate(-9deg); opacity: .6; }
-.home__observatory-note-paper--front { gap: .18rem; transform: rotate(5deg); transition: transform var(--bs-dur-mid) var(--bs-ease-pop); }
-.home__observatory:hover .home__observatory-note-paper--front { transform: translateY(-3px) rotate(-2deg); }
-.home__observatory-note-paper--front b { color: var(--bs-accent-ink); font: .5rem ui-monospace, monospace; letter-spacing: .12em; }
-.home__observatory-note-paper--front strong { color: var(--bs-ink); font-size: 1.45rem; line-height: 1; }
-.home__observatory-note-paper--front i { color: var(--bs-pink); font-size: .8rem; font-style: normal; }
-.home__observatory-copy { position: relative; z-index: 1; min-width: 0; }
+.home__observatory { display: grid; grid-template-columns: 45% minmax(0, 1fr); gap: clamp(1rem, 4vw, 3rem); margin-bottom: 2.6rem; }
+.home__observatory-frame { position: relative; overflow: hidden; border-radius: .6rem; background: var(--bs-surface-soft); }
+.home__observatory-frame img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.home__observatory-copy { min-width: 0; padding-block: .65rem; overflow-wrap: anywhere; }
 .home__eyebrow { margin: 0 0 .35rem; color: var(--bs-accent-ink); font-size: .62rem; letter-spacing: .14em; }
 .home__observatory h2 { margin: 0; color: var(--bs-ink); font-size: clamp(1.15rem, 2.8vw, 1.55rem); line-height: 1.45; }
-.home__observatory-copy > p:not(.home__eyebrow) { margin: .4rem 0 0; color: var(--bs-ink-soft); font-size: .82rem; line-height: 1.75; }
 .home__observatory-tabs { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .7rem; }
 .home__observatory-tabs button { min-height: 44px; padding: .3rem .65rem; border: 1px dashed var(--bs-border-accent); border-radius: .45rem .75rem .45rem .6rem; background: transparent; color: var(--bs-ink-soft); font: inherit; font-size: .72rem; cursor: pointer; transition: transform var(--bs-dur-quick) var(--bs-ease-pop), background var(--bs-dur-quick) ease, color var(--bs-dur-quick) ease; }
 .home__observatory-tabs button:hover { background: var(--bs-tint-yellow); transform: translateY(-2px) rotate(-1deg); }
 .home__observatory-tabs button[aria-pressed="true"] { border-style: solid; border-color: var(--bs-ink-line); background: var(--bs-yellow); color: var(--bs-ink-on-accent); box-shadow: 2px 2px 0 var(--bs-ink-line); }
 .home__observatory-tabs button:focus-visible { outline: 3px solid var(--bs-link-strong); outline-offset: 3px; }
-.home__observatory-detail { display: grid; gap: .12rem; margin-top: .6rem; padding: .55rem .65rem; border-left: 2px solid var(--bs-pink); background: var(--bs-surface-soft); }
-.home__observatory-detail strong { overflow: hidden; color: var(--bs-ink); font-size: .84rem; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
-.home__observatory-detail small { color: var(--bs-ink-muted); font-size: .65rem; }
+.home__observatory-detail { margin-top: 1rem; color: var(--bs-ink); line-height: 1.6; }
+.home__observatory-detail p { margin: .45rem 0 0; color: var(--bs-ink-body); font-size: .92rem; line-height: 1.85; }
 .home__observatory-actions { display: flex; flex-wrap: wrap; gap: .55rem; margin-top: .7rem; }
 .home__observatory-actions a { display: inline-flex; align-items: center; gap: .3rem; min-height: 44px; padding: .3rem .7rem; border: 1px dashed var(--bs-border-accent); border-radius: 999px; color: var(--bs-ink-body); font-size: .74rem; text-decoration: none; transition: transform var(--bs-dur-quick) var(--bs-ease-pop), background var(--bs-dur-quick) ease; }
 .home__observatory-actions a:hover { background: var(--bs-tint-yellow); transform: translateY(-2px) rotate(-1deg); }
-.home__observatory-ledger { position: relative; z-index: 1; display: grid; gap: .28rem; min-width: 4.8rem; margin: 0; padding: .45rem 0 .45rem .55rem; border-left: 1px solid var(--bs-border-accent); }
-.home__observatory-ledger > span { display: block; color: var(--bs-ink-faint); font-size: .58rem; font-variant-numeric: tabular-nums; }
-.home__observatory-ledger > strong { display: block; color: var(--bs-ink); font-size: 1rem; }
-.home__observatory-ledger > small { display: block; color: var(--bs-ink-muted); font-size: .62rem; }
 
 /* 接着读：一张横放的旧书签，压在统计和最新文章之间。 */
 .home__continue { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .85rem; align-items: center; margin: 0 0 2.6rem; padding: .9rem 1.1rem; overflow: hidden; border: 1.5px dashed rgba(255, 143, 179, .5); border-radius: 1.2rem; background: linear-gradient(135deg, rgba(255, 228, 138, .26), rgba(185, 167, 255, .16)); color: var(--bs-ink-body); text-decoration: none; transition: transform var(--bs-dur-base) var(--bs-ease-pop), box-shadow var(--bs-dur-base) ease, border-color var(--bs-dur-base) ease; }
@@ -316,12 +302,21 @@ onMounted(() => { hydrateReadingTrail(); filtersReady.value = true; });
 .home__path span { color: var(--bs-ink-muted); font-size: .8rem; }
 .home__path:hover { background: rgba(255,228,138,.3); transform: translateY(-3px); }
 @media (max-width: 700px) { .home__grid { grid-template-columns: 1fr; } .home__stats { grid-template-columns: repeat(2, 1fr); } }
-@media (max-width: 560px) { .home__observatory { grid-template-columns: auto minmax(0, 1fr); align-items: start; padding: 1rem; } .home__observatory-note { width: 4.2rem; height: 4.2rem; } .home__observatory-note-paper { width: 3rem; height: 4rem; } .home__observatory-ledger { grid-column: 1 / -1; grid-template-columns: repeat(3, 1fr); min-width: 0; padding: .65rem 0 0; border-top: 1px dashed var(--bs-border-accent); border-left: 0; } }
-@media (prefers-reduced-motion: reduce) { .home__observatory-actions a, .home__observatory-tabs button, .home__observatory-note-paper--front { transition: none; } .home__observatory-actions a:hover, .home__observatory-tabs button:hover, .home__observatory:hover .home__observatory-note-paper--front { transform: none; } }
-html.bs-reduced-motion .home__observatory-actions a { transition: none; }
-html.bs-reduced-motion .home__observatory-actions a:hover { transform: none; }
-html.bs-reduced-motion :is(.home__observatory-tabs button, .home__observatory-note-paper--front) { transition: none; }
-html.bs-reduced-motion :is(.home__observatory-tabs button:hover, .home__observatory:hover .home__observatory-note-paper--front) { transform: none; }
+@media (max-width: 680px) {
+  .home__observatory { grid-template-columns: minmax(0, 1fr); gap: .5rem; }
+  .home__observatory-frame { aspect-ratio: 2 / 1; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.bs-reduced-motion, .bs-motion-paused) .desk-enter-active { z-index: 1; transition: opacity .42s ease, transform .8s cubic-bezier(.2,.7,.2,1); }
+  html:not(.bs-reduced-motion, .bs-motion-paused) .desk-enter-from { opacity: 0; transform: scale(1.055); }
+  html:not(.bs-reduced-motion, .bs-motion-paused) .desk-leave-active { transition: opacity .42s ease; }
+  html:not(.bs-reduced-motion, .bs-motion-paused) .desk-leave-to { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .home__observatory-actions a, .home__observatory-tabs button { transition: none; }
+  .home__observatory-actions a:hover, .home__observatory-tabs button:hover { transform: none; }
+}
+html.bs-reduced-motion :is(.home__observatory-actions a, .home__observatory-tabs button) { transition: none; transform: none; }
 @media (prefers-reduced-motion: reduce) { .home__story-filters button { transition: none; } .home__story-filters button:hover:not(:disabled) { transform: none; } }
 html.bs-reduced-motion .home__story-filters button { transition: none; }
 html.bs-reduced-motion .home__story-filters button:hover:not(:disabled) { transform: none; }
