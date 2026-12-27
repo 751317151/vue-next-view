@@ -1,4 +1,5 @@
 import type { ArticleRevision } from '../../src/utils/article-revisions';
+import type { PublicGlintRecord } from '../../server/utils/glint-records';
 export type { PublicArticleListItem } from '../../src/types/article';
 
 export interface PublicArticle {
@@ -43,16 +44,7 @@ export interface PublicTag {
 export type { PublicSearchResult } from '../../src/types/search';
 
 /** 微光：比文章更轻的日常记录，必须能一眼读完。 */
-export interface PublicGlint {
-  id: number;
-  slug: string;
-  title: string;
-  body: string;
-  summary: string;
-  text: string;
-  html: string;
-  date: string;
-  emoji: string;
+export interface PublicGlint extends PublicGlintRecord {
   /** API 生成的唯一详情页地址。 */
   path?: string;
 }

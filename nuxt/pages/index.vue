@@ -1,30 +1,32 @@
 <script setup lang="ts">
 import { siteConfig } from '../../src/config/site';
 import { canResumeReading, readingPercent } from '../../src/utils/reading-progress';
-import type { PublicArticleListItem, PublicCategory, PublicGlint, PublicTag } from '../types/public';
+import type { PublicArticleListItem, PublicCategory, PublicGlint } from '../types/public';
 usePageSeo({
   path: '/',
   title: siteConfig.name,
   description: siteConfig.description,
 });
 
-// The wide coast illustration is the resting frame; side scenes remain on demand.
-useHead({
-  link: [
-    { rel: 'preload', as: 'image', href: '/home_bg.webp', fetchpriority: 'high', type: 'image/webp' },
-  ],
-});
+// The theme boot script in the head resolves the saved choice before the body.
+// A CSS media hint alone would fetch both illustrations for an OS override.
+if (import.meta.server) {
+  useHead({ script: [{
+    key: 'coast-preload', tagPosition: 'bodyOpen',
+    innerHTML: `(function(){var l=document.createElement('link');l.rel='preload';l.as='image';l.fetchPriority='high';l.href=document.documentElement.classList.contains('bs-dark')?'/dark_mode.webp':'/home_bg.webp';document.head.appendChild(l)})();`,
+  }] });
+}
 // 首页的 100svh 大图会盖住 body 的固定渐变，切到纯色底能省掉一层全屏合成。
 useHead({ bodyAttrs: { class: 'bs-home' } });
 
-const [{ data: articles }, { data: categories }, { data: tags }, { data: glints }] = await Promise.all([
+const [{ data: articles }, { data: categories }, { data: glints }] = await Promise.all([
   useAsyncData<PublicArticleListItem[]>('public-articles', () => $fetch<PublicArticleListItem[]>('/api/articles')),
   useAsyncData<PublicCategory[]>('public-categories', () => $fetch<PublicCategory[]>('/api/categories')),
-  useAsyncData<PublicTag[]>('public-tags', () => $fetch<PublicTag[]>('/api/tags')),
   useAsyncData<PublicGlint[]>('public-glints', () => $fetch<PublicGlint[]>('/api/glints')),
 ]);
 
 const latest = computed(() => (articles.value || []).slice(0, 6));
+const notes = computed(() => glints.value?.slice(0, 3) || []);
 const selectedCategory = ref('');
 const filtersReady = ref(false);
 const homeEl = ref<HTMLElement | null>(null);
@@ -49,51 +51,6 @@ const visibleLatest = computed(() => selectedCategory.value
 watch(latestCategories, (next) => {
   if (!next.some((category) => category.name === selectedCategory.value)) selectedCategory.value = '';
 });
-// All collection views use the same non-whitespace count supplied by the API.
-const totalWords = computed(() => (articles.value || []).reduce((sum, article) => sum + article.wordCount, 0));
-const observatoryMode = ref<'now' | 'recent' | 'next'>('now');
-const observatoryModes = computed(() => [
-  {
-    id: 'now' as const,
-    label: '正在做',
-    title: '把博客迁到 Nuxt 4',
-    description: '这次先搬首页。海边站台那张图我舍不得换，就把它留在了正中间。往两边拨一拨，还能看到另外两幅画。',
-    image: '/home_bg.webp',
-    to: '/now',
-    action: '查看最近进度',
-  },
-  {
-    id: 'recent' as const,
-    label: '最近写',
-    title: latest.value[0]?.articleTitle || '还没有新文章',
-    description: latest.value[0]?.summary?.trim() || latest.value[0]?.excerpt || '',
-    image: '/bg2.webp',
-    to: latest.value[0] ? `/article/${latest.value[0].slug}` : '/archive',
-    action: latest.value[0] ? '打开最近一篇' : '去看归档',
-  },
-  {
-    id: 'next' as const,
-    label: '下一步',
-    title: '给首页再留一点空位',
-    description: '想从书桌的摘录里挑一句，偶尔放在首页。哪天没挑到合适的，就让那片海多露出来一点。',
-    image: '/bg3.webp',
-    to: '/desk',
-    action: '去我的书桌',
-  },
-]);
-const currentObservatory = computed(() => observatoryModes.value.find((mode) => mode.id === observatoryMode.value) || observatoryModes.value[0]!);
-const deskImage = ref(currentObservatory.value.image);
-watch(() => currentObservatory.value.image, async (src) => {
-  const image = new Image();
-  image.src = src;
-  try {
-    await image.decode();
-    if (currentObservatory.value.image === src) deskImage.value = src;
-  } catch {
-    return;
-  }
-});
-
 /**
  * 「接着读」只在客户端出现：localStorage 里没有记录时整块不渲染，
  * SSR 和首次水合都不会多出一块占位，首页不会跳。
@@ -118,206 +75,175 @@ onMounted(() => { hydrateReadingTrail(); filtersReady.value = true; });
   <div ref="homeEl" class="home-page">
     <HomeHero :latest-article="latest[0]" :glints="glints?.slice(0, 5) || []" />
 
-    <div id="home-body" class="home">
-      <dl class="home__stats" data-home-reveal>
-        <div><dt>文章</dt><dd>{{ articles?.length ?? 0 }}</dd></div>
-        <div><dt>分类</dt><dd>{{ categories?.length ?? 0 }}</dd></div>
-        <div><dt>标签</dt><dd>{{ tags?.length ?? 0 }}</dd></div>
-        <div><dt>写下</dt><dd>{{ Math.round(totalWords / 1000) }}k 字</dd></div>
-      </dl>
-
-      <section class="home__observatory" aria-labelledby="home-observatory-title" data-home-reveal>
-        <div class="home__observatory-frame" aria-hidden="true">
-          <Transition name="desk">
-            <img :key="deskImage" :src="deskImage" alt="" decoding="async" />
-          </Transition>
-        </div>
-        <div class="home__observatory-copy">
-          <h2 id="home-observatory-title">这周在桌上</h2>
-          <div v-if="filtersReady" class="home__observatory-tabs" role="group" aria-label="查看桌上的不同记录">
-            <button
-              v-for="mode in observatoryModes"
-              :key="mode.id"
-              type="button"
-              :aria-pressed="observatoryMode === mode.id"
-              @click="observatoryMode = mode.id"
-            >{{ mode.label }}</button>
-          </div>
-          <div :id="`observatory-panel-${currentObservatory.id}`" class="home__observatory-detail" role="status" aria-live="polite">
-            <strong>{{ currentObservatory.title }}</strong>
-            <p v-if="currentObservatory.description">{{ currentObservatory.description }}</p>
-          </div>
-          <div class="home__observatory-actions">
-            <NuxtLink :to="currentObservatory.to">{{ currentObservatory.action }} <span aria-hidden="true">↗</span></NuxtLink>
-            <NuxtLink to="/archive">按日期翻文章</NuxtLink>
-          </div>
-        </div>
-      </section>
-
+    <div id="home-body" class="home" tabindex="-1">
       <ClientOnly>
         <NuxtLink v-if="nextRead" :to="`/article/${nextRead.slug}`" class="home__continue">
-          <span class="home__continue-art" aria-hidden="true">{{ nextRead.emoji }}</span>
-          <span class="home__continue-copy">
-            <small>接着读 · 上次停在这里</small>
-            <strong>{{ nextRead.title }}</strong>
-            <span class="home__continue-track" aria-hidden="true">
-              <span :style="{ width: `${nextRead.percent}%` }"></span>
-            </span>
-            <em>
-              读到 {{ nextRead.percent }}%
-              <template v-if="nextRead.headingText"> ·「{{ nextRead.headingText }}」</template>
-            </em>
-          </span>
-          <span class="home__continue-arrow" aria-hidden="true">→</span>
+          <span>接着读</span>
+          <strong>{{ nextRead.title }}</strong>
+          <span v-if="nextRead.headingText" class="home__continue-heading">{{ nextRead.headingText }}</span>
+          <span class="home__percent">已读 {{ nextRead.percent }}%</span>
         </NuxtLink>
       </ClientOnly>
 
-      <!-- 微光：短记录比长文更适合日常更新，也让首页永远有新东西可读。 -->
-      <section v-if="glints?.length" class="home__glints" aria-labelledby="home-glints-title" data-home-reveal>
-        <div class="home__section-head">
-          <h2 id="home-glints-title">微光</h2>
-          <NuxtLink to="/glints">全部微光 →</NuxtLink>
-        </div>
-        <GlintStrip :glints="glints" :limit="3" />
-      </section>
-
-      <section class="home__latest" aria-labelledby="latest-articles-title">
-        <div class="home__section-head">
-          <div class="home__latest-title">
-            <p class="home__eyebrow">FIELD NOTES / 观测手记</p>
-            <h2 id="latest-articles-title">最近写下的故事</h2>
+      <div class="home__chapters">
+        <section class="home__latest" aria-labelledby="latest-articles-title">
+          <div class="home__section-head">
+            <h2 id="latest-articles-title" data-home-reveal>
+              <svg aria-hidden="true" viewBox="0 0 84 70" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M5 31 55 13l13 38-47 16Z" fill="#ee966e" stroke="none" />
+                <path d="m7 22 48-12 10 39-48 13Z" fill="var(--bs-paper)" />
+                <path d="m18 32 23-6M21 40l16-4m-14 12 11-3" />
+                <path d="m39 45 5-13L68 4q3-4 7 0l4 4-29 34Z" fill="#ffcf71" stroke="#21455b" />
+                <path d="m44 32 6 9m16-34 8 8m-34 29 5-2-3-3Z" stroke="#21455b" />
+              </svg>
+              最新文章
+            </h2>
+            <NuxtLink to="/archive">文章归档 <span aria-hidden="true">→</span></NuxtLink>
           </div>
-          <span class="home__section-links">
-            <NuxtLink to="/desk" class="home__desk-link">我的书桌 ✦</NuxtLink>
-            <NuxtLink to="/archive">查看全部 →</NuxtLink>
-          </span>
-        </div>
-        <div v-if="latest.length" class="home__story-toolbar">
-          <div class="home__story-filters" role="group" aria-label="筛选最近的故事">
-            <button type="button" :disabled="!filtersReady" :aria-pressed="!selectedCategory" aria-controls="home-stories" @click="selectCategory('')">全部故事 <span>{{ latest.length }}</span></button>
-            <button v-for="category in latestCategories" :key="category.name" type="button" :disabled="!filtersReady" :aria-pressed="selectedCategory === category.name" :aria-label="`只看${category.name}`" aria-controls="home-stories" @click="selectCategory(category.name)">{{ category.name }} <span>{{ category.count }}</span></button>
+          <div v-if="latestCategories.length > 1" class="home__story-toolbar">
+            <div class="home__story-filters" role="group" aria-label="按分类筛选文章">
+              <button type="button" :disabled="!filtersReady" :aria-pressed="!selectedCategory" aria-controls="home-stories" @click="selectCategory('')">全部 <span>{{ latest.length }}</span></button>
+              <button
+                v-for="category in latestCategories"
+                :key="category.name"
+                type="button"
+                :disabled="!filtersReady"
+                :aria-pressed="selectedCategory === category.name"
+                :aria-label="`只看${category.name}`"
+                aria-controls="home-stories"
+                @click="selectCategory(category.name)"
+              >{{ category.name }} <span>{{ category.count }}</span></button>
+            </div>
+            <p class="home__story-count" role="status" aria-atomic="true">显示 {{ visibleLatest.length }} / {{ latest.length }} 篇文章</p>
           </div>
-          <p class="home__story-count" role="status" aria-live="polite" aria-atomic="true">显示 {{ visibleLatest.length }} / {{ latest.length }} 篇故事</p>
-        </div>
-        <div ref="storyStage" class="home__story-stage" :class="{ 'is-changing': changingStories }">
-          <div id="home-stories" ref="storyGrid" class="home__grid">
-            <ArticleCard v-for="(article, index) in visibleLatest" :key="article.slug" :article="article" :featured="index === 0" :immersive="index === 0" data-home-reveal :data-reveal-order="index" />
+          <div ref="storyStage" class="home__story-stage" :class="{ 'is-changing': changingStories }">
+            <div id="home-stories" ref="storyGrid" class="home__grid">
+              <ArticleCard
+                v-for="(article, index) in visibleLatest"
+                :key="article.slug"
+                :article="article"
+                :featured="index === 0"
+                data-home-reveal
+                :data-reveal-order="index"
+              />
+              <p v-if="!latest.length" class="home__empty">还没有公开的文章。</p>
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      <hr class="bs-halftone-divider" aria-hidden="true" />
+        <section v-if="notes.length" class="home__glints" aria-labelledby="home-glints-title" data-home-reveal>
+          <div class="home__section-head">
+            <h2 id="home-glints-title">
+              <svg aria-hidden="true" viewBox="0 0 84 70" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M11 28Q40 23 66 29L63 55Q47 61 12 56Z" fill="#ffbf74" stroke="none" />
+                <path d="M55 32q23-2 15 11-3 6-18 5M8 27q-1 31 20 32 29 4 28-32M3 63q22 6 60-1M9 27q26-5 47 0-12 7-47 0M24 17q-7-6 1-13M38 18q-5-3 2-10M70 4q0 9 9 11-9 2-9 11-2-10-10-11 9-2 10-11Z" />
+              </svg>
+              短记
+            </h2>
+            <NuxtLink to="/glints">全部短记 <span aria-hidden="true">→</span></NuxtLink>
+          </div>
+          <HomeGlints :glints="notes" />
+        </section>
+      </div>
 
-      <HomeSignalStation data-home-reveal />
-
-      <section v-if="categories?.length" class="home__paths" aria-labelledby="home-paths-title" data-home-reveal>
-        <div class="home__section-head">
-          <h2 id="home-paths-title">分类</h2>
-          <NuxtLink to="/categories">全部分类 →</NuxtLink>
-        </div>
-        <div class="home__paths-grid">
-          <NuxtLink v-for="category in categories" :key="category.id" :to="`/categories/${category.slug}`" class="home__path">
-            <strong>{{ category.categoryName }}</strong>
-            <span>{{ category.articleCount || 0 }} 篇</span>
+      <HomeSignalStation data-home-reveal>
+        <nav v-if="categories?.length" class="home__paths" aria-label="文章分类" data-home-reveal>
+          <NuxtLink to="/categories">全部分类 <span aria-hidden="true">→</span></NuxtLink>
+          <NuxtLink v-for="category in categories" :key="category.id" :to="`/categories/${category.slug}`">
+            {{ category.categoryName }} <span>{{ category.articleCount || 0 }} 篇</span>
           </NuxtLink>
-        </div>
-      </section>
+        </nav>
+      </HomeSignalStation>
     </div>
   </div>
 </template>
 
 <style scoped>
-.home-page { padding-bottom: 1rem; }
-.home { max-width: 820px; margin: 0 auto; padding: 1.2rem 0 3rem; }
-.home__stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .6rem; margin: 0 0 3.4rem; }
-.home__stats > div { padding: .8rem .5rem; border: 1px solid var(--bs-border); border-radius: 1.1rem; background: var(--bs-surface); text-align: center; }
-.home__stats dt { color: var(--bs-ink-muted); font-size: .78rem; }
-.home__stats dd { margin: .15rem 0 0; color: var(--bs-ink); font-size: 1.25rem; font-weight: 700; }
-.home__observatory { display: grid; grid-template-columns: 45% minmax(0, 1fr); gap: clamp(1rem, 4vw, 3rem); margin-bottom: 2.6rem; }
-.home__observatory-frame { position: relative; overflow: hidden; border-radius: .6rem; background: var(--bs-surface-soft); }
-.home__observatory-frame img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.home__observatory-copy { min-width: 0; padding-block: .65rem; overflow-wrap: anywhere; }
-.home__eyebrow { margin: 0 0 .35rem; color: var(--bs-accent-ink); font-size: .62rem; letter-spacing: .14em; }
-.home__observatory h2 { margin: 0; color: var(--bs-ink); font-size: clamp(1.15rem, 2.8vw, 1.55rem); line-height: 1.45; }
-.home__observatory-tabs { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .7rem; }
-.home__observatory-tabs button { min-height: 44px; padding: .3rem .65rem; border: 1px dashed var(--bs-border-accent); border-radius: .45rem .75rem .45rem .6rem; background: transparent; color: var(--bs-ink-soft); font: inherit; font-size: .72rem; cursor: pointer; transition: transform var(--bs-dur-quick) var(--bs-ease-pop), background var(--bs-dur-quick) ease, color var(--bs-dur-quick) ease; }
-.home__observatory-tabs button:hover { background: var(--bs-tint-yellow); transform: translateY(-2px) rotate(-1deg); }
-.home__observatory-tabs button[aria-pressed="true"] { border-style: solid; border-color: var(--bs-ink-line); background: var(--bs-yellow); color: var(--bs-ink-on-accent); box-shadow: 2px 2px 0 var(--bs-ink-line); }
-.home__observatory-tabs button:focus-visible { outline: 3px solid var(--bs-link-strong); outline-offset: 3px; }
-.home__observatory-detail { margin-top: 1rem; color: var(--bs-ink); line-height: 1.6; }
-.home__observatory-detail p { margin: .45rem 0 0; color: var(--bs-ink-body); font-size: .92rem; line-height: 1.85; }
-.home__observatory-actions { display: flex; flex-wrap: wrap; gap: .55rem; margin-top: .7rem; }
-.home__observatory-actions a { display: inline-flex; align-items: center; gap: .3rem; min-height: 44px; padding: .3rem .7rem; border: 1px dashed var(--bs-border-accent); border-radius: 999px; color: var(--bs-ink-body); font-size: .74rem; text-decoration: none; transition: transform var(--bs-dur-quick) var(--bs-ease-pop), background var(--bs-dur-quick) ease; }
-.home__observatory-actions a:hover { background: var(--bs-tint-yellow); transform: translateY(-2px) rotate(-1deg); }
-
-/* 接着读：一张横放的旧书签，压在统计和最新文章之间。 */
-.home__continue { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .85rem; align-items: center; margin: 0 0 2.6rem; padding: .9rem 1.1rem; overflow: hidden; border: 1.5px dashed rgba(255, 143, 179, .5); border-radius: 1.2rem; background: linear-gradient(135deg, rgba(255, 228, 138, .26), rgba(185, 167, 255, .16)); color: var(--bs-ink-body); text-decoration: none; transition: transform var(--bs-dur-base) var(--bs-ease-pop), box-shadow var(--bs-dur-base) ease, border-color var(--bs-dur-base) ease; }
-.home__continue::after { position: absolute; right: -2.2rem; bottom: -2.6rem; width: 7rem; height: 7rem; border: 1px dashed rgba(185, 167, 255, .38); border-radius: 50%; content: ""; pointer-events: none; }
-.home__continue:hover { border-color: var(--bs-pink); transform: translateY(-3px) rotate(-.35deg); box-shadow: 0 16px 36px rgba(255, 143, 179, .22); }
-.home__continue:focus-visible { outline: 3px solid rgba(185, 167, 255, .72); outline-offset: 3px; }
-.home__continue-art { display: grid; place-items: center; width: 2.6rem; height: 2.6rem; flex: 0 0 auto; border: 1.5px solid var(--bs-ink-line); border-radius: .85rem; background: var(--bs-surface-strong); font-size: 1.2rem; box-shadow: 2px 2px 0 var(--bs-ink-line); transform: rotate(-4deg); transition: transform var(--bs-dur-base) var(--bs-ease-pop); }
-.home__continue:hover .home__continue-art { transform: rotate(3deg) scale(1.06); }
-.home__continue-copy { position: relative; z-index: 1; display: grid; gap: .12rem; min-width: 0; }
-.home__continue-copy small { color: var(--bs-accent-ink); font-size: .66rem; letter-spacing: .14em; }
-.home__continue-copy strong { overflow: hidden; color: var(--bs-ink); font-size: .95rem; text-overflow: ellipsis; white-space: nowrap; }
-.home__continue-track { display: block; width: 100%; height: .26rem; margin-top: .25rem; overflow: hidden; border-radius: 999px; background: rgba(57, 45, 79, .12); }
-.home__continue-track span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--bs-lilac), var(--bs-pink), var(--bs-yellow)); transition: width var(--bs-dur-slow) var(--bs-ease-pop); }
-.home__continue-copy em { overflow: hidden; color: var(--bs-ink-soft); font-size: .72rem; font-style: normal; text-overflow: ellipsis; white-space: nowrap; }
-.home__continue-arrow { color: var(--bs-accent-ink); font-size: 1.05rem; transition: transform var(--bs-dur-quick) ease; }
-.home__continue:hover .home__continue-arrow { transform: translateX(4px); }
-:root.bs-dark .home__continue { background: linear-gradient(135deg, rgba(255, 228, 138, .12), rgba(185, 167, 255, .16)); }
-:root.bs-dark .home__continue-track { background: rgba(244, 236, 255, .16); }
-
-.home__latest, .home__paths { margin-top: 3.4rem; }
-.home__latest { margin-top: 3.4rem; padding-top: 1.1rem; border-top: 3px double var(--bs-border-accent); }
-.home__latest-title h2 { margin: .2rem 0 0; font-size: clamp(1.35rem, 3.2vw, 1.85rem); }
-.home__latest-title .home__eyebrow { margin: 0; }
-.home__latest .home__section-head { flex-wrap: wrap; align-items: end; gap: .75rem; }
-.home__story-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem 1rem; margin-top: 1.15rem; padding-bottom: .8rem; border-bottom: 1px dashed var(--bs-border-accent); }
-.home__story-filters { display: flex; flex-wrap: wrap; gap: .4rem; min-width: 0; }
-.home__story-filters button { display: inline-flex; align-items: center; justify-content: center; gap: .45rem; min-height: 44px; max-width: 100%; box-sizing: border-box; padding: .4rem .7rem; border: 1px solid var(--bs-border); border-radius: .35rem .65rem .35rem .35rem; background: var(--bs-surface); color: var(--bs-ink-soft); font: inherit; font-size: .76rem; overflow-wrap: anywhere; cursor: pointer; transition: transform var(--bs-dur-quick) var(--bs-ease-pop), border-color var(--bs-dur-quick) ease, background-color var(--bs-dur-quick) ease; }
-.home__story-filters button[aria-pressed="true"] { border-color: var(--bs-ink-line); background: var(--bs-yellow); color: var(--bs-ink-on-accent); box-shadow: 2px 2px 0 var(--bs-ink-line); }
-.home__story-filters button:hover:not(:disabled) { border-color: var(--bs-border-accent); transform: translateY(-2px); }
-.home__story-filters button:focus-visible { outline: 3px solid var(--bs-link-strong); outline-offset: 3px; }
+.home {
+  width: min(100%, 67rem);
+  margin-inline: auto;
+  padding: clamp(2.3rem, 5.6vw, 5rem) 0 2rem;
+  scroll-margin-top: 3.5rem;
+}
+.home:focus { outline: none; }
+.home__chapters { display: grid; grid-template-columns: minmax(0,1fr); gap: clamp(4rem, 8.5vw, 7rem); }
+.home__latest, .home__glints { min-width: 0; }
+.home__section-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem; }
+.home__section-head h2 {
+  position: relative; isolation: isolate; display: inline-flex; align-items: center; gap: .45em;
+  margin: 0; font: 600 clamp(1.6rem, 3vw, 2.35rem)/1.45 var(--bs-font-hand); letter-spacing: .09em;
+}
+.home__section-head h2::before {
+  content: ''; z-index: -1; position: absolute; inset: auto -.15em 10% 1.8em; height: .34em;
+  clip-path: polygon(0 22%, 67% 0,100% 32%,94% 62%,100% 82%,33% 96%,0 100%,6% 68%);
+  background: var(--home-highlight); rotate: -2deg;
+}
+.home__section-head svg { width: 1.45em; rotate: -5deg; color: var(--bs-ink-body); }
+.home__section-head a, .home__paths a { display: inline-flex; align-items: center; gap: .4rem; min-height: 44px; color: var(--bs-link); font-size: 1rem; text-decoration: none; }
+.home__section-head a span { font-size: 1.4rem; }
+.home__section-head a:is(:hover,:focus-visible), .home__paths a:is(:hover,:focus-visible), .home__continue:is(:hover,:focus-visible) strong { text-decoration: underline; text-underline-offset: .3em; }
+.home :is(a,button):focus-visible { outline: 2px solid var(--bs-link-strong); outline-offset: 3px; }
+.home__story-toolbar { margin: .9rem 0 .5rem; }
+.home__story-filters { display: flex; flex-wrap: wrap; gap: 0 clamp(.8rem, 2.8vw, 2.1rem); }
+.home__story-filters button {
+  position: relative; display: inline-flex; align-items: center; gap: .3rem; min-width: 44px; min-height: 44px;
+  max-width: 100%; padding: 0; background: none; border: 0; color: var(--bs-ink-soft);
+  font: inherit; font-size: 1.02rem; overflow-wrap: anywhere; cursor: pointer;
+}
+.home__story-filters button::after {
+  content: ''; position: absolute; left: 0; bottom: .26rem; width: 95%; height: .31rem;
+  border-top: 2px solid var(--home-pen); border-radius: 50%; transform: scaleX(0) rotate(-4deg); transform-origin: left;
+}
+.home__story-filters button[aria-pressed="true"], .home__story-filters button:hover:not(:disabled) { color: var(--bs-link-strong); }
+.home__story-filters button[aria-pressed="true"]::after { transform: scaleX(1) rotate(-4deg); }
 .home__story-filters button:disabled { cursor: default; }
-.home__story-filters button span { flex: 0 0 auto; min-width: 1.15rem; padding: .02rem .2rem; border-radius: .2rem; background: rgba(57,45,79,.09); font-size: .62rem; font-variant-numeric: tabular-nums; }
-.home__story-count { flex: 0 0 auto; margin: 0; color: var(--bs-ink-muted); font-size: .7rem; font-variant-numeric: tabular-nums; }
-.home__glints { margin-top: 0; padding: 1.1rem 1.15rem 1.2rem; border: 1px dashed rgba(255, 189, 138, .55); border-radius: 1.4rem; background: linear-gradient(140deg, rgba(255, 228, 138, .14), rgba(255, 240, 247, .36)); }
-:root.bs-dark .home__glints { border-color: rgba(255, 201, 155, .32); background: linear-gradient(140deg, rgba(255, 233, 160, .07), rgba(44, 35, 68, .5)); }
-.home__glints .home__section-head { margin-bottom: .7rem; }
-.home__section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
-.home__section-head h2 { color: var(--bs-ink); }
-.home__section-head a { color: var(--bs-link); text-decoration: none; }
-.home__section-links { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: .75rem; }
-.home__section-head a.home__desk-link { padding: .18rem .6rem; border: 1px dashed rgba(158, 230, 208, .8); border-radius: 999px; background: rgba(158, 230, 208, .14); color: var(--bs-ink-body); font-size: .82rem; white-space: nowrap; transition: background var(--bs-dur-quick) ease, transform var(--bs-dur-quick) var(--bs-ease-pop), border-color var(--bs-dur-quick) ease; }
-.home__section-head a.home__desk-link:hover { border-color: var(--bs-mint); background: rgba(158, 230, 208, .3); color: var(--bs-ink); transform: translateY(-2px) rotate(-1deg); }
-:root.bs-dark .home__section-head a.home__desk-link { border-color: rgba(158, 230, 208, .42); background: rgba(158, 230, 208, .12); }
-.home__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-top: 1.1rem; }
+.home__story-filters button span { font-size: .78rem; margin-top: -.6em; font-variant-numeric: tabular-nums; }
+.home__story-count { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .home__story-stage { display: flow-root; overflow-anchor: none; }
 .home__story-stage.is-changing { overflow: clip; }
-.home__grid > .article-card-wrap--featured { grid-column: 1 / -1; }
-.home__paths-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .7rem; margin-top: 1.1rem; }
-.home__path { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .85rem 1rem; border-radius: 1rem; background: var(--bs-surface); color: var(--bs-ink-body); text-decoration: none; transition: var(--bs-dur-quick) ease; }
-.home__path strong { color: var(--bs-ink); }
-.home__path span { color: var(--bs-ink-muted); font-size: .8rem; }
-.home__path:hover { background: rgba(255,228,138,.3); transform: translateY(-3px); }
-@media (max-width: 700px) { .home__grid { grid-template-columns: 1fr; } .home__stats { grid-template-columns: repeat(2, 1fr); } }
-@media (max-width: 680px) {
-  .home__observatory { grid-template-columns: minmax(0, 1fr); gap: .5rem; }
-  .home__observatory-frame { aspect-ratio: 2 / 1; }
+.home__grid { display: grid; grid-template-columns: minmax(0,1fr); row-gap: clamp(2.5rem, 5.5vw, 4rem); padding: 1.85rem 0 .5rem; }
+.home__empty { margin-block: 2rem; color: var(--bs-ink-soft); }
+.home__continue, .home__paths { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem 1.2rem; }
+.home__continue { margin-bottom: 2.25rem; padding: .6rem 1.2rem; background: var(--bs-paper); border-left: .28rem solid var(--home-pen); color: var(--bs-link); text-decoration: none; font-size: .95rem; overflow-wrap: anywhere; }
+.home__continue strong { color: var(--bs-ink); font-size: 1rem; }
+.home__continue-heading { color: var(--bs-ink-soft); }
+.home__percent { margin-left: auto; white-space: nowrap; }
+.home__paths { margin-top: 1rem; gap: 0 1rem; }
+.home__paths a { color: var(--bs-ink-body); font-size: .94rem; overflow-wrap: anywhere; }
+.home__paths a:first-child { flex-basis: 100%; color: var(--bs-link); }
+.home__paths a:not(:first-child) span { color: var(--bs-ink-muted); font-size: .78rem; white-space: nowrap; }
+.home__glints { position: relative; isolation: isolate; }
+.home__glints::before {
+  content: ''; position: absolute; z-index: -1; inset: -4rem calc(50% - 50vw) -5rem; pointer-events: none;
+  mask-image: linear-gradient(transparent, #000 19% 84%, transparent);
+  background: radial-gradient(ellipse 65% 62% at 78% 46%, var(--home-blush), transparent), radial-gradient(ellipse 65% 61% at 14% 54%, var(--home-wash), transparent);
+}
+.home__glints > .home__section-head { margin-bottom: clamp(1.25rem, 3.5vw, 3rem); }
+@media (min-width: 980px) {
+  .home__latest { display: grid; grid-template-columns: auto 1fr auto; align-items: center; }
+  .home__latest > .home__section-head { display: contents; }
+  .home__latest > .home__section-head a { grid-column: 3; grid-row: 1; }
+  .home__story-toolbar { margin: 0 2.4rem; grid-column: 2; grid-row: 1; }
+  .home__story-stage { grid-column: 1 / -1; min-width: 0; margin-top: 1.75rem; }
+  .home__grid { grid-template-columns: minmax(0, 1.08fr) minmax(0,.92fr); column-gap: clamp(3rem, 7vw, 7rem); align-items: start; }
+}
+@media (max-width: 979px) { .home { max-width: 40rem; } }
+@media (max-width: 1099px) {
+  .home__paths { justify-content: center; }
+  .home__paths a:first-child { justify-content: center; }
+}
+@media (max-width: 480px) {
+  .home { width: calc(100% - 1.5rem); }
+  .home__story-filters { justify-content: space-between; gap: 0 .28rem; }
+  .home__story-filters button { font-size: clamp(.83rem, 3.95vw, .97rem); gap: .2rem; }
+  .home__story-filters button span { font-size: .7rem; }
+  .home__story-toolbar { margin-block: .4rem 0; }
+  .home__grid { padding-top: 1.45rem; }
+  .home__section-head a { font-size: .9rem; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  html:not(.bs-reduced-motion, .bs-motion-paused) .desk-enter-active { z-index: 1; transition: opacity .42s ease, transform .8s cubic-bezier(.2,.7,.2,1); }
-  html:not(.bs-reduced-motion, .bs-motion-paused) .desk-enter-from { opacity: 0; transform: scale(1.055); }
-  html:not(.bs-reduced-motion, .bs-motion-paused) .desk-leave-active { transition: opacity .42s ease; }
-  html:not(.bs-reduced-motion, .bs-motion-paused) .desk-leave-to { opacity: 0; }
+  html:not(.bs-reduced-motion,.bs-motion-paused) .home__story-filters button::after { transition: transform .36s var(--bs-ease-glide); }
+  html:not(.bs-reduced-motion,.bs-motion-paused) .home__section-head a span { transition: translate .36s var(--bs-ease-glide); }
+  html:not(.bs-reduced-motion,.bs-motion-paused) .home__section-head a:is(:hover,:focus-visible) span { translate: .25rem; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .home__observatory-actions a, .home__observatory-tabs button { transition: none; }
-  .home__observatory-actions a:hover, .home__observatory-tabs button:hover { transform: none; }
-}
-html.bs-reduced-motion :is(.home__observatory-actions a, .home__observatory-tabs button) { transition: none; transform: none; }
-@media (prefers-reduced-motion: reduce) { .home__story-filters button { transition: none; } .home__story-filters button:hover:not(:disabled) { transform: none; } }
-html.bs-reduced-motion .home__story-filters button { transition: none; }
-html.bs-reduced-motion .home__story-filters button:hover:not(:disabled) { transform: none; }
 </style>

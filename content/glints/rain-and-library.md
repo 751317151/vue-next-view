@@ -4,6 +4,7 @@ slug: 雨天的图书馆
 summary: 雨声盖住了翻页声，于是整座图书馆像在替谁保守一个很温柔的秘密。
 date: 2026-10-27
 emoji: 🌧️
+illustration: library
 ---
 
 雨从中午一直下到闭馆。

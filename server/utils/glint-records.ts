@@ -9,6 +9,8 @@ export interface PublicGlintRecord {
   html: string;
   date: string;
   emoji: string;
+  illustration?: 'fridge' | 'window' | 'library' | 'cat';
+  video?: { src: string; poster: string; description: string };
 }
 
 export interface PublicGlintWithPath extends PublicGlintRecord {

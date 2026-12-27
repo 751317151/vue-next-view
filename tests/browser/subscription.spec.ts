@@ -168,7 +168,7 @@ test('about and article endings offer the same subscription destination', async 
   await expect(page.locator('main').getByRole('link', { name: 'RSS 订阅' })).toHaveAttribute('href', '/subscribe');
   await page.goto('/article/nuxt4-seo-checklist');
   await expect(page.locator('.site-shell')).toHaveClass(/site-shell--tools-ready/, { timeout: 30_000 });
-  await expect(page.locator('.reading__finale').getByRole('link', { name: '订阅下一束星光' })).toHaveAttribute('href', '/subscribe');
+  await expect(page.locator('.reading__finale').getByRole('link', { name: '订阅新文章和短记' })).toHaveAttribute('href', '/subscribe');
   expect(errors).toEqual([]);
 });
 

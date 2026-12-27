@@ -41,6 +41,12 @@ summary: 风把水面吹成一页一页的银子。
 ---
 ```
 
+配图和短片都是可选项，二者只能选一个。
+
+- 选用插画时，写入 `illustration: window`。其余可用值为 `fridge`、`library`、`cat`。站内复用现成的插画和缩略图。
+- 选用无声短片时，写入 `video: river-evening` 和描述画面的 `videoDescription`。将同名的 MP4 和 WebP 封面放在 `public/glints-media/`。文件名只用小写英文字母、数字与单个连字符，`video` 里省略扩展名。
+- 发布前检查首页、微光胶片和详情页，确认短片能播放、拖动进度，插画在暂停动效后仍有完整画面。
+
 发布后保持 `slug` 不变，可以继续润色标题、正文、摘要或调整文件名。详情地址
 `/glints/<slug>`、旧列表锚点 `/glints#slug`、数字 ID、RSS GUID 与引用地址都以这个
 固定身份为准。现有五条微光已写入原来的中文 slug，原链接全部保留。

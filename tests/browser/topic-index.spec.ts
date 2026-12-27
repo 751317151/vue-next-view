@@ -187,7 +187,8 @@ test('taxonomy API outages show safe unavailability and a native reopen reaches 
     // Restore the transport before reopening, including hydration's payload.
     await page.unroute('**/api/' + kind);
     await page.unroute('**/_payload.json*');
-    const navigation = page.waitForResponse((response) => response.request().isNavigationRequest() && new URL(response.url()).pathname === '/' + kind);
+    const navigation = page.waitForResponse((response) => response.request().isNavigationRequest()
+      && new URL(response.url()).pathname.replace(/\/$/, '') === '/' + kind && response.status() !== 308);
     await retry.click();
     expect((await navigation).status()).toBe(200);
     await expect(search(page, kind)).toBeEnabled();

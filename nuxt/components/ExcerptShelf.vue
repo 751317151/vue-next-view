@@ -11,10 +11,22 @@
       :aria-label="(items.length ? '摘抄本里有 ' + items.length + ' 句话，点击查看' : '摘抄本还是空的') + (!persisted || syncIssue ? '，保存状态需要确认' : '')"
       @click="toggleOpen"
     >
-      <span class="excerpt-shelf__cover" aria-hidden="true">
-        <i class="excerpt-shelf__ribbon"></i>
-        <b>“</b>
-      </span>
+      <svg class="excerpt-shelf__cover" viewBox="0 0 52 58" aria-hidden="true" fill="none" stroke="#1b4051" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.7">
+        <path d="M6 10Q6 6 11 6H40V52H11Q6 52 6 47Z" fill="#37778a" />
+        <path d="M8 45Q8 42 12 42H39V50H12Q8 50 8 45Z" fill="#fff5d9" />
+        <path d="M14 46H37" stroke="#c2a371" stroke-width="1" />
+        <path d="M6 11Q6 6 11 6H39V43H11Q7 43 6 47Z" fill="#86c6c4" />
+        <path d="M12 7V42M15 8V40" stroke="#357483" stroke-width="1.1" />
+        <path d="M29 4H35V18L32 15L29 18Z" fill="#ef8756" stroke-width="1.15" />
+        <path d="M19 20H34V34H19Z" fill="#fff9e5" stroke="none" />
+        <path d="M25 23Q22 24 22 28H25V26H23M31 23Q28 24 28 28H31V26H29" stroke-width="1.5" />
+        <path d="M22 31H31" stroke="#d18c52" stroke-width="1" />
+        <g class="excerpt-shelf__pencil">
+          <path d="M45 14L50 15L43 45L39 50L38 44Z" fill="#ffce6d" />
+          <path d="M45 14L46 10Q49 9 51 11L50 15Z" fill="#fc926f" />
+          <path d="M39 44L42 45M45 18L49 19" stroke-width="1.3" />
+        </g>
+      </svg>
       <span v-if="items.length" class="excerpt-shelf__count">{{ items.length }}</span>
       <span v-if="!persisted || syncIssue" class="excerpt-shelf__pending" aria-hidden="true">!</span>
       <span v-if="compact" class="excerpt-shelf__label"><strong>摘抄本</strong><small>夹住心动的句子</small></span>
@@ -287,7 +299,7 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-/* 左下角：星愿瓶在上面，本子叠在它上方；两者共用停靠 token。 */
+/* 和下方的星愿瓶共用同一条中线。 */
 .excerpt-shelf {
   position: fixed;
   left: var(--bs-dock-edge);
@@ -299,55 +311,30 @@ onBeforeUnmount(() => {
   position: relative;
   display: grid;
   place-items: center;
-  width: 2.7rem;
-  height: 3rem;
+  width: 3.4rem;
+  height: 3.4rem;
   padding: 0;
   border: 0;
   background: transparent;
   cursor: pointer;
-  transform: rotate(4deg);
   transition: transform var(--bs-dur-base) var(--bs-ease-pop);
 }
-.excerpt-shelf__book:hover { transform: rotate(-3deg) translateY(-3px); }
-.excerpt-shelf__book:focus-visible { outline: 3px solid rgba(185, 167, 255, 0.72); outline-offset: 4px; border-radius: .8rem; }
+.excerpt-shelf__book:focus-visible { outline: 3px solid var(--bs-accent-strong); outline-offset: 4px; border-radius: .5rem; }
 .excerpt-shelf__book.is-bump { animation: shelf-bump var(--bs-dur-mid) var(--bs-ease-pop); }
 
-/* 一本立着的小书：书脊 + 封面 + 书签带，用纯 CSS 画出来。 */
 .excerpt-shelf__cover {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 2.2rem;
+  display: block;
+  width: 2.5rem;
   height: 2.8rem;
-  border: 2px solid var(--bs-ink-line, #392d4f);
-  border-radius: .25rem .6rem .6rem .25rem;
-  background: linear-gradient(135deg, var(--bs-mint), var(--bs-lilac));
-  box-shadow: var(--bs-sticker-shadow, 3px 3px 0 var(--bs-ink-line, #392d4f));
+  overflow: visible;
+  filter: drop-shadow(0 3px 2px #0d36452e);
+  transform: rotate(-6deg);
 }
-.excerpt-shelf__cover::before {
-  position: absolute;
-  inset: 0 auto 0 .3rem;
-  width: 2px;
-  border-radius: 999px;
-  background: rgba(57, 45, 79, .35);
-  content: '';
-}
-.excerpt-shelf__cover b {
-  margin-left: .3rem;
-  color: var(--bs-ink-on-accent, #392d4f);
-  font-family: Georgia, serif;
-  font-size: 1.2rem;
-  line-height: 1;
-}
-/* 书签带从头里垂下来一点，像夹着读到一半的那页。 */
-.excerpt-shelf__ribbon {
-  position: absolute;
-  top: -.35rem;
-  right: .35rem;
-  width: .42rem;
-  height: 1.15rem;
-  background: var(--bs-pink);
-  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 74%, 0 100%);
+.excerpt-shelf__pencil { transform-origin: 39px 50px; }
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.bs-reduced-motion) :is(.excerpt-shelf__cover, .excerpt-shelf__pencil) { transition: transform var(--bs-dur-base) var(--bs-ease-pop); }
+  html:not(.bs-reduced-motion) .excerpt-shelf__book:is(:hover,:focus-visible,[aria-expanded=true]) .excerpt-shelf__cover { transform: translateY(-2px) rotate(1deg); }
+  html:not(.bs-reduced-motion) .excerpt-shelf__book:is(:hover,:focus-visible,[aria-expanded=true]) .excerpt-shelf__pencil { transform: translateY(-5px) rotate(12deg); }
 }
 
 .excerpt-shelf__count {
@@ -358,20 +345,21 @@ onBeforeUnmount(() => {
   height: 1.1rem;
   padding: 0 .25rem;
   border-radius: 999px;
-  background: linear-gradient(135deg, var(--bs-yellow), var(--bs-peach));
-  color: #392d4f;
+  background: #ffcf79;
+  color: #17394a;
   font-size: .68rem;
   font-weight: 700;
   line-height: 1.1rem;
   text-align: center;
-  box-shadow: 0 3px 8px rgba(255, 179, 143, .5);
+  box-shadow: 0 1px 3px #1b405133;
 }
 
 .excerpt-shelf__panel {
   box-sizing: border-box;
   position: absolute;
-  left: 0;
-  bottom: calc(100% + .7rem);
+  left: calc(100% + .65rem);
+  bottom: 0;
+  transform-origin: left bottom;
   width: min(23rem, calc(100vw - 2rem));
   max-height: min(30rem, calc(100vh - var(--bs-dock-edge) - var(--bs-dock-gap) - 8.6rem));
   max-height: min(30rem, calc(100dvh - var(--bs-dock-edge) - var(--bs-dock-gap) - 8.6rem));
@@ -379,10 +367,9 @@ onBeforeUnmount(() => {
   overflow-wrap: anywhere;
   padding: 1rem 1.05rem 1.1rem;
   border: 1px solid var(--bs-border);
-  border-radius: 1.3rem;
-  background: var(--bs-paper-strong);
+  border-radius: .4rem;
+  background: var(--bs-paper);
   box-shadow: var(--bs-shadow);
-  backdrop-filter: blur(20px) saturate(1.1);
 }
 
 .excerpt-shelf__head { display: flex; align-items: flex-start; justify-content: space-between; gap: .6rem; margin-bottom: .8rem; }
@@ -414,12 +401,11 @@ onBeforeUnmount(() => {
 .excerpt-shelf__clear:hover { border-color: var(--bs-accent-strong); color: var(--bs-accent-strong); }
 
 .excerpt-shelf--pocket { display: contents; position: static; }
-.excerpt-shelf--pocket .excerpt-shelf__book { box-sizing: border-box; grid-row: 1; grid-column: 2; grid-template-columns: auto minmax(0, 1fr); gap: .7rem; align-content: center; width: 100%; min-width: 0; height: auto; min-height: 5.6rem; padding: .8rem .7rem; border: 1px solid var(--bs-border); border-radius: 1.1rem; background: linear-gradient(145deg, var(--bs-paper-strong), var(--bs-tint-lilac)); box-shadow: var(--bs-shadow-soft); text-align: left; transform: none; }
-.excerpt-shelf--pocket .excerpt-shelf__book:hover { transform: translateY(-2px) rotate(.6deg); }
+.excerpt-shelf--pocket .excerpt-shelf__book { box-sizing: border-box; grid-row: 1; grid-column: 2; grid-template-columns: auto minmax(0, 1fr); gap: .7rem; align-content: center; width: 100%; min-width: 0; height: auto; min-height: 5.6rem; padding: .8rem .7rem; border: 1px solid var(--bs-border); border-radius: .4rem; background: var(--bs-paper-strong); text-align: left; transform: none; }
 .excerpt-shelf__label { display: grid; min-width: 0; gap: .2rem; }
 .excerpt-shelf__label strong { color: var(--bs-ink); font-size: .9rem; }
 .excerpt-shelf__label small { color: var(--bs-ink-muted); font-size: .68rem; line-height: 1.5; overflow-wrap: anywhere; }
-.excerpt-shelf--pocket .excerpt-shelf__cover { width: 1.85rem; height: 2.5rem; transform: rotate(4deg); }
+.excerpt-shelf--pocket .excerpt-shelf__cover { width: 2rem; height: 2.5rem; }
 .excerpt-shelf--pocket .excerpt-shelf__count { top: .35rem; right: .35rem; }
 .excerpt-shelf--pocket .excerpt-shelf__panel { position: static; grid-row: 2; grid-column: 1 / -1; width: 100%; min-width: 0; max-height: none; overflow: visible; transform-origin: center top; }
 /* Keep the close control anchored while a full notebook unfolds below it. */
@@ -430,7 +416,7 @@ onBeforeUnmount(() => {
 .shelf-panel-enter-from, .shelf-panel-leave-to { opacity: 0; transform: translateY(.6rem) scale(.96); }
 
 @keyframes shelf-bump {
-  0%, 100% { transform: rotate(4deg) translateY(0) scale(1); }
+  0%, 100% { transform: rotate(0) translateY(0) scale(1); }
   45% { transform: rotate(-8deg) translateY(-.45rem) scale(1.1); }
 }
 

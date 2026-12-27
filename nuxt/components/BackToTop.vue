@@ -119,15 +119,13 @@ onBeforeUnmount(() => {
   padding: 0;
   border: 1px solid var(--bs-border);
   border-radius: 999px;
-  background: rgba(255, 250, 245, .82);
-  box-shadow: 0 14px 34px rgba(95, 66, 118, .18);
+  background: var(--bs-paper-strong);
+  box-shadow: 0 4px 12px #1438491a;
   cursor: pointer;
-  backdrop-filter: blur(14px);
   transition: transform var(--bs-dur-base) var(--bs-ease-pop), box-shadow var(--bs-dur-base) ease;
 }
-:root.bs-dark .to-top { background: rgba(33, 26, 54, .88); }
 
-.to-top:hover { transform: translateY(-4px) rotate(-6deg); box-shadow: 0 20px 44px rgba(255, 143, 179, .3); }
+.to-top:hover { transform: translateY(-4px) rotate(-6deg); box-shadow: 0 6px 20px #14384933; }
 .to-top:active { transform: translateY(-1px) scale(.94); }
 
 /* Conic ring shows how far down the page you are. */
@@ -135,7 +133,7 @@ onBeforeUnmount(() => {
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: conic-gradient(var(--bs-pink) calc(var(--progress) * 360deg), rgba(185, 167, 255, .22) 0);
+  background: conic-gradient(var(--home-pen) calc(var(--progress) * 360deg), var(--bs-hairline) 0);
   mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
   -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
   pointer-events: none;
@@ -147,18 +145,16 @@ onBeforeUnmount(() => {
   width: 2.35rem;
   height: 2.35rem;
   border-radius: 999px;
-  background: linear-gradient(135deg, var(--bs-yellow), var(--bs-pink) 60%, var(--bs-lilac));
-  color: var(--bs-ink-on-accent);
-  font-size: .95rem;
-  box-shadow: inset 0 -2px 6px rgba(57, 45, 79, .14);
+  color: var(--bs-ink);
+  font-size: 1.35rem;
 }
 
 .to-top:hover .to-top__orb b { animation: to-top-hop var(--bs-dur-slow) ease; }
-.to-top--pocket { position:static; display:flex; gap:.4rem; width:auto; min-width:0; min-height:2.75rem; height:auto; padding:.3rem .5rem; border-radius:.8rem; background:var(--bs-surface-strong); color:var(--bs-link); box-shadow:none; backdrop-filter:none; font:inherit; font-size:.78rem; }
+.to-top--pocket { position:static; display:flex; gap:.4rem; width:auto; min-width:0; min-height:2.75rem; height:auto; padding:.3rem .5rem; border-radius:.35rem; background:var(--bs-surface-strong); color:var(--bs-link); box-shadow:none; backdrop-filter:none; font:inherit; font-size:.78rem; }
 .to-top--pocket .to-top__orb { width:1.6rem; height:1.6rem; flex:none; font-size:.8rem; }
 .to-top--pocket .to-top__ring { display:none; }
 .to-top--pocket:hover, .to-top--pocket:active { transform:none; box-shadow:none; }
-.to-top:focus-visible { outline:3px solid var(--bs-lilac); outline-offset:3px; }
+.to-top:focus-visible { outline:3px solid var(--bs-accent-strong); outline-offset:3px; }
 @keyframes to-top-hop {
   0% { transform: translateY(0); }
   45% { transform: translateY(-4px) scale(1.08); }

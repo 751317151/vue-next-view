@@ -18,7 +18,7 @@ const quote = {
 };
 const quoteText = `「${quote.text}」\n—— ${quote.title} · ${quote.headingText}`;
 const labels = {
-  friend: { copy: '复制我的友链名片 ↗', success: '名片收好啦 ✦', manual: '手动复制友链名片' },
+  friend: { copy: '复制公开链接资料 ↗', success: '资料收好啦 ✦', manual: '手动复制公开链接资料' },
   desk: { copy: '复制', success: '复制好了 ✨', manual: '手动复制这句摘抄' },
 };
 const action = (page: Page) => page.locator('.copy-text-action').first();

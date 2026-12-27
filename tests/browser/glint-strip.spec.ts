@@ -44,6 +44,8 @@ test('a keyboard reader unfolds one paper and skips its links after closing it',
   await page.keyboard.press('Tab');
   await expect(first.locator('.glint__open-page')).toBeFocused();
   await page.keyboard.press('Tab');
+  await expect(first.getByRole('button', { name: /播放无声短片。.*列车/ })).toBeFocused();
+  await page.keyboard.press('Tab');
   await expect(first.locator('.glint__permalink')).toBeFocused();
   await toggle(first).focus();
   await page.keyboard.press('Enter');
@@ -83,10 +85,32 @@ test('opening and closing move the next paper continuously through intermediate 
   expect(opened.some((sample) => sample.height > 2 && sample.height < fullHeight - 2)).toBe(true);
   expect(new Set(opened.map((sample) => sample.nextTop)).size).toBeGreaterThan(3);
   const closed = await sampleFold();
+  expect(closed[0]!.height).toBeGreaterThan(fullHeight * .9);
   expect(closed.at(-1)!.height).toBe(0);
   expect(closed.some((sample) => sample.height > 2 && sample.height < fullHeight - 2)).toBe(true);
   expect(new Set(closed.map((sample) => sample.nextTop)).size).toBeGreaterThan(3);
   await expect(fold(first)).toBeHidden();
+  await expect(first.locator('video')).toHaveCount(0);
+});
+
+test('closing a playing note pauses it before removing the video and skips the hidden controls', async ({ page }) => {
+  await openList(page);
+  const first = papers(page).first();
+  const clip = first.locator('video');
+  await expect(clip).toHaveCount(0);
+  await toggle(first).click();
+  await first.getByRole('button', { name: /播放无声短片/ }).click();
+  await expect.poll(() => clip.evaluate((video: HTMLVideoElement) => video.currentTime)).toBeGreaterThan(0);
+  const closing = await first.evaluate(async (paper) => {
+    const video = paper.querySelector('video')!;
+    paper.querySelector<HTMLButtonElement>('.glint__toggle-hit')!.click();
+    await new Promise(requestAnimationFrame);
+    return { playing: !video.paused, mounted: video.isConnected, inert: Boolean(video.closest('[inert]')) };
+  });
+  expect(closing).toEqual({ playing: false, mounted: true, inert: true });
+  await expect(clip).toHaveCount(0);
+  await toggle(first).click();
+  await expect(first.getByRole('button', { name: /播放无声短片/ })).toBeVisible();
 });
 
 test('repeated clicks and switching papers leave exactly the requested fold open', async ({ page }) => {
@@ -105,6 +129,7 @@ test('repeated clicks and switching papers leave exactly the requested fold open
   await expect(fold(papers(page).nth(1))).toBeVisible();
   await expect(page.locator('.glint.is-open')).toHaveCount(1);
   await expect(papers(page).locator('.glint__body:not([inert])')).toHaveCount(1);
+  await expect(papers(page).first().locator('video')).toHaveCount(0);
 });
 
 for (const preference of ['system', 'site'] as const) {

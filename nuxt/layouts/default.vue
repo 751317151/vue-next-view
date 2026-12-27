@@ -2,7 +2,6 @@
   <div class="site-shell" :class="{ 'site-shell--home': isHome, 'site-shell--tools-ready': toolsReady }">
     <a class="site-shell__skip" href="#main-content">跳到正文</a>
     <ClientOnly>
-      <AmbientConstellation />
       <PointerGlow />
     </ClientOnly>
 
@@ -17,26 +16,40 @@
       :class="{ 'is-tucked': headerTucked, 'is-scrolled': scrolled }"
     >
       <NuxtLink to="/" class="site-shell__brand" :aria-label="`${siteConfig.author} 首页`">
-        <span class="site-shell__brand-mark">🌙</span>
-        <span>{{ siteConfig.author }}</span>
+        <svg class="site-shell__brand-mark" aria-hidden="true" viewBox="0 0 44 40" fill="none" width="40" height="36">
+          <path d="M23 3a11 11 0 1 0 11 15A13 13 0 0 1 23 3Z" fill="#ffc96a" />
+          <path d="m33 3 1.2 4L38 8.2l-3.8 1L33 13l-1.1-3.8-4-1.1 4-1.1Z" fill="currentColor" />
+          <path d="M3 27q5-3.5 10 0t10 0 10 0q4 2.6 8 .4M9 33q4-2.5 8 0t8 0 8 0" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+        </svg>
+        <span v-if="!isHome">{{ siteConfig.author }}</span>
       </NuxtLink>
       <nav class="site-shell__desktop-nav" aria-label="主导航">
         <NuxtLink to="/explore" class="site-shell__explore">漫游</NuxtLink>
         <NuxtLink to="/glints" class="site-shell__glints">微光</NuxtLink>
         <NuxtLink to="/archive">归档</NuxtLink>
-        <NuxtLink to="/categories">分类</NuxtLink>
-        <NuxtLink to="/tags">标签</NuxtLink>
-        <NuxtLink to="/desk" class="site-shell__desk">书桌</NuxtLink>
+        <template v-if="!isHome">
+          <NuxtLink to="/categories">分类</NuxtLink>
+          <NuxtLink to="/tags">标签</NuxtLink>
+          <NuxtLink to="/desk" class="site-shell__desk">书桌</NuxtLink>
+        </template>
         <NuxtLink to="/about">关于</NuxtLink>
         <NuxtLink to="/message">留言板</NuxtLink>
-        <NuxtLink to="/search" class="site-shell__search">搜索</NuxtLink>
+        <NuxtLink to="/search" class="site-shell__search" aria-label="搜索">
+          <svg width="21" height="21" aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"><circle cx="10" cy="10" r="7.3"/><path d="m15.5 15.5 6 6"/></svg>
+        </NuxtLink>
         <AmbientMotionToggle compact />
         <ThemeToggle />
       </nav>
       <div class="site-shell__actions">
         <div id="mobile-companion-slot" class="site-shell__companion-slot"></div>
         <button type="button" class="site-shell__icon-btn reading-pocket-trigger" :class="{ 'is-bump': pocketBumping }" :disabled="!toolsReady" :aria-label="`随身口袋：${stars.length} 颗星星，${excerpts.length} 句摘抄`" aria-haspopup="dialog" :aria-expanded="pocketOpen" @click="openPocket">
-          <span class="reading-pocket-trigger__bag" aria-hidden="true"><i></i><b>✦</b></span>
+          <svg class="reading-pocket-trigger__bag" width="29" height="30" viewBox="0 0 32 34" fill="none" stroke="#203f50" stroke-linejoin="round" stroke-width="1.6" aria-hidden="true">
+            <path d="M10 10V6Q10 3 14 3H18Q22 3 22 6V10" stroke="currentColor" stroke-width="2.3" />
+            <path d="M3 12Q3 8 7 8H25Q29 8 29 12V26Q29 31 25 31H7Q3 31 3 26Z" fill="#ffcf7e" />
+            <path d="M6 24V26Q6 28 8 28H24Q26 28 26 26V24" stroke="#b66a3e" stroke-width="1.1" stroke-dasharray="2 2" />
+            <path class="reading-pocket-trigger__flap" d="M3 9Q16 7 29 9V17L16 21L3 17Z" fill="#8ad0cb" />
+            <path :d="JAR_STAR_PATH" transform="translate(16 20)" fill="#fff4cd" stroke-width="1.2" />
+          </svg>
           <span v-if="stars.length + excerpts.length" class="reading-pocket-trigger__count" aria-hidden="true">{{ stars.length + excerpts.length }}</span>
         </button>
         <!-- Keep the header controls in the server-rendered layout; their
@@ -53,7 +66,10 @@
           @focus="compassWarm = true"
           @click="openCompass()"
         >
-          <span class="site-shell__compass-glyph" aria-hidden="true">⌖</span>
+          <svg class="site-shell__compass-glyph" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9.5" />
+            <path d="M6.7 17.3L10 10L17.3 6.7L14 14Z" /><path d="M10 10L17.3 6.7L14 14Z" fill="currentColor" />
+          </svg>
         </button>
         <button
           type="button"
@@ -65,7 +81,9 @@
           @focus="settingsWarm = true"
           @click="settingsOpen = true"
         >
-          <span aria-hidden="true">⚙</span>
+          <svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.75" stroke-linecap="round" aria-hidden="true">
+            <path d="M3 6H6M12 6H21M3 17H12M18 17H21" /><circle cx="9" cy="6" r="3" /><circle cx="15" cy="17" r="3" />
+          </svg>
         </button>
         <button
           type="button"
@@ -77,7 +95,7 @@
           @focus="drawerWarm = true"
           @click="drawerOpen = true"
         >
-          <span aria-hidden="true">☰</span>
+          <svg width="23" height="23" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 5H21M3 12H21M3 19H16" /></svg>
         </button>
       </div>
     </header>
@@ -111,14 +129,15 @@
       <MochiCompanion ref="companion" @expanded-change="companionOpen = $event" />
     </ClientOnly>
     <footer class="site-shell__footer">
+      <CoastRailway v-if="isHome" />
       <div class="site-shell__footer-inner">
-        <div class="site-shell__footer-brand">
+        <div v-if="!isHome" class="site-shell__footer-brand">
           <strong>🌙 {{ siteConfig.name }}</strong>
           <p>把技术、生活和灵感，写成会发光的小故事。</p>
         </div>
         <FooterWayfinder />
         <p class="site-shell__footer-note">
-          © 2024–{{ new Date().getFullYear() }} {{ siteConfig.author }} · 用 Vue 与星光写成
+          © 2024–{{ new Date().getFullYear() }} {{ siteConfig.author }}<template v-if="!isHome"> · 用 Vue 与星光写成</template>
           <a href="/sitemap.xml" target="_blank" rel="noopener">站点地图</a>
         </p>
       </div>
@@ -127,7 +146,6 @@
 </template>
 
 <script setup lang="ts">
-import AmbientConstellation from '../../src/components/common/AmbientConstellation.vue';
 import PointerGlow from '../../src/components/common/PointerGlow.vue';
 // The Nuxt copy supersedes the legacy one: it reacts to the star jar and fixes
 // the orb/card layout. Auto-import would pick this up, but the explicit import
@@ -135,6 +153,7 @@ import PointerGlow from '../../src/components/common/PointerGlow.vue';
 import MochiCompanion from '../components/MochiCompanion.vue';
 import { siteConfig } from '../../src/config/site';
 import { COMPACT_READING_QUERY, useReadingPocket } from '../composables/useReadingPocket';
+import { JAR_STAR_PATH } from '../composables/useStarJar';
 import { announceDockPanel } from '../utils/dock-panels';
 import { onReducedMotionChange, prefersReducedMotion } from '../utils/motion';
 import { installResponsiveNavigationFocusHandoff } from '../utils/responsive-navigation';
@@ -239,6 +258,12 @@ let frame = 0;
 let downTravel = 0;
 let upTravel = 0;
 
+const revealPocket = () => {
+  if (!compactTools.value) return;
+  downTravel = 0;
+  headerTucked.value = false;
+};
+
 const onScroll = () => {
   if (frame) return;
   frame = window.requestAnimationFrame(() => {
@@ -272,7 +297,8 @@ onMounted(() => {
   toolsViewport = window.matchMedia(COMPACT_READING_QUERY);
   void moveReadingTools(toolsViewport.matches);
   toolsViewport.addEventListener('change', onToolsViewportChange);
-  window.addEventListener('star-jar:fly', bumpPocket);
+  window.addEventListener('star-jar:fly', revealPocket);
+  window.addEventListener('star-jar:arrive', bumpPocket);
   window.addEventListener('excerpt-shelf:bump', bumpPocket);
   stopPocketMotion = onReducedMotionChange((reduced) => { if (reduced) stopPocketBump(); });
 });
@@ -282,7 +308,8 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', onCompassShortcut);
   if (frame) window.cancelAnimationFrame(frame);
   toolsViewport?.removeEventListener('change', onToolsViewportChange);
-  window.removeEventListener('star-jar:fly', bumpPocket);
+  window.removeEventListener('star-jar:fly', revealPocket);
+  window.removeEventListener('star-jar:arrive', bumpPocket);
   window.removeEventListener('excerpt-shelf:bump', bumpPocket);
   stopPocketMotion?.();
   stopNavigationFocusHandoff?.();
@@ -304,33 +331,10 @@ watch([drawerOpen, settingsOpen, compassOpen, companionOpen, pocketOpen], (panel
 <style scoped>
 .site-shell { display: flex; min-height: 100vh; flex-direction: column; padding: 1rem clamp(1rem, 4vw, 4rem) 0; position: relative; }
 
-/* Screentone texture scoped to the shell, behind everything it contains.
-   The body pseudo-elements already host the drifting colour orbs. */
-.site-shell::before {
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  background-image: var(--bs-halftone);
-  background-size: var(--bs-halftone-size);
-  content: "";
-  opacity: .45;
-  pointer-events: none;
-  -webkit-mask-image: radial-gradient(ellipse at 50% 0%, #000 0%, transparent 72%);
-  mask-image: radial-gradient(ellipse at 50% 0%, #000 0%, transparent 72%);
-}
-/* Lift only the layout children above the texture. Using `.site-shell > *`
-   here would also override position:fixed on the ambient overlays, dragging
-   them back into normal flow and pushing the header down by their full size.
-   The header is deliberately excluded: it is fixed, and this selector would
-   out-specify that and force it back into flow. */
 .site-shell > main,
 .site-shell > footer { position: relative; z-index: 1; }
 
 .site-shell__header {
-  /* Fixed rather than sticky: a sticky bar scrolls out of the viewport once the
-     page passes its height, so translating it back on scroll-up had no effect
-     (it was already 288px above the fold). Fixed keeps it anchored to the
-     viewport and lets the tuck animation actually bring it back. */
   position: fixed;
   top: .6rem;
   left: 50%;
@@ -339,31 +343,22 @@ watch([drawerOpen, settingsOpen, compassOpen, companionOpen, pocketOpen], (panel
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
-  max-width: 1180px;
+  gap: .3rem;
+  box-sizing: border-box;
   width: calc(100% - 2 * clamp(1rem, 4vw, 4rem));
-  padding: .7rem 1.2rem;
-  border: 1px solid var(--bs-hairline);
-  border-radius: 999px;
-  /* A flat translucent fill disappeared against the very light page gradient,
-     reading as an empty strip. A subtle two-stop gradient plus a stronger
-     opaque base gives the bar an edge to sit against. */
-  background:
-    linear-gradient(135deg, rgba(255, 250, 245, .97), rgba(255, 240, 247, .95));
-  box-shadow: 0 12px 40px rgba(95, 66, 118, .12), inset 0 1px 0 rgba(255, 255, 255, .7);
-  will-change: transform;
+  max-width: 70rem;
+  padding: .7rem 1.1rem;
+  border: 1px solid transparent;
+  border-radius: .5rem;
+  color: var(--bs-ink);
+  background: transparent;
   transition: transform var(--bs-dur-base) var(--bs-ease-glide), box-shadow var(--bs-dur-base) ease, background-color var(--bs-dur-base) ease;
 }
-
-/* Scrolled a little: tighten the shadow so the bar separates from content. */
-.site-shell__header.is-scrolled { box-shadow: 0 16px 44px rgba(95, 66, 118, .18), inset 0 1px 0 rgba(255, 255, 255, .7); }
-
-/* Dark theme needs its own fill; the light gradient above would glow. */
-:root.bs-dark .site-shell__header {
-  background: linear-gradient(135deg, rgba(48, 40, 64, .97), rgba(40, 33, 55, .95));
-  box-shadow: 0 12px 40px rgba(0, 0, 0, .4), inset 0 1px 0 rgba(255, 255, 255, .06);
+.site-shell__header.is-scrolled {
+  background: var(--bs-page-bottom);
+  border-color: var(--bs-hairline);
+  box-shadow: 0 6px 22px #082b3f14;
 }
-:root.bs-dark .site-shell__header.is-scrolled { box-shadow: 0 16px 44px rgba(0, 0, 0, .48), inset 0 1px 0 rgba(255, 255, 255, .06); }
 
 /* Scrolling down tucks it above the viewport; scrolling up drops it back. */
 .site-shell__header.is-tucked { transform: translateX(-50%) translateY(calc(-100% - .8rem)); }
@@ -372,52 +367,40 @@ watch([drawerOpen, settingsOpen, compassOpen, companionOpen, pocketOpen], (panel
 .site-shell__main { padding-top: 3.9rem; }
 .site-shell--home .site-shell__main { padding-top: 0; }
 
-/* The brand is a wordmark, not a headline: keep it close to the nav text so it
-   does not dominate the bar. */
-.site-shell__brand { display: inline-flex; align-items: center; gap: .4rem; color: var(--bs-ink); font-size: .95rem; font-weight: 700; letter-spacing: .01em; text-decoration: none; text-shadow: 1px 1px 0 rgba(255, 228, 138, .55); }
-:root.bs-dark .site-shell__brand { text-shadow: 1px 1px 0 rgba(255, 228, 138, .16); }
-.site-shell__brand-mark { font-size: 1rem; transition: transform var(--bs-dur-base) ease; }
-.site-shell__brand:hover .site-shell__brand-mark { transform: rotate(-14deg) scale(1.15); }
-.site-shell__header nav { display: flex; align-items: center; gap: .3rem; flex-wrap: wrap; justify-content: flex-end; }
-.site-shell__header nav a { position: relative; padding: .45rem .75rem; border-radius: 999px; color: var(--bs-ink-soft); font-size: .9rem; text-decoration: none; transition: var(--bs-dur-quick) ease; }
+.site-shell__brand { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; gap: .6rem; color: inherit; font-size: 1.05rem; font-weight: 600; letter-spacing: .02em; text-decoration: none; }
+.site-shell__brand-mark { flex: none; transition: transform var(--bs-dur-base) ease; }
+.site-shell__brand:hover .site-shell__brand-mark { transform: rotate(-10deg) scale(1.09); }
+.site-shell__header nav { display: flex; align-items: center; gap: .3rem; margin-left: auto; justify-content: flex-end; }
+.site-shell__header nav a { position: relative; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-width: 44px; min-height: 44px; padding-inline: clamp(.55rem, 1.08vw, .86rem); color: inherit; font-size: 1rem; text-decoration: none; }
 .site-shell__skip { position: fixed; top: .45rem; left: 1rem; z-index: 130; padding: .48rem .8rem; border: 1.5px solid var(--bs-ink-line); border-radius: 999px; background: var(--bs-yellow); color: var(--bs-ink-on-accent); font-size: .8rem; font-weight: 700; text-decoration: none; box-shadow: var(--bs-sticker-shadow); transform: translateY(-.4rem); opacity: 0; pointer-events: none; transition: opacity var(--bs-dur-quick) ease, transform var(--bs-dur-quick) var(--bs-ease-pop); }
 .site-shell__skip:focus-visible { opacity: 1; pointer-events: auto; transform: none; outline: 3px solid rgba(185, 167, 255, .72); outline-offset: 3px; }
 .site-shell__main:focus { outline: none; }
-.site-shell__header nav a::after { content: ''; position: absolute; inset: auto .8rem -1px; height: 2px; border-radius: 999px; background: linear-gradient(90deg, var(--bs-pink), var(--bs-peach), var(--bs-lilac)); opacity: 0; transform: scaleX(.3); transition: var(--bs-dur-base) ease; }
-.site-shell__header nav a:hover, .site-shell__header nav a.router-link-active { color: var(--bs-ink); background: rgba(255, 143, 179, .16); transform: translateY(-2px); }
-:root.bs-dark .site-shell__header nav a:hover, :root.bs-dark .site-shell__header nav a.router-link-active { background: rgba(255, 143, 179, .22); }
-.site-shell__header nav a:hover::after, .site-shell__header nav a.router-link-active::after { opacity: 1; transform: scaleX(1); }
-.site-shell__header nav .site-shell__search { border: 1px dashed rgba(185, 167, 255, .6); }
-/* The star-map entry is the one playful detour in a conventionally ordered
-   navigation. A warm daub keeps it discoverable without shouting over the
-   content links, and its tilt is reset on hover so the label stays legible. */
-.site-shell__header nav .site-shell__explore { margin-right: .15rem; border: 1px solid rgba(255, 143, 179, .34); background: linear-gradient(135deg, rgba(255, 228, 138, .34), rgba(255, 143, 179, .18)); color: var(--bs-accent-ink); font-weight: 600; transform: rotate(-1.2deg); }
-.site-shell__header nav .site-shell__explore:hover, .site-shell__header nav .site-shell__explore.router-link-active { background: linear-gradient(135deg, rgba(255, 228, 138, .64), rgba(255, 143, 179, .3)); transform: rotate(0) translateY(-2px); }
-.site-shell__header nav .site-shell__desk { border: 1px dashed rgba(158, 230, 208, .75); background: rgba(158, 230, 208, .13); color: var(--bs-ink); font-weight: 600; }
-.site-shell__header nav .site-shell__desk:hover, .site-shell__header nav .site-shell__desk.router-link-active { background: rgba(158, 230, 208, .28); }
-/* 微光是轻内容入口：用一条手写的暖色下划线标出来，不额外加一个按钮。 */
-.site-shell__header nav .site-shell__glints { color: var(--bs-accent-ink); }
-.site-shell__header nav .site-shell__glints::after { opacity: .45; transform: scaleX(1); background: linear-gradient(90deg, var(--bs-peach), var(--bs-yellow)); }
-.site-shell__header nav .site-shell__glints:hover::after,
-.site-shell__header nav .site-shell__glints.router-link-active::after { opacity: 1; }
-
-.site-shell__actions { display: flex; align-items: center; gap: .4rem; }
+.site-shell__header nav a::after { content: ''; position: absolute; inset: auto .64rem .28rem; height: .3rem; background: var(--home-pen); clip-path: polygon(0% 60%,25% 10%,66% 4%,100% 45%,49% 58%,0% 100%); transform: scaleX(0); transform-origin: left; transition: transform var(--bs-dur-base) ease; }
+.site-shell__header nav a:is(:hover,.router-link-active)::after { transform: scaleX(1); }
+.site-shell__header nav a.site-shell__search { margin-left: .65rem; padding: 0; }
+.site-shell__header nav :deep(button) { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; background: transparent; border-color: transparent; text-shadow: inherit; color: inherit; padding: 0; backdrop-filter: none; }
+.site-shell__header :deep(.ambient-toggle__copy), .site-shell__header :deep(.theme-toggle__label) { display: none; }
+.site-shell__header :deep(.ambient-toggle__icon) { color: inherit; }
+.site-shell__header :deep(.ambient-toggle__icon > span) { font-size: 1.2rem; line-height: 1; }
+.site-shell__header :deep(.ambient-toggle__icon i) { display: block; inset: -.25rem; }
+.site-shell__header :deep(.theme-toggle .theme-toggle__sky) { background: none; box-shadow: none; }
+.site-shell__header :deep(.theme-toggle__sun), .site-shell__header :deep(.theme-toggle__moon) { color: inherit; font-size: 1.22rem; }
+.site-shell__header :deep(.theme-toggle__stars) { color: inherit; }
+.site-shell__actions { display: flex; align-items: center; gap: .15rem; }
 /* Keep teleported content visible until the media-query handler moves it.
    display:none would blur a focused card before that handler can capture it. */
 .site-shell__companion-slot { display:contents; }
-.site-shell__icon-btn { display: grid; place-items: center; width: 2.35rem; height: 2.35rem; padding: 0; border: 1px solid var(--bs-hairline); border-radius: 50%; background: var(--bs-surface-soft); color: var(--bs-ink); font-size: 1rem; line-height: 1; cursor: pointer; transition: var(--bs-dur-quick) var(--bs-ease-pop); }
-.site-shell__icon-btn:hover { background: rgba(255, 143, 179, .18); transform: translateY(-2px) rotate(-6deg); }
-.site-shell__icon-btn:active { background: var(--bs-tint-pink); box-shadow: inset 0 2px 4px rgba(95, 66, 118, .18); transform: translateY(1px) rotate(-2deg); }
-.site-shell__icon-btn:focus-visible { outline: 3px solid rgba(185, 167, 255, .72); outline-offset: 3px; }
-.site-shell__compass-btn { border-color: rgba(255, 228, 138, .7); background: linear-gradient(135deg, rgba(255, 228, 138, .3), rgba(255, 143, 179, .16)); }
-.site-shell__compass-glyph { color: var(--bs-accent-ink); transition: transform var(--bs-dur-base) var(--bs-ease-pop); }
-.site-shell__compass-btn:hover .site-shell__compass-glyph { transform: rotate(90deg) scale(1.15); }
+.site-shell__icon-btn { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; border: 0; border-radius: 50%; background: transparent; color: inherit; text-shadow: inherit; font-size: 1.2rem; line-height: 1; cursor: pointer; transition: background-color var(--bs-dur-quick) ease; }
+.site-shell__icon-btn:hover, .site-shell__header nav :deep(button:hover) { background: #88afbd33; }
+.site-shell__header :is(a,button):focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
+.site-shell__compass-glyph { transition: transform var(--bs-dur-base) var(--bs-ease-pop); }
+.site-shell__compass-btn:hover .site-shell__compass-glyph { transform: rotate(22deg) scale(1.08); }
 /* The drawer is the phone navigation; the hamburger only appears when the
    horizontal nav would wrap into an unreadable stack. */
 .site-shell__menu-btn { display: none; }
 .site-shell__main { flex: 1; width: 100%; max-width: 1180px; margin: 0 auto; }
 .site-shell__footer { width: 100%; margin-top: 5rem; }
-.site-shell__footer-inner { max-width: 1180px; margin: 0 auto; padding: 1.6rem 1.4rem 1.2rem; border: 1px solid var(--bs-hairline); border-radius: 1.6rem 1.6rem 0 0; background: var(--bs-paper-strong); box-shadow: 0 -12px 40px rgba(95, 66, 118, .08); backdrop-filter: blur(18px); }
+.site-shell__footer-inner { max-width: 68rem; margin: 0 auto; padding: 1.6rem 1rem 1.2rem; border-top: 1px solid var(--bs-hairline); }
 .site-shell__footer-brand strong { color: var(--bs-ink); }
 .site-shell__footer-brand p { margin: .3rem 0 0; color: var(--bs-ink-soft); font-size: .9rem; }
 .site-shell__footer-note { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem .75rem; margin: 0; color: var(--bs-ink-soft); font-size: .75rem; }
@@ -441,7 +424,7 @@ watch([drawerOpen, settingsOpen, compassOpen, companionOpen, pocketOpen], (panel
   .site-shell__header { padding: .45rem .55rem .45rem .85rem; }
   .site-shell__icon-btn { font-size: .92rem; }
 }
-@media (max-width: 340px) {
+@media (max-width: 410px) {
   /* Keep all four useful controls visible on 320px phones; the wordmark stays
      available to assistive tech through the link's aria-label. */
   .site-shell__brand { gap: .2rem; }
@@ -455,6 +438,34 @@ watch([drawerOpen, settingsOpen, compassOpen, companionOpen, pocketOpen], (panel
 /* Keep the artwork flush with the viewport on every breakpoint while the
    navigation keeps its own floating inset. */
 .site-shell--home { padding-top: 0; }
+.site-shell--home .site-shell__header:not(.is-scrolled) {
+  color: #fffdf4;
+  text-shadow: 0 1px 6px #0d2d44b3;
+  --home-pen: #ffdb80;
+}
+.site-shell--home .site-shell__footer {
+  --home-harbour: #173849;
+  width: 100vw; margin: 0 calc(50% - 50vw);
+  background: linear-gradient(transparent max(10rem, 19vw), var(--home-harbour) max(10rem, 19vw));
+}
+html.bs-dark .site-shell--home .site-shell__footer { --home-harbour: #0b1826; }
+.site-shell--home .site-shell__footer-inner { box-sizing: border-box; max-width: 68rem; padding: 0 0 1.25rem; border: 0; border-radius: 0; background: transparent; box-shadow: none; backdrop-filter: none; }
+.site-shell--home .site-shell__footer-note { font-size: .86rem; color: #c5dadd; border-top: 1px solid #95c1ce40; padding-block: .55rem; }
+.site-shell--home .site-shell__footer-note a { color: #eaf7ee; }
+@media (max-width: 768px) {
+  .site-shell--home .site-shell__footer-inner { padding-inline: 1.65rem; }
+}
+@media (min-width: 769px) {
+  /* Leave the fixed companion and reading tools outside the text columns. */
+  .site-shell--home { --home-gutter: calc(var(--bs-dock-edge) + 4.75rem); }
+  .site-shell--home :is(.site-shell__main,.site-shell__footer-inner) {
+    max-width: min(68rem, calc(100vw - 2 * var(--home-gutter)));
+  }
+}
+@media (max-width: 480px) {
+  .site-shell__header { width: calc(100% - 1.2rem); padding-inline: .55rem; }
+  .site-shell--home .site-shell__footer-inner { padding-inline: 1.4rem; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .site-shell__header, .site-shell__icon-btn { transition: none; }
@@ -466,19 +477,19 @@ html.bs-reduced-motion .site-shell__icon-btn:active { transform: none; }
 .site-shell__header.is-tucked { pointer-events: none; }
 .site-shell__header:focus-within { transform:translateX(-50%); pointer-events:auto; }
 .reading-pocket-trigger { position:relative; display:none; }
-.reading-pocket-trigger__bag { position:relative; display:block; width:1.5rem; height:1.4rem; margin-top:.25rem; border:1.5px solid var(--bs-ink-line); border-radius:.35rem .35rem .5rem .5rem; background:linear-gradient(145deg,var(--bs-yellow),var(--bs-peach)); box-shadow:1px 2px 0 var(--bs-ink-line); }
-.reading-pocket-trigger__bag::before { position:absolute; left:.35rem; right:.35rem; top:-.4rem; height:.4rem; border:1.5px solid var(--bs-ink-line); border-bottom:0; border-radius:.4rem .4rem 0 0; content:''; }
-.reading-pocket-trigger__bag i { position:absolute; inset:-1px -1px auto; height:.55rem; border-bottom:1px dashed var(--bs-ink-line); border-radius:.3rem .3rem .2rem .2rem; background:var(--bs-mint); transform-origin:50% 0; transition:transform var(--bs-dur-base) var(--bs-ease-pop); }
-.reading-pocket-trigger__bag b { position:absolute; inset:.4rem 0 0; display:grid; place-items:center; color:var(--bs-ink-on-accent); font-size:.7rem; }
-.reading-pocket-trigger:hover .reading-pocket-trigger__bag i, .reading-pocket-trigger[aria-expanded="true"] .reading-pocket-trigger__bag i { transform:rotate(-9deg) translateY(-2px); }
-.reading-pocket-trigger__count { position:absolute; top:-.1rem; right:-.1rem; min-width:1rem; padding:.05rem .15rem; border-radius:999px; background:var(--bs-pink); color:var(--bs-ink-on-accent); font-size:.58rem; font-weight:700; line-height:1.1; pointer-events:none; }
+.reading-pocket-trigger__bag { overflow: visible; filter: drop-shadow(0 2px 2px #14384924); }
+.reading-pocket-trigger__flap { transform-origin: 16px 9px; }
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.bs-reduced-motion) .reading-pocket-trigger__flap { transition: transform var(--bs-dur-base) var(--bs-ease-pop); }
+  html:not(.bs-reduced-motion) .reading-pocket-trigger:is(:hover,:focus-visible,[aria-expanded=true]) .reading-pocket-trigger__flap { transform: scaleY(.6); }
+}
+.reading-pocket-trigger__count { position:absolute; top:-.1rem; right:-.1rem; min-width:1rem; padding:.05rem .15rem; border-radius:999px; background:#ffcf79; color:#17394a; font-size:.68rem; font-weight:700; line-height:1.1; pointer-events:none; }
 .reading-pocket-trigger.is-bump .reading-pocket-trigger__bag { animation:pocket-fed .48s var(--bs-ease-pop); }
 @keyframes pocket-fed { 40% { transform:translateY(-3px) rotate(-10deg); } 75% { transform:rotate(6deg); } }
 @media (max-width:1180px), (max-height:600px) {
   .site-shell__actions .reading-pocket-trigger { display:grid; width:2.75rem; height:2.75rem; flex:none; }
   .site-shell__actions .site-shell__compass-btn { display:none; }
 }
-@media (prefers-reduced-motion:reduce) { .reading-pocket-trigger__bag i { transition:none; } .reading-pocket-trigger.is-bump .reading-pocket-trigger__bag { animation:none; } }
-html.bs-reduced-motion .reading-pocket-trigger__bag i { transition:none; }
+@media (prefers-reduced-motion:reduce) { .reading-pocket-trigger.is-bump .reading-pocket-trigger__bag { animation:none; } }
 html.bs-reduced-motion .reading-pocket-trigger.is-bump .reading-pocket-trigger__bag { animation:none; }
 </style>

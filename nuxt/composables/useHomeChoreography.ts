@@ -8,6 +8,7 @@ export const useHomeChoreography = (
   stories: Ref<HTMLElement | null>,
 ) => {
   const changingStories = ref(false);
+  const { ambientMotion } = useAppearance();
   const animations = new Map<Animation, { target: HTMLElement; kind: 'reveal' | 'stories' }>();
   const seen = new WeakSet<Element>();
   let observer: IntersectionObserver | undefined;
@@ -31,7 +32,7 @@ export const useHomeChoreography = (
     changingStories.value = false;
   };
   const play = (target: HTMLElement, frames: Keyframe[], options: KeyframeAnimationOptions, kind: 'reveal' | 'stories') => {
-    if (!mounted || reduced || document.hidden || !target.animate || target.contains(document.activeElement)) return;
+    if (!mounted || reduced || ambientMotion.value === 'paused' || document.hidden || !target.animate || target.contains(document.activeElement)) return;
     const animation = target.animate(frames, options);
     animation.id = `home-${kind}`;
     animations.set(animation, { target, kind });
@@ -51,6 +52,7 @@ export const useHomeChoreography = (
     }
   };
   const onVisibility = () => { if (document.hidden) stopAll(); };
+  watch(ambientMotion, (mode) => { if (mode === 'paused') stopAll(); });
 
   const transitionStories = async (update: () => void) => {
     const version = ++storyVersion;
@@ -98,10 +100,11 @@ export const useHomeChoreography = (
         if (!entry.isIntersecting || seen.has(target) || !target.isConnected) continue;
         seen.add(target);
         observer?.unobserve(target);
+        const order = Number(target.dataset.revealOrder || 0);
         play(target, [
-          { opacity: .35, translate: '0 18px' },
+          { opacity: .25, translate: order ? (order % 2 ? '-16px 34px' : '16px 34px') : '0 22px' },
           { opacity: 1, translate: 'none' },
-        ], { duration: 600, delay: Number(target.dataset.revealOrder || 0) % 2 * 65, easing: 'cubic-bezier(.16, 1, .3, 1)', fill: 'backwards' }, 'reveal');
+        ], { duration: 720, delay: order % 2 * 65, easing: 'cubic-bezier(.16, 1, .3, 1)', fill: 'backwards' }, 'reveal');
       }
     }, { threshold: .06, rootMargin: '0px 0px -24px 0px' });
     root.value?.querySelectorAll('[data-home-reveal]').forEach((node) => observer?.observe(node));

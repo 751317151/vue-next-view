@@ -138,18 +138,18 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.waypoint { --waypoint-paper: #fffaf2; --waypoint-line: #d9c3b6; --waypoint-ink: #66515b; position: relative; z-index: 8; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 .7rem; margin: 1.8rem 0 0; padding: .25rem .65rem .35rem .3rem; border: 1px solid var(--waypoint-line); border-radius: .45rem 1rem 1rem .45rem; background: var(--waypoint-paper); box-shadow: 0 7px 0 -4px var(--waypoint-paper), 0 8px 0 -4px var(--waypoint-line), 0 12px 25px rgba(84, 60, 62, .09); color: var(--bs-ink); }
+.waypoint { --waypoint-paper: var(--bs-page-bottom); --waypoint-line: var(--home-rule); --waypoint-ink: var(--bs-accent-ink); position: relative; z-index: 8; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 .7rem; margin: .55rem 0 0; padding: .22rem .25rem .35rem 0; border-block: 1px solid var(--waypoint-line); background: var(--waypoint-paper); color: var(--bs-ink); }
 .waypoint.is-ready { position: sticky; top: var(--waypoint-top, 5rem); }
 .waypoint::before { position: absolute; top: .65rem; bottom: .8rem; left: -.18rem; width: .35rem; background: radial-gradient(circle, var(--waypoint-line) 1.5px, var(--waypoint-paper) 2px) center / 5px 9px; content: ''; pointer-events: none; }
 .waypoint__paper { min-width: 0; }
 .waypoint__summary { display: flex; align-items: center; gap: .8rem; min-height: 3.5rem; padding: .1rem .25rem; border-radius: .45rem; cursor: pointer; list-style: none; }
 .waypoint__summary::-webkit-details-marker { display: none; }
-.waypoint__stamp { display: grid; align-content: center; flex: 0 0 3.5rem; gap: .05rem; align-self: stretch; border-right: 1px dashed var(--waypoint-line); text-align: center; color: var(--waypoint-ink); font-variant-numeric: tabular-nums; }
+.waypoint__stamp { display: grid; align-content: center; flex: 0 0 3.5rem; gap: .05rem; align-self: stretch; border-right: 1px solid var(--waypoint-line); text-align: center; color: var(--waypoint-ink); font-variant-numeric: tabular-nums; }
 .waypoint__stamp b { font-family: Georgia, serif; font-size: 1.65rem; font-weight: 500; line-height: 1; animation: waypoint-ink .28s ease-out; }
 .waypoint__stamp small { font-size: .6rem; letter-spacing: .1em; }
 .waypoint__copy { display: grid; gap: .15rem; min-width: 0; }
-.waypoint__copy small { color: var(--waypoint-ink); font-size: .68rem; letter-spacing: .04em; line-height: 1.5; }
-.waypoint__copy strong { overflow: hidden; color: var(--bs-ink); font-size: .88rem; font-weight: 600; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
+.waypoint__copy small { color: var(--waypoint-ink); font-size: .8rem; letter-spacing: .04em; line-height: 1.5; }
+.waypoint__copy strong { overflow: hidden; color: var(--bs-ink); font-size: 1rem; font-weight: 600; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
 .waypoint__fold { margin-left: auto; padding: 0 .15rem; color: var(--waypoint-ink); font-size: 1.1rem; transition: transform .2s ease; }
 .waypoint__paper[open] .waypoint__fold { transform: rotate(180deg); }
 .waypoint__steps { display: flex; align-self: start; gap: .25rem; margin-top: .4rem; }
@@ -172,7 +172,6 @@ onBeforeUnmount(() => {
 .waypoint__chapters .is-subsection a { padding-left: 1.25rem; }
 .waypoint__chapters a[aria-current], .waypoint__chapters a:hover { border-color: var(--waypoint-line); background: var(--bs-tint-yellow); }
 .waypoint :is(a, summary):focus-visible { outline: 2px solid var(--bs-link-strong); outline-offset: 2px; }
-:global(html.bs-dark .waypoint) { --waypoint-paper: #302a3b; --waypoint-line: #675363; --waypoint-ink: #e5c3bc; box-shadow: 0 7px 0 -4px var(--waypoint-paper), 0 8px 0 -4px var(--waypoint-line), 0 12px 25px rgba(0, 0, 0, .2); }
 @keyframes waypoint-ink { from { opacity: .25; transform: translateY(3px); } to { opacity: 1; transform: none; } }
 @keyframes waypoint-unfold { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 @media (max-width: 440px) {

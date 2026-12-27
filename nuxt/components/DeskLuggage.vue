@@ -200,7 +200,7 @@ onBeforeUnmount(() => {
           <path d="M33 51v2m14-2v2m-9 2c1 2 3 2 4 0" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
           <path d="m62 11 2-5m5 9 5-1M8 13l-4-3" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
         </svg>
-        <span class="desk-luggage__title"><strong>书桌行李箱</strong><small>把这一路的小小心动，打包带走。</small></span>
+        <span class="desk-luggage__title"><strong>书桌行李箱</strong><small>换设备或清缓存前，记得备份。</small></span>
         <span class="desk-luggage__open" aria-hidden="true">＋</span>
       </summary>
 
@@ -245,8 +245,8 @@ onBeforeUnmount(() => {
 <style scoped>
 .desk-luggage { margin: 1rem 0 1.4rem; color: var(--bs-ink); scroll-margin-top: 7rem; }
 .desk-luggage:focus-visible { outline: 2px solid var(--bs-link-strong); outline-offset: 4px; border-radius: 1.25rem; }
-.desk-luggage__case { border: 1px dashed var(--bs-border-accent); border-radius: 1.25rem; background: var(--bs-paper-strong); }
-.desk-luggage__summary { display: flex; align-items: center; gap: .7rem; padding: .65rem 1rem; border-radius: 1.25rem; list-style: none; cursor: pointer; transition: background var(--bs-dur-quick) ease; }
+.desk-luggage__case { border-block: 1px dashed var(--bs-border-accent); }
+.desk-luggage__summary { display: flex; align-items: center; gap: .7rem; padding: .9rem .2rem; list-style: none; cursor: pointer; transition: background var(--bs-dur-quick) ease; }
 .desk-luggage__summary::-webkit-details-marker { display: none; }
 .desk-luggage__summary:hover { background: var(--bs-tint-yellow); }
 .desk-luggage__drawing { flex: 0 0 3.6rem; width: 3.6rem; height: 3.5rem; color: var(--bs-ink-on-accent); transform: rotate(-5deg); }
@@ -255,7 +255,7 @@ onBeforeUnmount(() => {
 .desk-luggage__title { display: grid; gap: .18rem; min-width: 0; }
 .desk-luggage__title strong { font-size: 1rem; }
 .desk-luggage__title small { color: var(--bs-ink-soft); font-size: .78rem; line-height: 1.6; }
-.desk-luggage__open { display: grid; place-items: center; flex: 0 0 1.8rem; width: 1.8rem; height: 1.8rem; margin-left: auto; border: 1px solid var(--bs-border); border-radius: 50%; color: var(--bs-ink-soft); transition: transform var(--bs-dur-quick) var(--bs-ease-pop); }
+.desk-luggage__open { display: grid; place-items: center; flex: 0 0 1.8rem; width: 1.8rem; height: 1.8rem; margin-left: auto; color: var(--bs-link); font-size: 1.5rem; transition: transform var(--bs-dur-quick) var(--bs-ease-pop); }
 .desk-luggage__case[open] .desk-luggage__open { transform: rotate(45deg); }
 .desk-luggage__case[open] .desk-luggage__drawing { animation: luggage-welcome var(--bs-dur-slow) var(--bs-ease-pop) both; }
 .desk-luggage__body { margin: 0 1rem; padding: .2rem .2rem 1.15rem; border-top: 1px dashed var(--bs-border); }
@@ -292,7 +292,7 @@ onBeforeUnmount(() => {
 @keyframes luggage-welcome { 0% { transform: rotate(-5deg); } 45% { transform: translateY(-3px) rotate(4deg); } 100% { transform: rotate(-3deg); } }
 @keyframes luggage-unpack { from { opacity: 0; } to { opacity: 1; } }
 @media (max-width: 600px) {
-  .desk-luggage__summary { gap: .55rem; padding: .7rem; }
+  .desk-luggage__summary { gap: .55rem; padding: .7rem .1rem; }
   .desk-luggage__drawing { flex-basis: 2.8rem; width: 2.8rem; height: 3rem; }
   .desk-luggage__body { margin: 0 .7rem; padding-right: 0; padding-left: 0; }
   .desk-luggage__preview { padding: .75rem; }

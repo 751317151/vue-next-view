@@ -11,6 +11,7 @@ import {
 
 interface Frontmatter {
   title?: string;
+  cover?: string;
   category?: string;
   tags?: string[];
   date?: string;
@@ -49,7 +50,7 @@ const parseFrontmatter = (raw: string): { meta: Frontmatter; body: string } => {
     const value = match[2]!.trim().replace(/^["']|["']$/g, '');
     if (key === 'tags') {
       meta.tags = value.replace(/^\[|\]$/g, '').split(',').map((tag) => tag.trim()).filter(Boolean);
-    } else if (key === 'title' || key === 'category' || key === 'date' || key === 'updatedAt' || key === 'slug' || key === 'id' || key === 'draft' || key === 'revisions') {
+    } else if (key === 'title' || key === 'cover' || key === 'category' || key === 'date' || key === 'updatedAt' || key === 'slug' || key === 'id' || key === 'draft' || key === 'revisions') {
       meta[key] = value;
     } else if (key === 'description' || key === 'summary') {
       // 两个键都接受，但 `summary` 的优先级更高，所以先各存一份。
@@ -173,7 +174,7 @@ const loadArticles = async (): Promise<PublicArticleRecord[]> => {
       slug: entry.slug,
       articleTitle: entry.meta.title,
       articleContent: entry.body,
-      articleCover: '',
+      articleCover: entry.meta.cover || '',
       createTime: entry.meta.date,
       updateTime: reconcileArticleRevisionDate({
         publishedAt: entry.meta.date,

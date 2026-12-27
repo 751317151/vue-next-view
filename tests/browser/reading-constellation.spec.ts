@@ -46,7 +46,7 @@ test('touch selection previews the actual bookmark and only the article link lea
   await sky(page).getByRole('radio', { name: '观测《纸上有一只小猫》，创意实验，已读完', exact: true }).tap();
   await expect(note(page)).toHaveAttribute('data-slug', 'css-art');
   await expect(note(page)).toContainText('已读完');
-  await expect(page).toHaveURL((url) => url.pathname === '/desk');
+  await expect(page).toHaveURL(response.url());
   expect(await page.evaluate((key) => localStorage.getItem(key), key)).toBe(before);
   await expect(sky(page).getByRole('link', { name: '回到这篇文章', exact: true })).toHaveAttribute('href', '/article/css-art');
   await sky(page).getByRole('link', { name: '回到这篇文章', exact: true }).click();

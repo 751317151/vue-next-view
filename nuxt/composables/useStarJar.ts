@@ -68,16 +68,12 @@ export const useStarJar = () => {
   return { ...collection, stars, has, collect, remove, toggle, clear };
 };
 
-/**
- * 收藏时让一颗小星星从点击处飞进瓶子。
- * 用 window 事件解耦：按钮只负责"从哪飞"，瓶子只负责"飞到哪"。
- * 传坐标而不是事件对象，键盘触发时可以用按钮中点当起点。
- */
-export const flyStarToJar = (origin: { x: number; y: number }, emoji: string) => {
+// 收藏入口、飞行轨迹和瓶内都用这一笔四角星，文章自己的图案留给清单。
+export const JAR_STAR_PATH = 'M0 -6L1.6 -1.6L5.8 0L1.7 1.5L0 6L-1.7 1.5L-5.8 0L-1.7 -1.6Z';
+
+export interface StarFlight { x: number; y: number; slug: string }
+
+export const flyStarToJar = (origin: StarFlight) => {
   if (!isBrowser()) return;
-  window.dispatchEvent(
-    new CustomEvent('star-jar:fly', {
-      detail: { x: origin.x, y: origin.y, emoji },
-    }),
-  );
+  window.dispatchEvent(new CustomEvent<StarFlight>('star-jar:fly', { detail: origin }));
 };

@@ -129,6 +129,18 @@ const closeCard = async () => {
   if (active) previewButton.value?.focus({ preventScroll: true });
 };
 
+// The old article can stay mounted while the next route loads. Release the
+// font wait immediately, including its fallback timer, before it can draw.
+const cancelPendingCard = () => {
+  if (busy.value !== 'card') return;
+  operation += 1;
+  busy.value = null;
+  finishFontWait?.();
+};
+onBeforeRouteLeave(cancelPendingCard);
+onBeforeRouteUpdate((to, from) => {
+  if (to.path !== from.path) cancelPendingCard();
+});
 onMounted(() => { active = true; ready.value = true; });
 onBeforeUnmount(() => { active = false; operation += 1; copyController?.abort(); finishFontWait?.(); });
 </script>

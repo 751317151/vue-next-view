@@ -28,6 +28,19 @@ for (const mood of moods) {
   });
 }
 
+test('the dial steps through the four topics and cycles back without submitting', async ({ page }) => {
+  await openStation(page);
+  const dial = station(page).getByRole('button', { name: '切换到下一组文章' });
+  for (const index of [1, 2, 3, 0]) {
+    if (index % 2) await dial.click();
+    else await dial.press('Enter');
+    await expect(slider(page)).toHaveValue(String(index));
+    await expect(station(page).getByRole('radio', { name: moods[index]!.label })).toBeChecked();
+    await expect(station(page).getByRole('heading', { name: moods[index]!.title })).toBeVisible();
+    await expect(page).toHaveURL((url) => url.pathname === '/');
+  }
+});
+
 test('native radio and range keyboard choices stay in sync without moving the submit target', async ({ page }) => {
   await openStation(page);
   const button = station(page).getByRole('button', { name: '打开这组文章' });

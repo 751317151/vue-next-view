@@ -29,6 +29,9 @@ const articleBackedRouteRules = Object.fromEntries(
 // every tool that prepares .nuxt before doing real work.
 const nuxtCommand = process.argv[2];
 const isBuildCommand = nuxtCommand === 'build' || nuxtCommand === 'generate';
+// A cached document and its separately requested payload can span two edits.
+// In development, always render both from the current Markdown snapshot.
+const isDev = process.env.NODE_ENV === 'development';
 
 if (isBuildCommand && !hasSiteUrl && process.env.NUXT_ALLOW_LOCAL_ORIGIN !== '1') {
   throw new Error(
@@ -189,13 +192,13 @@ export default defineNuxtConfig({
     '/api/explore': { cache: false },
     '/api/explore/draw': { cache: false },
     ...articleBackedRouteRules,
-    '/glints/**': { swr: 3600 },
-    '/categories/**': { swr: useD1Content ? 300 : 3600 },
-    '/tags/**': { swr: useD1Content ? 300 : 3600 },
+    '/glints/**': isDev ? { cache: false } : { swr: 3600 },
+    '/categories/**': isDev ? { cache: false } : { swr: useD1Content ? 300 : 3600 },
+    '/tags/**': isDev ? { cache: false } : { swr: useD1Content ? 300 : 3600 },
     // 书桌内容全部来自 localStorage，服务端只需输出一张空桌面；
     // 不能走 SWR 缓存，否则每次导航都可能读到别人构建时的空态。
     '/desk': { prerender: true },
-    '/article/**': { swr: useD1Content ? 300 : 3600 },
+    '/article/**': isDev ? { cache: false } : { swr: useD1Content ? 300 : 3600 },
     '/admin/**': { ssr: false },
     // The search page reads ?q= and must never be baked as a static shell.
     '/search': { prerender: false },
@@ -211,8 +214,8 @@ export default defineNuxtConfig({
     },
     // Preserve attachment, XML and noindex headers on the prerendered file too.
     '/rss.opml': { ...crawlerRouteRules['/rss.opml'], headers: subscriptionOpmlHeaders },
-    '/api/articles': { cache: { maxAge: 300 } },
-    '/api/articles/**': { cache: { maxAge: 300 } },
+    '/api/articles': { cache: isDev ? false : { maxAge: 300 } },
+    '/api/articles/**': { cache: isDev ? false : { maxAge: 300 } },
     '/api/articles/**/comments': { cache: false },
     '/api/categories/**': { cache: { maxAge: 900 } },
     '/api/tags/**': { cache: { maxAge: 900 } },

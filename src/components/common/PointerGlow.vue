@@ -136,6 +136,18 @@ onBeforeUnmount(() => {
   border-color: rgba(255, 228, 138, 0.8);
 }
 
+/* The coastal canvas already paints a trail in the hero. Keep text and
+   artwork under the actual pointer clear, especially during selection. */
+:global(body.bs-blog .pointer-glow__core) {
+  width: 4px;
+  height: 4px;
+  background: #ffc26a;
+  box-shadow: 0 0 8px #efa64080;
+}
+:global(body.bs-blog .pointer-glow__ring) { border-color: #4196a576; }
+:global(body.bs-blog .pointer-glow.is-interactive .pointer-glow__ring) { border-color: #efa640bd; }
+:global(.site-shell--home:has(.home-hero.is-running:hover) .pointer-glow:not(.is-interactive)) { opacity: 0; }
+
 @media (prefers-reduced-motion: reduce) {
   .pointer-glow { display: none; }
 }

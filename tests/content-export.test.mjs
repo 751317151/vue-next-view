@@ -66,6 +66,23 @@ const withExportFixture = async (files, inspect) => {
   }
 };
 
+test('D1 export preserves optional article covers and clears them on removal', async () => {
+  const article = fixtureArticle('cover-note');
+  await withExportFixture({
+    'cover.md': article.replace('title:', 'cover: /covers/desk.webp\ntitle:'),
+    'plain.md': fixtureArticle('plain-note'),
+  }, async ({ database, exportSql, outputPath, contentDirectory }) => {
+    const covers = () => database.prepare('SELECT cover_url FROM content_articles ORDER BY slug').all().map((row) => row.cover_url);
+    exportSql();
+    database.exec(await readFile(outputPath, 'utf8'));
+    assert.deepEqual(covers(), ['/covers/desk.webp', '']);
+    await writeFile(path.join(contentDirectory, 'cover.md'), article);
+    exportSql();
+    database.exec(await readFile(outputPath, 'utf8'));
+    assert.deepEqual(covers(), ['', '']);
+  });
+});
+
 test('D1 export preserves mixed-case draft flags and keeps future articles out of the public query', async () => {
   await withExportFixture({
     'lower.md': fixtureArticle('lower', 'true'),

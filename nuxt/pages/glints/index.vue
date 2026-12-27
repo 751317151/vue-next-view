@@ -40,13 +40,15 @@ watch([() => route.hash, glints], showLinkedGlint, { flush: 'post' });
 <template>
   <div class="glints-page">
     <header class="glints-page__head">
-      <span class="glints-page__lantern" aria-hidden="true">
-        <i></i><b>✦</b>
-      </span>
-      <div>
-        <h1>微光</h1>
-        <p class="glints-page__lede">不必每件事都写成文章，这里收着适合一两分钟读完的短记。</p>
-      </div>
+      <svg viewBox="0 0 78 64" width="74" height="62" fill="none" aria-hidden="true">
+        <path d="M7 22 55 6l15 39-50 15Z" fill="#dc9768"/>
+        <path d="m13 15 50-8 8 40-51 8Z" fill="#fff4ce" stroke="currentColor" stroke-width="2"/>
+        <path d="M19 19 59 12l5 28-40 7Z" fill="#76bbc4"/>
+        <path d="m22 35 11-12 9 6 8-7 13 9 1 9-40 7Z" fill="#376478"/>
+        <circle cx="47" cy="20" r="4" fill="#fff0ab"/>
+        <path d="M12 1Q13 11 23 11 12 12 12 22 11 12 1 11 11 10 12 1Z" fill="#ffcb64" stroke="currentColor" stroke-width="1.5"/>
+      </svg>
+      <h1>微光</h1>
       <span v-if="!error" class="glints-page__count">{{ total }} 条短记</span>
     </header>
 
@@ -67,7 +69,7 @@ watch([() => route.hash, glints], showLinkedGlint, { flush: 'post' });
             :aria-pressed="view === 'calendar'"
             @click="view = 'calendar'"
           >
-            <span aria-hidden="true">🗓</span> 拾光年历
+            拾光年历
           </button>
           <button
             type="button"
@@ -76,7 +78,7 @@ watch([() => route.hash, glints], showLinkedGlint, { flush: 'post' });
             :aria-pressed="view === 'list'"
             @click="view = 'list'"
           >
-            <span aria-hidden="true">📜</span> 纸带清单
+            纸带清单
           </button>
         </div>
 
@@ -98,53 +100,17 @@ watch([() => route.hash, glints], showLinkedGlint, { flush: 'post' });
 .glints-page__unavailable a { display: inline-flex; align-items: center; gap: 1rem; min-height: 44px; padding: .4rem .7rem; border: 1px solid var(--bs-border-accent); border-radius: .3rem; color: var(--bs-ink-body); font-size: .8rem; text-decoration: none; }
 .glints-page__unavailable a:focus-visible { outline: 3px solid var(--bs-link-strong); outline-offset: 4px; }
 
-/* 页头是一盏挂在纸页边上的小灯：不是大标题海报，只是一个打开手账的动作。 */
-.glints-page__head {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  margin-bottom: 1.4rem;
-  padding: 1rem 1.15rem;
-  border: 1px solid var(--bs-border);
-  border-radius: 1.4rem;
-  background: var(--bs-paper-strong);
-  box-shadow: var(--bs-shadow-soft);
-}
-.glints-page__lantern {
-  position: relative;
-  display: grid;
-  place-items: center;
-  flex: 0 0 auto;
-  width: 2.8rem;
-  height: 3.2rem;
-  border: 1.5px solid var(--bs-ink-line);
-  border-radius: 45% 45% 38% 38% / 30% 30% 55% 55%;
-  background: radial-gradient(circle at 50% 35%, var(--bs-yellow), var(--bs-peach) 72%);
-  box-shadow: 3px 3px 0 var(--bs-ink-line);
-  transform: rotate(-4deg);
-}
-.glints-page__lantern i { position: absolute; top: -.5rem; width: 1.1rem; height: .45rem; border: 1.5px solid var(--bs-ink-line); border-radius: 999px; background: var(--bs-paper); }
-.glints-page__lantern b { color: var(--bs-ink-on-accent); font-size: 1.1rem; }
-
-.glints-page__head h1 { margin: 0; color: var(--bs-ink); font-size: clamp(1.5rem, 3vw, 1.95rem); line-height: 1.25; }
-.glints-page__lede { margin: .2rem 0 0; color: var(--bs-ink-soft); font-size: .88rem; line-height: 1.7; }
-.glints-page__count { flex: 0 0 auto; align-self: flex-start; padding: .1rem .5rem; border: 1px dashed var(--bs-border-accent); border-radius: 999px; color: var(--bs-accent-ink); font-size: .7rem; }
-.glints-page__empty { padding: 2rem 0; color: var(--bs-ink-muted); text-align: center; }
-
-/* 两种翻看方式：年历与纸带。选中像一枚被指甲轻轻按下的贴纸。 */
-.glints-page__view { display: inline-flex; gap: .25rem; margin-bottom: .85rem; padding: .22rem; border: 1px solid var(--bs-border); border-radius: 999px; background: var(--bs-surface-soft); }
-.glints-page__view-btn { display: inline-flex; gap: .3rem; align-items: center; padding: .32rem .7rem; border: 1px solid transparent; border-radius: 999px; background: transparent; color: var(--bs-ink-soft); font: inherit; font-size: .75rem; cursor: pointer; transition: transform var(--bs-dur-quick) var(--bs-ease-pop), background var(--bs-dur-quick) ease, color var(--bs-dur-quick) ease, border-color var(--bs-dur-quick) ease; }
-.glints-page__view-btn:hover { color: var(--bs-ink); transform: translateY(-1px); }
-.glints-page__view-btn.is-active { border-color: var(--bs-border-accent); background: var(--bs-tint-yellow); color: var(--bs-accent-ink); box-shadow: 1.5px 1.5px 0 var(--bs-ink-line); }
-.glints-page__view-btn:focus-visible { outline: 3px solid rgba(185, 167, 255, .72); outline-offset: 2px; }
-
-@media (max-width: 560px) {
-  .glints-page { padding-top: 1rem; }
-  .glints-page__head { align-items: flex-start; padding: .9rem; }
-  .glints-page__count { display: none; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .glints-page__lantern { transform: none; }
+.glints-page__head { display: flex; gap: .9rem; align-items: center; margin-block: 1rem 2.4rem; }
+.glints-page__head h1 { margin: 0; font-size: clamp(2.15rem,4.3vw,3.25rem); letter-spacing: .08em; font-weight: 600; }
+.glints-page__count { align-self: end; margin-bottom: .5rem; color: var(--bs-ink-soft); font-size: .95rem; }
+.glints-page__view { display: flex; gap: 1.25rem; margin-bottom: 1rem; border-bottom: 1px solid var(--home-rule); }
+.glints-page__view-btn { display: inline-flex; align-items: center; min-height: 44px; padding: .25rem; border: 0; border-bottom: 3px solid transparent; background: transparent; color: var(--bs-ink-soft); font: inherit; font-size: 1.05rem; cursor: pointer; }
+.glints-page__view-btn:hover, .glints-page__view-btn.is-active { color: var(--bs-ink); border-color: var(--home-pen); }
+.glints-page__view-btn:focus-visible { outline: 2px solid var(--bs-link); outline-offset: 2px; }
+@media (max-width: 740px) {
+  .glints-page { padding: .6rem .55rem 3rem; }
+  .glints-page__head { margin: .5rem 0 1rem; gap: .55rem; }
+  .glints-page__head svg { width: 3rem; height: auto; }
+  .glints-page__count { margin-bottom: .3rem; }
 }
 </style>

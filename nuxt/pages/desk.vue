@@ -154,10 +154,43 @@ onBeforeUnmount(() => {
 <template>
   <section class="desk">
     <header class="desk__head">
-      <span class="desk__lamp" aria-hidden="true">
-        <i class="desk__lamp-glow"></i>
-        <b>✎</b>
-      </span>
+      <svg class="desk__lamp" viewBox="0 0 340 180" aria-hidden="true" fill="none" stroke="#233e4b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <defs>
+          <linearGradient id="desk-light" x1=".6" x2=".35" y2="1">
+            <stop stop-color="#ffe387" stop-opacity=".8" /><stop offset="1" stop-color="#ffcf71" stop-opacity=".05" />
+          </linearGradient>
+        </defs>
+        <path d="M12 158q143-4 315 0m-188 8 93-1m-204 0h38" stroke="currentColor" opacity=".6" />
+        <g class="desk__lamp-glow" stroke="none">
+          <path d="M145 40 8 146Q82 169 167 157l23-94Z" fill="url(#desk-light)" />
+          <path d="m108 89 3 7 6 2-6 2-3 8-2-8-7-2 7-2Zm-40 11 1 4 4 1-4 1-1 5-2-5-4-1 4-1Z" fill="#edad46" />
+        </g>
+        <path d="M224 146 258 79 192 24M237 148l33-72-72-58" stroke="#578f91" stroke-width="5" />
+        <path d="m225 145 33-66L193 25m44 123 33-72-72-58" stroke-width="1.6" />
+        <circle cx="264" cy="77" r="9" fill="#ef9760" /><circle cx="264" cy="77" r="2.2" fill="#233e4b" />
+        <path d="M196 156v-5q2-13 36-13t34 13v5Z" fill="#77aca7" /><path d="M203 152h55M243 142l3-5h6" />
+        <g transform="rotate(31 171 47)">
+          <path d="M158 20v-7q0-7 14-7t13 7v7" fill="#f0a56c" />
+          <path d="M135 52q6-37 36-37 29 0 37 37l2 6h-78Z" fill="#78b5ad" />
+          <path d="M144 46q7-21 22-23" stroke="#e6f8e0" stroke-width="4" />
+          <ellipse cx="171" cy="58" rx="39" ry="6.5" fill="#ffcf74" />
+          <path d="M157 57a14 14 0 0 0 28 0q-14-4-28 0Z" fill="#fff5b6" stroke-width="1.5" />
+        </g>
+        <path d="M31 142 92 140v16h-61q-10-7 0-14Z" fill="#d87852" />
+        <path d="M90 143H35q-6 5 0 10h55" fill="#ffedc9" stroke-width="1.6" />
+        <path d="M35 140v-13l51 1q9 8 0 13Z" fill="#5a959d" /><path d="M38 131h43q5 3 1 6H37" fill="#faf4d9" stroke-width="1.6" />
+        <path d="M87 151v-10l49-3q11 0 12 4 7-4 15-3l47 5v10l-62 4Z" fill="#529096" />
+        <path d="m87 144 12-25q27-4 49 7 22-9 46 2l16 18q-43-3-62 8-25-12-61-10Z" fill="#fff7de" />
+        <path d="M148 127v27m-45-26q18-2 34 4m-37 3q17-2 29 2m28-5q14-3 27 1m-25 6q16-4 30 0" stroke-width="1.35" />
+        <path d="m85 169 14-8 63-3 3 6-65 4Z" fill="#ffc260" stroke-width="1.8" /><path d="m100 168-1-7m57-2 2 6" stroke-width="1.2" />
+        <g class="desk__steam" stroke="currentColor" stroke-width="1.8">
+          <path d="M280 112c-10-12 7-15 0-26m13 25c-7-9 8-13 2-20" />
+        </g>
+        <path d="M305 124q29-7 12 15l-14 4" stroke="#dd7851" stroke-width="5" />
+        <path d="M269 123h38l-2 23q-1 11-17 11t-17-11Z" fill="#e5865d" />
+        <ellipse cx="288" cy="122" rx="19" ry="4.6" fill="#774326" stroke="#ffe8bf" />
+        <path d="M293 132a9 9 0 1 0 3 13q-12 2-3-13Z" fill="#fff0b2" stroke="none" />
+      </svg>
       <h1>我的书桌</h1>
 
       <dl class="desk__stats">
@@ -177,7 +210,6 @@ onBeforeUnmount(() => {
     </header>
 
     <DeskSignal />
-    <DeskLuggage />
 
     <div class="desk__tabs" role="tablist" aria-label="书桌抽屉" @keydown="onTabKeydown">
       <button
@@ -190,8 +222,7 @@ onBeforeUnmount(() => {
         :class="{ 'is-active': shelf === 'trail' }"
         @click="shelf = 'trail'"
       >
-        <span aria-hidden="true">🕯️</span> 阅读足迹
-        <small>{{ totalRead }}</small>
+        阅读足迹
       </button>
       <button
         id="desk-tab-stars"
@@ -203,8 +234,7 @@ onBeforeUnmount(() => {
         :class="{ 'is-active': shelf === 'stars' }"
         @click="shelf = 'stars'"
       >
-        <span aria-hidden="true">🫙</span> 星愿瓶
-        <small>{{ totalStars }}</small>
+        星愿瓶
       </button>
       <button
         id="desk-tab-excerpts"
@@ -216,19 +246,18 @@ onBeforeUnmount(() => {
         :class="{ 'is-active': shelf === 'excerpts' }"
         @click="shelf = 'excerpts'"
       >
-        <span aria-hidden="true">📎</span> 摘抄本
-        <small>{{ totalExcerpts }}</small>
+        摘抄本
       </button>
     </div>
 
     <div id="desk-panel" class="desk__panel" role="tabpanel" :aria-labelledby="`desk-tab-${shelf}`">
-      <div class="desk__panel-head">
+      <div v-if="hydrated && !isEmpty" class="desk__panel-head">
         <p class="desk__hint">{{ hintFor }}</p>
         <div class="desk__panel-tools">
           <button v-if="shelf === 'excerpts' && excerpts.length" type="button" class="desk__tool" @click="exportExcerpts">
             {{ exported ? '已经装好啦 ✨' : '导出为 Markdown ↓' }}
           </button>
-          <button v-if="!isEmpty" type="button" class="desk__tool desk__tool--danger" @click="clearCurrent">
+          <button type="button" class="desk__tool desk__tool--danger" @click="clearCurrent">
             清空
           </button>
         </div>
@@ -306,96 +335,76 @@ onBeforeUnmount(() => {
       </template>
     </div>
 
-    <footer class="desk__foot">
-      <p>记录留在当前浏览器；清缓存或换设备前，用「书桌行李箱」把足迹、星星和摘抄一起带走。</p>
-    </footer>
+    <DeskLuggage />
   </section>
 </template>
 
 <style scoped>
-.desk { max-width: 880px; margin: 0 auto; padding: 2rem 0 6rem; }
+.desk { max-width: 900px; margin: 0 auto; padding: clamp(1.2rem,3vw,2.6rem) .7rem 5rem; }
+.desk__head { display: grid; grid-template-columns: minmax(0,1fr) min(40%,22rem); column-gap: 1rem; align-items: center; }
+.desk__lamp { grid-area: 1/2/3/3; width: 100%; color: var(--bs-ink); }
+.desk__lamp-glow { animation: desk-lamp-breathe 6s var(--bs-ease-breathe) infinite; }
+.desk__steam { animation: desk-steam 4s ease-in-out infinite; }
+@keyframes desk-lamp-breathe { 0%, 100% { opacity: .64; } 50% { opacity: 1; } }
+@keyframes desk-steam { 0% { opacity: 0; transform: translateY(5px); } 35% { opacity: .62; } 100% { opacity: 0; transform: translate(5px,-12px); } }
+.desk h1 { align-self: end; margin: 0; color: var(--bs-ink); font-size: clamp(1.92rem,3.6vw,3rem); line-height: 1.3; }
+.desk__stats { display: flex; align-self: start; flex-wrap: wrap; gap: .3rem 1.15rem; margin: 1.15rem 0 0; font-size: 1rem; color: var(--bs-ink-soft); }
+.desk__stats > div { display: flex; align-items: baseline; gap: .32em; white-space: nowrap; }
+.desk__stats dd { margin: 0; color: var(--bs-accent-ink); font-size: 1.4em; }
+.desk__stats small { margin-left: .32em; color: var(--bs-ink-soft); font-size: .71em; }
 
-/* 台灯：一束向下散开的光，把"书桌"这个比喻先立起来。
-   灯罩完整留在卡片内（顶部留出空间），光晕再往下铺。 */
-.desk__head { position: relative; overflow: hidden; padding: clamp(1.5rem, 4vw, 2.6rem); border: 1px solid var(--bs-border); border-radius: 2rem; background: var(--bs-paper-strong); box-shadow: var(--bs-shadow); }
-.desk__lamp { position: absolute; top: 1.1rem; right: clamp(.9rem, 5vw, 3rem); display: grid; place-items: center; width: 3.6rem; height: 3.6rem; border: 2px solid var(--bs-ink-line); border-radius: 50% 50% 46% 54%; background: linear-gradient(150deg, var(--bs-yellow), var(--bs-peach)); box-shadow: var(--bs-sticker-shadow); transform: rotate(-8deg); }
-.desk__lamp b { color: var(--bs-ink-on-accent); font-size: 1.5rem; line-height: 1; }
-.desk__lamp-glow { position: absolute; top: 2.9rem; left: 50%; width: 15rem; height: 12rem; background: radial-gradient(ellipse at top, rgba(255, 228, 138, .42), transparent 68%); transform: translateX(-50%); pointer-events: none; animation: desk-lamp-breathe 6s var(--bs-ease-breathe) infinite; }
-@keyframes desk-lamp-breathe { 0%, 100% { opacity: .75; } 50% { opacity: 1; } }
-
-.desk h1 { margin: .75rem 0 0; color: var(--bs-ink); font-size: clamp(1.6rem, 3.2vw, 2.25rem); line-height: 1.2; }
-
-.desk__stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; margin: 1.4rem 0 0; }
-.desk__stats > div { padding: .7rem .8rem; border: 1px solid var(--bs-hairline); border-radius: 1.1rem; background: var(--bs-surface); }
-.desk__stats dt { color: var(--bs-ink-muted); font-size: .74rem; }
-.desk__stats dd { margin: .1rem 0 0; color: var(--bs-ink); font-size: 1.5rem; font-weight: 700; }
-.desk__stats small { margin-left: .2rem; color: var(--bs-ink-soft); font-size: .72rem; font-weight: 500; }
-
-/* 三个抽屉：像真正的书桌抽屉一样，选中的那只被拉开一点。 */
-.desk__tabs { display: flex; flex-wrap: wrap; gap: .4rem; margin: 1.2rem 0 0; }
-.desk__tabs button { display: inline-flex; align-items: center; gap: .35rem; min-height: 2.9rem; padding: .5rem .9rem; border: 1px solid var(--bs-border); border-bottom-width: 0; border-radius: .9rem .9rem 0 0; background: var(--bs-surface-soft); color: var(--bs-ink-soft); font-family: inherit; font-size: .86rem; white-space: nowrap; cursor: pointer; transition: transform var(--bs-dur-quick) var(--bs-ease-pop), background var(--bs-dur-quick) ease, color var(--bs-dur-quick) ease; }
-.desk__tabs button small { padding: .02rem .34rem; border-radius: 999px; background: rgba(185, 167, 255, .2); color: var(--bs-ink-soft); font-size: .68rem; }
-.desk__tabs button:hover { color: var(--bs-ink); transform: translateY(-2px); }
-.desk__tabs button.is-active { background: var(--bs-paper-strong); color: var(--bs-ink); border-color: var(--bs-border-accent); transform: translateY(-3px); box-shadow: 0 -6px 16px rgba(95, 66, 118, .1); }
-.desk__tabs button.is-active small { background: var(--bs-tint-pink); color: var(--bs-accent-ink); }
-.desk__tabs button:focus-visible { outline: 3px solid rgba(185, 167, 255, .7); outline-offset: 2px; }
-
-.desk__panel { padding: 1.1rem 1.15rem 1.2rem; border: 1px solid var(--bs-border-accent); border-radius: 0 1.2rem 1.2rem 1.2rem; background: var(--bs-paper-strong); box-shadow: var(--bs-shadow-soft); }
+.desk__tabs { display: flex; gap: clamp(1rem,5vw,3.2rem); margin-top: 2rem; border-bottom: 1px solid var(--bs-hairline); }
+.desk__tabs button { position: relative; min-height: 3.2rem; padding: .3rem 0 .6rem; border: 0; background: transparent; color: var(--bs-ink-soft); font: inherit; font-size: clamp(1rem,2vw,1.25rem); cursor: pointer; }
+.desk__tabs button::after { position: absolute; inset: auto -3% -2px; height: 5px; content: ''; background: #dc854e; clip-path: polygon(0 47%,32% 10%,95% 23%,100% 63%,62% 70%,1% 100%); transform: scaleX(0); transform-origin: left; transition: transform var(--bs-dur-base) var(--bs-ease-glide); }
+.desk__tabs button:hover { color: var(--bs-link); }
+.desk__tabs button.is-active { color: var(--bs-ink); font-weight: 700; }
+.desk__tabs button.is-active::after { transform: scaleX(1); }
+.desk :is(button,a):focus-visible { outline: 2px solid var(--bs-link-strong); outline-offset: 3px; }
+.desk__panel { padding: .7rem 0 1rem; }
 .desk__panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem .9rem; margin-bottom: .8rem; }
-.desk__hint { margin: 0; color: var(--bs-ink-muted); font-size: .78rem; }
-.desk__panel-tools { display: flex; gap: .35rem; }
-.desk__tool { min-height: 2.5rem; padding: .3rem .7rem; border: 1px solid var(--bs-border); border-radius: 999px; background: var(--bs-surface); color: var(--bs-ink-soft); font-family: inherit; font-size: .75rem; cursor: pointer; transition: var(--bs-dur-quick) ease; }
-.desk__tool:hover { border-color: var(--bs-border-accent); color: var(--bs-ink); transform: translateY(-1px); }
-.desk__tool--danger:hover { border-color: rgba(255, 143, 179, .7); color: var(--bs-accent-strong); }
-.desk__tool:focus-visible { outline: 3px solid rgba(185, 167, 255, .6); outline-offset: 2px; }
-
-.desk__loading, .desk__empty { margin: 0; padding: 1.6rem .4rem; color: var(--bs-ink-soft); font-size: .88rem; line-height: 1.9; text-align: center; }
-.desk__empty span { display: block; margin-bottom: .3rem; font-size: 1.8rem; opacity: .8; }
-.desk__empty a { display: inline-block; margin-top: .5rem; color: var(--bs-link); text-decoration: none; }
-.desk__empty a:hover { color: var(--bs-accent-strong); text-decoration: underline; }
+.desk__hint { margin: 0; color: var(--bs-ink-muted); font-size: .9rem; }
+.desk__panel-tools { display: flex; gap: .6rem; }
+.desk__tool { min-height: 2.75rem; padding: .3rem .35rem; border: 0; background: transparent; color: var(--bs-link); font: inherit; font-size: .9rem; cursor: pointer; }
+.desk__tool:hover { text-decoration: underline; text-underline-offset: .35em; }
+.desk__tool--danger { color: var(--bs-accent-ink); }
+.desk__loading { margin: 0; padding: 1.6rem .4rem; color: var(--bs-ink-soft); font-size: .88rem; line-height: 1.9; text-align: center; }
 
 .desk__group + .desk__group { margin-top: 1.4rem; }
 .desk__constellation { margin-bottom: 1.4rem; }
 .desk__group-title { margin: 0 0 .55rem; color: var(--bs-ink); font-size: .95rem; letter-spacing: .04em; }
 .desk__list { display: grid; gap: .45rem; margin: 0; padding: 0; list-style: none; }
 
-/* 每一行都像贴在桌上的便条，左边一条彩色书脊。 */
-.desk__row { display: flex; align-items: stretch; gap: .2rem; border: 1px solid var(--bs-hairline); border-left: 3px solid var(--bs-mint); border-radius: .3rem .9rem .9rem .3rem; background: var(--bs-surface); transition: transform var(--bs-dur-quick) var(--bs-ease-pop), background var(--bs-dur-quick) ease; }
-.desk__row:hover { background: var(--bs-surface-strong); transform: translateX(2px); }
+.desk__row { display: flex; align-items: stretch; gap: .2rem; border-bottom: 1px solid var(--bs-hairline); }
+.desk__row:hover strong { color: var(--bs-link); }
 .desk__row-link { display: flex; flex: 1; align-items: center; gap: .6rem; min-width: 0; padding: .6rem .7rem; color: inherit; text-decoration: none; }
 .desk__row-emoji { flex: 0 0 auto; font-size: 1.15rem; }
 .desk__row-body { display: grid; min-width: 0; flex: 1; gap: .1rem; }
-.desk__row-body strong { overflow: hidden; color: var(--bs-ink); font-size: .9rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-.desk__row-body small { overflow: hidden; color: var(--bs-ink-muted); font-size: .74rem; text-overflow: ellipsis; white-space: nowrap; }
+.desk__row-body strong { overflow: hidden; color: var(--bs-ink); font-size: 1.1rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.desk__row-body small { overflow: hidden; color: var(--bs-ink-muted); font-size: .9rem; text-overflow: ellipsis; white-space: nowrap; }
 .desk__row-body em { color: var(--bs-accent-ink); font-size: .7rem; font-style: normal; }
-.desk__track { display: block; width: 100%; height: .22rem; margin-top: .2rem; overflow: hidden; border-radius: 999px; background: rgba(57, 45, 79, .12); }
-.desk__track span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--bs-lilac), var(--bs-pink), var(--bs-yellow)); }
+.desk__track { display: block; width: 100%; height: .22rem; margin-top: .2rem; overflow: hidden; border-radius: 999px; background: var(--bs-hairline); }
+.desk__track span { display: block; height: 100%; border-radius: inherit; background: var(--bs-link); }
 .desk__done { flex: 0 0 auto; color: var(--bs-mint); font-size: 1rem; }
 .desk__badge { flex: 0 0 auto; padding: .1rem .4rem; border-radius: 999px; background: var(--bs-tint-yellow); color: var(--bs-accent-ink); font-size: .66rem; }
 
-.desk__remove { flex: 0 0 auto; width: 2.2rem; align-self: center; margin-right: .25rem; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--bs-ink-faint); font-size: 1rem; line-height: 1; cursor: pointer; opacity: 0; transition: var(--bs-dur-quick) ease; }
+.desk__remove { flex: 0 0 auto; width: 2.75rem; min-height: 2.75rem; align-self: center; margin-right: .25rem; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--bs-ink-faint); font-size: 1rem; line-height: 1; cursor: pointer; opacity: 0; transition: var(--bs-dur-quick) ease; }
 .desk__row:hover .desk__remove, .desk__remove:focus-visible { opacity: 1; }
 .desk__remove:hover { background: var(--bs-tint-pink); color: var(--bs-accent-strong); transform: rotate(90deg); }
 
-.desk__foot { margin-top: 1.1rem; }
-.desk__foot p { margin: 0; padding: .7rem .9rem; border: 1px dashed var(--bs-hairline); border-radius: .9rem; color: var(--bs-ink-muted); font-size: .75rem; line-height: 1.7; }
-
 @media (max-width: 640px) {
-  /* 小屏上标题会顶到右侧台灯，把灯收小并让开文字区。 */
-  .desk__lamp { width: 2.8rem; height: 2.8rem; top: .7rem; right: .8rem; }
-  .desk__lamp b { font-size: 1.15rem; }
-  .desk__stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem; }
-  .desk__stats dd { font-size: 1.25rem; }
-  .desk__tabs { gap: .25rem; }
-  .desk__tabs button { flex: 1; justify-content: center; gap: .25rem; padding-inline: .3rem; font-size: .76rem; }
-  .desk__tabs button small { padding: .01rem .26rem; font-size: .62rem; }
-  .desk__panel { border-radius: 0 1rem 1rem 1rem; padding: .9rem .8rem 1rem; }
-  .desk__row-body strong { white-space: normal; }
-  .desk__remove { opacity: 1; }
+  .desk { padding-top: .75rem; }
+  .desk__head { grid-template-columns: minmax(0,1fr) 48%; column-gap: .2rem; }
+  .desk__lamp { grid-row: 1; }
+  .desk h1 { align-self: center; font-size: clamp(1.78rem,7.9vw,2.4rem); }
+  .desk__stats { grid-column: 1/-1; gap: .3rem .8rem; margin-top: .8rem; font-size: clamp(.83rem,3.8vw,1rem); }
+  .desk__tabs { margin-top: 1.35rem; gap: clamp(1.45rem,7vw,2.8rem); }
+  .desk__row-body strong { white-space: normal; overflow-wrap: anywhere; }
 }
+@media (max-width: 640px), (hover: none) { .desk__remove { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
-  .desk__lamp-glow { animation: none; }
-  .desk__row, .desk__tabs button { transition: none; }
+  .desk__lamp-glow, .desk__steam { animation: none; }
+  .desk__tabs button::after { transition: none; }
 }
-html.bs-reduced-motion .desk__lamp-glow { animation: none; }
+html.bs-reduced-motion :is(.desk__lamp-glow,.desk__steam), html.bs-motion-paused .desk__steam { animation: none; }
+html.bs-reduced-motion .desk__tabs button::after, html.bs-motion-paused .desk__tabs button::after { transition: none; }
 </style>

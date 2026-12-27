@@ -26,6 +26,8 @@ if (error.value || !article.value) {
 }
 
 const articleData = article.value;
+// Keep the phrase before a Chinese pause together when the full title wraps.
+const titleParts = articleData.articleTitle.match(/^(.{4,18}[，：、。？！])(.{5,})$/u);
 
 if (/^\d+$/.test(slug) && articleData.slug) {
   await navigateTo(`/article/${articleData.slug}`, { redirectCode: 301 });
@@ -82,9 +84,8 @@ const articleSeo = {
   author: siteConfig.author,
 };
 const seo = useArticleSeo(articleSeo);
-const hero = articleArt({ id: articleData.id, category: articleData.category });
-const heroEmoji = hero.emoji;
-const heroStyle = hero.style;
+const heroEmoji = articleArt(articleData).emoji;
+const coverFailed = ref(false);
 
 /** 自动记录阅读足迹：进入文章 4 秒或滚动后开始更新，读到结尾记满进度。 */
 const { items: readingTrailItems, received: readingTrailReceived, track: trackReading, find: findReadingTrail } = useReadingTrail();
@@ -476,24 +477,29 @@ onBeforeUnmount(() => {
     <nav class="reading__crumbs" aria-label="面包屑">
       <NuxtLink to="/">首页</NuxtLink>
       <template v-if="articleData.category">
-        <span>✧</span>
+        <span aria-hidden="true">/</span>
         <NuxtLink v-if="categoryHref" :to="categoryHref">{{ articleData.category }}</NuxtLink>
         <span v-else>{{ articleData.category }}</span>
       </template>
-      <span>✧</span>
+      <span aria-hidden="true">/</span>
       <span aria-current="page">{{ articleData.articleTitle }}</span>
     </nav>
 
-    <header class="reading__hero" :style="heroStyle">
-      <b class="reading__hero-emoji">{{ heroEmoji }}</b>
-    </header>
+    <img
+      v-if="articleData.articleCover && !coverFailed"
+      class="reading__cover"
+      :src="articleData.articleCover"
+      alt=""
+      decoding="async"
+      fetchpriority="high"
+      @error="coverFailed = true"
+    />
 
-    <h1 ref="titleEl">{{ articleData.articleTitle }}</h1>
+    <h1 ref="titleEl"><template v-if="titleParts"><span>{{ titleParts[1] }}</span><span>{{ titleParts[2] }}</span></template><template v-else>{{ articleData.articleTitle }}</template></h1>
     <div class="reading__meta">
       <span><time :datetime="articleData.createTime">{{ formatDate(articleData.createTime) }}</time></span>
-      <a v-if="wasRevised" class="reading__revision-jump" :href="'#' + revisionAnchorId">{{ formatDate(latestRevision!.date) }} 有修订 <span aria-hidden="true">✦</span></a>
+      <a v-if="wasRevised" class="reading__revision-jump" :href="'#' + revisionAnchorId">{{ formatDate(latestRevision!.date) }} 有修订</a>
       <span>约 {{ readingMinutes(articleData.articleContent) }} 分钟</span>
-      <span v-if="articleData.category">{{ articleData.category }}</span>
       <StarToggle
         class="reading__star"
         :item="{
@@ -507,23 +513,15 @@ onBeforeUnmount(() => {
 
     <ReadingReturnTicket v-if="resume && !resumeDismissed" :progress="resume.progress" :heading-text="resume.headingText" :chapter="resumeChapter" :chapters="tocItems.length" @resume="resumeReading" @start="startReading" />
 
-    <img
-      v-if="articleData.articleCover"
-      class="reading__cover"
-      :src="articleData.articleCover"
-      :alt="articleData.articleTitle"
-      loading="lazy"
-      decoding="async"
-    />
-
     <aside v-if="wasRevised" id="article-revisions" class="reading__revisions" aria-labelledby="article-revisions-title">
       <div class="reading__revisions-head">
-        <span class="reading__revisions-spark" aria-hidden="true">✎</span>
-        <div>
-          <p class="reading__revisions-kicker">修订星签</p>
-          <h2 id="article-revisions-title">这篇文章最近这样长大</h2>
-        </div>
-        <span class="reading__revisions-count">{{ articleRevisions.length }} 次记录</span>
+        <svg class="reading__revisions-pencil" viewBox="0 0 36 28" aria-hidden="true">
+          <path d="M2 24q11-4 30 0" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" />
+          <path d="m6 21 4-7L27 2l4 5-18 12z" fill="#ffcc72" stroke="var(--bs-ink)" stroke-width="1.4"/>
+          <path d="m22 6 5-4 4 5-5 4z" fill="#df8153"/><path d="m6 21 4-7 3 5z" fill="var(--bs-ink)"/>
+        </svg>
+        <h2 id="article-revisions-title">这篇文章最近这样长大</h2>
+        <span v-if="articleRevisions.length > 1" class="reading__revisions-count">{{ articleRevisions.length }} 次记录</span>
       </div>
       <ol class="reading__revisions-list">
         <li v-for="(revision, index) in articleRevisions" :id="'revision-' + revision.date" :key="revision.date" :class="{ 'is-latest': index === 0 }">
@@ -606,6 +604,7 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .reading { max-width: 820px; margin: 0 auto; padding: 1.5rem 0 5rem; }
+@media (max-width: 560px) { .reading { padding-inline: .55rem; } }
 .reading__comments-gate { scroll-margin-top: 5rem; }
 .reading__comments-fallback { display: flex; align-items: center; justify-content: center; gap: .5rem; margin-top: 3.5rem; padding: 1.1rem .8rem 1.8rem; border-top: 1px dashed rgba(185,167,255,.45); color: var(--bs-ink-muted); text-align: center; }
 .reading__comments-spark { display: inline-block; color: var(--bs-accent-strong); animation: comments-letter-wake 2.8s var(--bs-ease-soft) infinite; }
@@ -613,65 +612,63 @@ onBeforeUnmount(() => {
 :root.bs-reduced-motion .reading__comments-spark { animation: none; }
 :root.bs-motion-paused .reading__comments-spark { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) { .reading__comments-spark { animation: none; } }
-.reading__crumbs { display: flex; flex-wrap: wrap; gap: .45rem; align-items: center; color: var(--bs-ink-muted); font-size: .84rem; }
-.reading__crumbs a { color: var(--bs-link); text-decoration: none; }
-.reading__crumbs a:hover { color: var(--bs-accent-strong); }
-.reading__hero { position: relative; display: grid; place-items: center; height: 11rem; margin-top: 1.4rem; border-radius: 1.8rem; box-shadow: 0 20px 55px rgba(95,66,118,.16); overflow: hidden; }
-.reading__hero::after { content: ''; position: absolute; inset: auto 1.2rem 0; height: 3px; border-radius: 999px; background: linear-gradient(90deg, var(--bs-pink), var(--bs-peach), var(--bs-lilac), var(--bs-mint)); }
-.reading__hero-emoji { font-size: 3.6rem; filter: drop-shadow(0 10px 22px rgba(57,45,79,.2)); }
-.reading h1 { margin: 1.5rem 0 1rem; color: var(--bs-ink); font-size: clamp(1.75rem, 4.6vw, 2.9rem); line-height: 1.22; scroll-margin-top: 7rem; }
-.reading__meta { display: flex; flex-wrap: wrap; gap: .55rem; }
-.reading__meta span { padding: .35rem .7rem; border-radius: 999px; background: rgba(185,167,255,.16); color: var(--bs-ink-body); font-size: .82rem; }
-.reading__star { align-self: center; margin-left: .1rem; }
-.reading__revision-jump { display: inline-flex; align-items: center; gap: .25rem; padding: .35rem .7rem; border: 1px dashed rgba(255,143,179,.55); border-radius: 999px; background: rgba(255,228,138,.2); color: var(--bs-accent-ink); font-size: .82rem; text-decoration: none; transition: background var(--bs-dur-quick) ease, transform var(--bs-dur-quick) var(--bs-ease-pop); }
-.reading__revision-jump:hover { background: rgba(255,228,138,.4); transform: translateY(-1px) rotate(-.6deg); }
-.reading__revision-jump:focus-visible { outline: 3px solid rgba(185,167,255,.7); outline-offset: 3px; }
-
-/* 修订记录像夹在正文前的星签：读者先知道“哪里变了”，再进入正文。 */
-.reading__revisions { margin: 1.1rem 0 1.5rem; padding: .95rem 1rem 1rem; border: 1px dashed rgba(255,143,179,.5); border-radius: 1.2rem; background: radial-gradient(circle at 100% 0, var(--bs-tint-yellow), transparent 38%), var(--bs-paper-strong); box-shadow: 0 10px 28px rgba(95,66,118,.08); }
-.reading__revisions-head { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; }
-.reading__revisions-spark { display: grid; place-items: center; width: 2.1rem; height: 2.1rem; flex: 0 0 auto; border: 1.5px solid var(--bs-ink-line); border-radius: 50%; background: linear-gradient(135deg, var(--bs-yellow), var(--bs-pink)); color: var(--bs-ink-on-accent); box-shadow: var(--bs-sticker-shadow); font-size: .9rem; transform: rotate(-7deg); }
-.reading__revisions-kicker { margin: 0; color: var(--bs-ink-soft); font-size: .68rem; letter-spacing: .12em; }
-.reading__revisions-head h2 { margin: .1rem 0 0; color: var(--bs-ink); font-size: 1rem; }
-.reading__revisions-count { margin-left: auto; color: var(--bs-ink-soft); font-size: .72rem; }
-.reading__revisions-list { display: grid; gap: .45rem; margin: .8rem 0 0; padding: 0; list-style: none; }
-.reading__revisions-list li { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .7rem; padding: .45rem .55rem; border-radius: .7rem; color: var(--bs-ink-soft); font-size: .8rem; line-height: 1.65; scroll-margin-top: 6rem; }
-.reading__revisions-list li.is-latest { background: var(--bs-tint-yellow); color: var(--bs-ink); }
-.reading__revisions-list li:target { outline: 2px dashed var(--bs-pink); outline-offset: 2px; animation: revision-note-arrive var(--bs-dur-mid) var(--bs-ease-pop); }
-.reading__revision-permalink { display: inline-flex; align-items: baseline; gap: .2rem; align-self: start; color: var(--bs-ink-body); text-decoration: underline dotted; text-decoration-color: var(--bs-accent-ink); text-underline-offset: .22em; white-space: nowrap; }
-.reading__revision-permalink span { font-size: .65rem; opacity: .55; transition: transform var(--bs-dur-quick) var(--bs-ease-pop); }
-.reading__revision-permalink:hover span { opacity: 1; transform: translate(1px, -2px); }
-.reading__revision-permalink:focus-visible { outline: 2px solid var(--bs-pink); outline-offset: 3px; border-radius: .2rem; }
-@keyframes revision-note-arrive { from { transform: translateY(4px) rotate(-.4deg); } to { transform: none; } }
-@media (prefers-reduced-motion: reduce) { .reading__revisions-list li:target { animation: none; } .reading__revision-permalink span { transition: none; } }
+.reading__crumbs { display: flex; gap: .6rem; align-items: center; color: var(--bs-ink-muted); font-size: .88rem; }
+.reading__crumbs a { color: var(--bs-link); text-decoration: none; flex: none; max-width: 45%; overflow-wrap: anywhere; }
+.reading__crumbs a:hover { text-decoration: underline; text-underline-offset: .25em; }
+.reading__crumbs [aria-current] { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.reading__cover { display: block; width: 100%; aspect-ratio: 16/7; max-height: 26rem; margin-top: 1.3rem; border-radius: .28rem; object-fit: cover; }
+.reading h1 { margin: clamp(1.25rem,3vw,1.85rem) 0 .6rem; color: var(--bs-ink); font: 600 clamp(1.68rem, 3.6vw, 2.55rem)/1.38 var(--bs-font-hand); text-wrap: balance; overflow-wrap: anywhere; scroll-margin-top: 7rem; }
+.reading h1 > span { display: inline-block; max-width: 100%; vertical-align: top; }
+.reading__meta { display: flex; align-items: center; flex-wrap: wrap; gap: 0 clamp(.85rem,2vw,1.5rem); padding-bottom: .8rem; border-bottom: 1px solid var(--home-rule); color: var(--bs-ink-soft); font-size: .92rem; font-variant-numeric: tabular-nums; }
+.reading__star { margin-left: auto; }
+.reading__revision-jump { display: inline-flex; align-items: center; min-height: 44px; color: var(--bs-accent-ink); text-decoration: underline dotted; text-underline-offset: .26em; }
+.reading__revision-jump:hover, .reading__revision-permalink:hover { text-decoration-style: solid; }
+.reading__revisions { margin: 1.5rem 0; padding-left: 1rem; border-left: .18rem solid var(--home-pen); }
+.reading__revisions-head { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem; color: var(--bs-accent-ink); }
+.reading__revisions-pencil { width: 1.6rem; flex: none; }
+.reading__revisions-head h2 { margin: 0; color: var(--bs-ink); font-size: 1rem; line-height: 1.45; font-weight: 600; }
+.reading__revisions-count { margin-left: auto; color: var(--bs-ink-soft); font-size: .82rem; }
+.reading__revisions-list { display: grid; gap: .5rem; margin: .35rem 0 0; padding: 0; list-style: none; }
+.reading__revisions-list li { display: grid; grid-template-columns: max-content minmax(0,1fr); align-items: baseline; gap: .75rem; padding: .15rem 0; color: var(--bs-ink-soft); font-size: .95rem; line-height: 1.8; scroll-margin-top: 6.5rem; }
+.reading__revisions-list li:target { outline: 2px dashed var(--home-pen); outline-offset: .35rem; }
+.reading__revision-permalink { display: inline-flex; align-items: baseline; gap: .2rem; color: var(--bs-link); text-decoration: underline dotted; text-underline-offset: .24em; white-space: nowrap; }
+.reading__revision-permalink span { font-size: .8rem; }
+.reading__revision-permalink:focus-visible, .reading__revision-jump:focus-visible { outline: 2px solid var(--bs-link); outline-offset: 3px; }
 .reading__revisions-list time { font-variant-numeric: tabular-nums; }
 .reading__revisions-list p { margin: 0; overflow-wrap: anywhere; }
-@media (max-width: 560px) { .reading__revisions { padding: .8rem; } .reading__revisions-count { margin-left: 0; } }
-@media (prefers-reduced-motion: reduce) { .reading__revision-jump { transition: none; } .reading__revision-jump:hover { transform: none; } }
-html.bs-reduced-motion .reading__revision-jump { transition: none; }
-
-/* 回访提示做成一枚贴纸：虚线边框 + 轻微倾斜，和站内其它便利贴语气一致。 */
-
-.reading__cover { display: block; width: 100%; max-height: 26rem; margin-top: 1.8rem; border-radius: 1.5rem; object-fit: cover; box-shadow: 0 18px 50px rgba(95,66,118,.16); }
+@media (max-width: 560px) {
+  .reading__meta { font-size: .83rem; gap: .15rem 1rem; }
+  .reading__meta > span { min-height: 36px; display: inline-flex; align-items: center; }
+  .reading__revision-jump { order: 1; flex-basis: 100%; width: fit-content; min-height: 32px; }
+  .reading__revisions { margin-block: 1.15rem; padding-left: .85rem; }
+  .reading__revisions-list li { grid-template-columns: minmax(0,1fr); gap: .15rem; font-size: .92rem; }
+  .reading__revisions-count { margin-left: 0; }
+  .reading__revision-permalink { justify-self: start; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.bs-reduced-motion,.bs-motion-paused) .reading__revisions-list li:target { animation: revision-note-arrive .38s ease-out; }
+}
+@keyframes revision-note-arrive { from { transform: translateY(5px); background: var(--home-highlight); } }
 .reading__journey { display: flow-root; --reading-anchor-offset: 6rem; }
 .reading__journey--charted { --reading-anchor-offset: 11rem; }
 .reading__journey--charted .reading__body { margin-top: 1.1rem; }
 @media (max-height: 479px) { .reading__journey--charted { --reading-anchor-offset: 6rem; } }
-.reading__body { margin-top: 2rem; padding: 1.6rem 1.7rem; border: 1px solid var(--bs-border); border-radius: 1.5rem; background: var(--bs-surface); color: var(--bs-ink-body); line-height: 1.9; }
-.reading__body :deep(h2), .reading__body :deep(h3), .reading__body :deep(h4) { margin: 1.7rem 0 .7rem; color: var(--bs-ink); }
-.reading__body :deep(p) { margin: .85rem 0; }
-.reading__body :deep(a) { color: var(--bs-link-strong); text-decoration-color: rgba(164,100,188,.4); }
-.reading__body :deep(code) { padding: .12rem .4rem; border-radius: .4rem; background: rgba(185,167,255,.2); }
-.reading__body :deep(pre) { overflow-x: auto; padding: 1.1rem; border-radius: 1rem; background: var(--bs-code-bg); color: var(--bs-code-ink); }
+.reading__body { max-width: 46rem; margin: 2rem auto 0; padding: .35rem clamp(.25rem,1.2vw,1rem) 0; color: var(--bs-ink-body); line-height: 1.9; overflow-wrap: anywhere; }
+.reading__body :deep(:is(h2,h3,h4)) { margin: 1.85em 0 .75em; font-weight: 600; line-height: 1.5; color: var(--bs-ink); text-wrap: balance; }
+.reading__body :deep(h2) { font-size: 1.55em; }
+.reading__body :deep(h3) { font-size: 1.26em; }
+.reading__body :deep(p) { margin: 1em 0; text-wrap: pretty; }
+.reading__body :deep(a) { color: var(--bs-link-strong); text-decoration-color: var(--bs-border-accent); text-underline-offset: .21em; }
+.reading__body :deep(code) { padding: .12rem .34rem; border-radius: .25rem; background: var(--bs-tint-lilac); }
+.reading__body :deep(pre) { overflow-x: auto; padding: 1.1rem; border-radius: .4rem; background: var(--bs-code-bg); color: var(--bs-code-ink); }
 .reading__body :deep(pre code) { padding: 0; background: transparent; }
-.reading__body :deep(img) { max-width: 100%; border-radius: .9rem; }
-.reading__body :deep(blockquote) { margin: 1.2rem 0; padding: .8rem 1.1rem; border-left: 4px solid var(--bs-pink); border-radius: .8rem; background: var(--bs-tint-yellow); color: var(--bs-ink-body); }
-.reading__tags { display: flex; flex-wrap: wrap; gap: .6rem; margin: 1.8rem 0 0; padding: 0; list-style: none; }
-.reading__tags li { min-width: 0; max-width: 100%; box-sizing: border-box; padding: .45rem .8rem; border-radius: 999px; background: rgba(158,230,208,.26); color: #4f6d67; font-size: .84rem; overflow-wrap: anywhere; transition: transform var(--bs-dur-quick) var(--bs-ease-pop), background-color var(--bs-dur-quick) ease; }
-.reading__tags a { display: inline-block; color: inherit; text-decoration: none; }
-.reading__tags li:hover { background: rgba(158,230,208,.44); transform: translateY(-2px) rotate(-1.5deg); }
-.reading__tags a:focus-visible { outline: 2px solid var(--bs-ink-line); outline-offset: 3px; border-radius: .4rem; }
-:root.bs-dark .reading__tags li { color: var(--bs-mint); }
+.reading__body :deep(img) { max-width: 100%; height: auto; border-radius: .28rem; }
+.reading__body :deep(blockquote) { margin: 1.7rem 0; padding: .1rem 1.2rem; border-left: .2rem solid var(--home-pen); background: var(--home-blush); color: var(--bs-ink-body); }
+.reading__tags { display: flex; flex-wrap: wrap; gap: .2rem 1.25rem; margin: 2.25rem 0 0; padding: 0; list-style: none; }
+.reading__tags li { max-width: 100%; color: var(--bs-link); font-size: .95rem; overflow-wrap: anywhere; }
+.reading__tags a { display: inline-flex; align-items: center; min-height: 44px; color: inherit; text-decoration: none; }
+.reading__tags a:hover { text-decoration: underline; text-underline-offset: .3em; }
+.reading__tags a:focus-visible { outline: 2px solid var(--bs-link); outline-offset: 3px; }
 
 /* Code copy buttons and heading anchors (progressive enhancement over v-html). */
 .reading__body :deep(pre) { position: relative; }
@@ -695,14 +692,14 @@ html.bs-reduced-motion .reading__revision-jump { transition: none; }
 @keyframes heading-flash { 0% { text-shadow: none; } 40% { text-shadow: 0 0 18px rgba(255,143,179,.8); } 100% { text-shadow: none; } }
 
 /* End-of-article thank-you card. */
-.reading__finale { margin-top: 2.4rem; padding: 1.5rem 1.4rem; border: 1.5px dashed rgba(255,143,179,.5); border-radius: 1.5rem; background: rgba(255,228,138,.16); text-align: center; }
-.reading__finale-mark { margin: 0; color: var(--bs-peach); letter-spacing: .3em; }
+.reading__finale { margin-top: 2.4rem; padding: 1.5rem 1.4rem; border-block: 1px solid var(--home-rule); text-align: center; }
+.reading__finale-mark { margin: 0; color: var(--bs-accent-ink); letter-spacing: .3em; }
 .reading__finale strong { display: block; margin-top: .4rem; color: var(--bs-ink); font-size: 1.15rem; }
 .reading__finale-text { max-width: 30rem; margin: .45rem auto 0; color: var(--bs-ink-soft); font-size: .92rem; line-height: 1.8; }
 .reading__finale-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: .7rem; margin-top: 1.1rem; }
-.reading__finale-actions button, .reading__finale-actions a { padding: .55rem 1rem; border: 0; border-radius: 999px; background: linear-gradient(135deg, var(--bs-yellow), var(--bs-pink)); color: var(--bs-ink); font-weight: 600; text-decoration: none; cursor: pointer; transition: var(--bs-dur-quick) ease; }
-.reading__finale-actions .reading__finale-ghost { background: var(--bs-surface-strong); box-shadow: 0 10px 26px rgba(95,66,118,.1); }
-.reading__finale-actions button:hover, .reading__finale-actions a:hover { transform: translateY(-3px) rotate(-1deg); box-shadow: 0 14px 34px rgba(255,143,179,.28); }
+.reading__finale-actions button, .reading__finale-actions a { display: inline-flex; align-items: center; min-height: 44px; box-sizing: border-box; padding: .4rem 1rem; border: 0; border-radius: .3rem; background: var(--bs-link-strong); color: var(--bs-paper); font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
+.reading__finale-actions .reading__finale-ghost { background: transparent; color: var(--bs-link-strong); }
+.reading__finale-actions :is(button,a):hover { text-decoration: underline; text-underline-offset: .25em; }
 
 /* Apply typography immediately; only the studio decoration animates. */
 .reading__body { font-size: var(--bs-read-size, 1rem); }
@@ -728,14 +725,14 @@ html.bs-reduced-motion .reading__revision-jump { transition: none; }
 
 /* 上一篇 / 下一篇：两页并排，像翻开下一页的手账。 */
 .reading__step { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem; margin-top: 1.6rem; }
-.reading__step-link { display: grid; gap: .18rem; padding: .8rem .95rem; border: 1px solid var(--bs-border); border-radius: 1rem; background: var(--bs-surface); color: var(--bs-ink-body); text-decoration: none; transition: transform var(--bs-dur-base) var(--bs-ease-pop), border-color var(--bs-dur-base) ease, box-shadow var(--bs-dur-base) ease; }
-.reading__step-link small { color: var(--bs-accent-ink); font-size: .68rem; letter-spacing: .12em; }
-.reading__step-link strong { overflow: hidden; color: var(--bs-ink); font-size: .88rem; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
-.reading__step-meta { overflow: hidden; color: var(--bs-ink-muted); font-size: .65rem; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
-.reading__step-link:hover { border-color: var(--bs-border-accent); transform: translateY(-3px) rotate(-.3deg); box-shadow: 0 14px 30px rgba(255, 143, 179, .18); }
+.reading__step-link { display: grid; gap: .38rem; padding: .95rem 0; border-top: 1px solid var(--home-rule); color: var(--bs-ink-body); text-decoration: none; }
+.reading__step-link small { color: var(--bs-accent-ink); font-size: .88rem; }
+.reading__step-link strong { color: var(--bs-ink); font-size: 1.1rem; line-height: 1.55; text-wrap: balance; overflow-wrap: anywhere; }
+.reading__step-meta { color: var(--bs-ink-muted); font-size: .85rem; line-height: 1.5; overflow-wrap: anywhere; }
+.reading__step-link:hover strong { color: var(--bs-link-strong); text-decoration: underline; text-underline-offset: .2em; }
 .reading__step-link.is-next { text-align: right; }
-.reading__step-link.is-empty { border-style: dashed; background: transparent; box-shadow: none; }
-.reading__step-link:focus-visible { outline: 3px solid rgba(185, 167, 255, .7); outline-offset: 3px; }
+.reading__step-link.is-empty { border: 0; }
+.reading__step-link:focus-visible { outline: 2px solid var(--bs-link); outline-offset: 3px; }
 @media (max-width: 560px) { .reading__step { grid-template-columns: 1fr; } .reading__step-link.is-empty { display: none; } }
 
 </style>

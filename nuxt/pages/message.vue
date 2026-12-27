@@ -80,7 +80,7 @@ onBeforeUnmount(() => {
   <div class="message-page">
     <DanmakuLayer :messages="messages" />
 
-    <MigrationPage title="留言板" description="">
+    <MigrationPage title="留言板" :show-seal="false">
       <div class="board">
       <MessageLetterDesk :ready="ready" :shared="shared" :pending="pending" :post="add" @posted="onPosted" />
 

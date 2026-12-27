@@ -5,8 +5,9 @@ test.use({ javaScriptEnabled: false });
 test('home, search and article content are present without JavaScript', async ({ page }) => {
   const homeResponse = await page.goto('/');
   expect(homeResponse?.status()).toBe(200);
-  await expect(page.locator('#main-content h1')).toBeVisible();
-  await expect(page.locator('#main-content')).toContainText('最近写下的故事');
+  await expect(page.locator('#main-content h1')).toHaveText('生活倒影');
+  await expect(page.getByRole('heading', { name: '最新文章', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '短记', exact: true })).toBeVisible();
 
   const searchResponse = await page.goto('/search?q=Nuxt');
   expect(searchResponse?.status()).toBe(200);

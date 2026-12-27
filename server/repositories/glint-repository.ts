@@ -9,6 +9,9 @@ interface GlintFrontmatter {
   summary?: string;
   date?: string;
   emoji?: string;
+  illustration?: string;
+  video?: string;
+  videoDescription?: string;
 }
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -28,7 +31,7 @@ const parseFrontmatter = (raw: string): { meta: GlintFrontmatter; body: string }
     if (!match) continue;
     const key = match[1]!;
     const value = match[2]!.trim().replace(/^["']|["']$/g, '');
-    if (key === 'title' || key === 'slug' || key === 'summary' || key === 'date' || key === 'emoji') {
+    if (key === 'title' || key === 'slug' || key === 'summary' || key === 'date' || key === 'emoji' || key === 'illustration' || key === 'video' || key === 'videoDescription') {
       meta[key] = value;
     }
   }
@@ -75,6 +78,19 @@ const loadGlints = async (): Promise<PublicGlintRecord[]> => {
     if (!isValidDate(date)) fail(fileName, `date "${date}" 不是有效的 YYYY-MM-DD 日期`);
     if (!body) fail(fileName, '正文不能为空');
 
+    const { illustration } = meta;
+    if (illustration !== undefined && illustration !== 'fridge' && illustration !== 'window' && illustration !== 'library' && illustration !== 'cat') {
+      fail(fileName, 'illustration 仅支持 fridge、window、library 或 cat');
+    }
+    let video: PublicGlintRecord['video'];
+    if (meta.video !== undefined || meta.videoDescription !== undefined) {
+      if (illustration) fail(fileName, '同一条短记只能选用 illustration 或 video');
+      if (!meta.video || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(meta.video)) fail(fileName, 'video 必须是本地短片的文件名，不含扩展名');
+      const description = meta.videoDescription?.trim();
+      if (!description) fail(fileName, '短片需要填写 videoDescription');
+      video = { src: '/clips/' + meta.video + '.mp4', poster: '/glints-media/' + meta.video + '.webp', description };
+    }
+
     // Existing notes without an explicit slug keep their title-derived URL.
     // Once published, pin that value in frontmatter before editing the title.
     const slug = toSlug(meta.slug ?? title, 'glint');
@@ -95,6 +111,8 @@ const loadGlints = async (): Promise<PublicGlintRecord[]> => {
       html: renderMarkdown(body),
       date,
       emoji: meta.emoji?.trim() || '✦',
+      ...(illustration && { illustration }),
+      ...(video && { video }),
     });
   }
 

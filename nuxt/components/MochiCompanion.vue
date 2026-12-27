@@ -11,27 +11,42 @@
       :aria-label="collapsed ? '打开小星星的悄悄话' : '收起小星星的悄悄话'"
       @click="toggle"
     >
-      <span class="mochi-companion__orb-inner" aria-hidden="true">
-        <span class="mochi-companion__face">{{ face.eyes }}</span>
-        <span class="mochi-companion__mouth">{{ face.mouth }}</span>
-        <b class="mochi-companion__spark">✦</b>
-        <i class="mochi-companion__blush mochi-companion__blush--left"></i>
-        <i class="mochi-companion__blush mochi-companion__blush--right"></i>
-        <span v-if="unread" class="mochi-companion__pip"></span>
-      </span>
+      <svg class="mochi-companion__orb-inner" viewBox="0 0 64 64" fill="none" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+        <path d="M18 23C23 20 24 6 32 6S42 20 46 22C51 24 60 22 60 29S50 39 49 43C48 47 53 56 47 58C42 60 36 53 31 53S19 60 14 57C9 54 15 46 13 41C11 37 3 33 4 27C5 21 14 24 18 23Z" fill="#ffdd80" stroke="#204255" stroke-width="2.1" />
+        <path d="M7 30Q11 33 16 33Q14 38 19 42Q20 46 15 55Q14 53 15 48Q17 41 11 36ZM19 55C26 52 28 46 36 49Q49 52 45 41Q45 37 50 35Q58 31 58 27C60 34 46 38 48 45Q52 63 39 54Q30 48 19 55Z" fill="#efa257" />
+        <path d="M26 17Q30 8 33 11M11 27L16 27" stroke="#fff6d1" stroke-width="3.2" />
+        <g class="mochi-companion__face">
+          <ellipse cx="18.5" cy="38" rx="4" ry="2.2" fill="#f58b67" />
+          <ellipse cx="45" cy="38" rx="4" ry="2.2" fill="#f58b67" />
+          <g class="mochi-companion__eyes" stroke="#183b4d" stroke-width="2.6">
+            <path v-if="reacting || mood === 'morning'" d="M20 34Q23 28 26 34M37 34Q40 28 43 34" />
+            <path v-else-if="mood === 'lateNight' || mood === 'night'" d="M20 32Q23 36 26 32M37 32Q40 36 43 32" />
+            <g v-else fill="#183b4d" stroke="none">
+              <ellipse cx="23" cy="32" rx="2.6" ry="3.7" />
+              <ellipse cx="40" cy="32" rx="2.6" ry="3.7" />
+              <path d="M22.5 30.7H22.6M39.5 30.7H39.6" stroke="#fff" stroke-width="1.45" />
+            </g>
+          </g>
+          <g v-if="mood === 'reading' && !reacting" stroke="#29536a" stroke-width="1.6">
+            <circle cx="23" cy="32" r="6.8" /><circle cx="40" cy="32" r="6.8" /><path d="M30 32Q31.5 30 33 32M12 29L16 31M47 31L51 29" />
+          </g>
+          <path v-if="reacting || !collapsed" d="M27 38Q31 40 36 38Q31.5 48 27 38Z" fill="#d75e4c" stroke="#183b4d" stroke-width="1.7" />
+          <path v-else-if="mood === 'lateNight'" d="M30 39Q31 35 33 39Q32 42 30 39Z" fill="#183b4d" />
+          <path v-else d="M28.7 38Q31.6 41.6 34.4 38" stroke="#183b4d" stroke-width="2" />
+        </g>
+        <path v-if="unread" class="mochi-companion__pip" d="M53 2Q54 10 61 11Q54 12 53 20Q52 12 45 11Q52 10 53 2Z" fill="#ffba56" stroke="#fff4d4" stroke-width="1.2" />
+      </svg>
     </button>
 
-    <!-- 收起后留一枚会呼吸的小提示：团子还在，只是话少了。
-         否则第一次自动收起后，访客只会看到一个圆点，以为提示消失了。
-         它本身也是打开卡片的入口，手机上不用先点团子再猜一次。 -->
+    <!-- 桌面悬停或键盘聚焦时，提示和小星星都能打开对话。 -->
     <button
-      v-if="collapsed && !mobileDocked"
+      v-if="collapsed && !mobileDocked && route.path !== '/'"
       class="mochi-companion__whisper"
       type="button"
-      :aria-label="`${face.label}，打开小星星的悄悄话`"
+      :aria-label="`${label}，打开小星星的悄悄话`"
       @click="openFromWhisper"
     >
-      <span class="mochi-companion__whisper-text" aria-hidden="true">{{ face.label }}</span>
+      <span class="mochi-companion__whisper-text" aria-hidden="true">{{ label }}</span>
     </button>
 
     <!-- 刻意不用 <Transition>：离场节点会保留到 transitionend，和全局减少动效规则打架，
@@ -43,7 +58,7 @@
       @keydown.esc="collapse"
     >
       <button ref="closeEl" class="mochi-companion__close" type="button" aria-label="收起陪伴提示" @click="collapse">×</button>
-      <small>{{ face.label }}</small>
+      <small>{{ label }}</small>
       <p aria-live="polite">{{ message }}</p>
       <div class="mochi-companion__actions">
         <button class="mochi-companion__refresh" type="button" @click="nextMessage">换一句 ✨</button>
@@ -68,18 +83,12 @@ let disposed = false;
 
 type Mood = 'night' | 'morning' | 'afternoon' | 'lateNight' | 'reading';
 
-interface Face {
-  eyes: string;
-  mouth: string;
-  label: string;
-}
-
-const FACES: Record<Mood, Face> = {
-  lateNight: { eyes: '– –', mouth: 'ω', label: '夜深了 · 该休息啦' },
-  night: { eyes: '˘ ˘', mouth: '‿', label: '晚上好 · 陪你一会儿' },
-  morning: { eyes: '> <', mouth: '▽', label: '早安 · 今天也要加油' },
-  afternoon: { eyes: '◕ ◕', mouth: '‿', label: '下午好 · 记得休息' },
-  reading: { eyes: '◕ ◕', mouth: '·', label: '读到好句子了吗' },
+const LABELS: Record<Mood, string> = {
+  lateNight: '夜深了 · 该休息啦',
+  night: '晚上好 · 陪你一会儿',
+  morning: '早安 · 今天也要加油',
+  afternoon: '下午好 · 记得休息',
+  reading: '读到好句子了吗',
 };
 
 const LINES: Record<Mood, string[]> = {
@@ -110,7 +119,7 @@ const LINES: Record<Mood, string[]> = {
   ],
 };
 
-const collapsed = ref(false);
+const collapsed = ref(true);
 watch([mobileDocked, collapsed], ([docked, quiet]) => emit('expanded-change', docked && !quiet));
 const unread = ref(false);
 const mood = ref<Mood>('afternoon');
@@ -123,15 +132,15 @@ const reacting = ref(false);
 const orbEl = ref<HTMLButtonElement | null>(null);
 const cardEl = ref<HTMLDivElement | null>(null);
 const closeEl = ref<HTMLButtonElement | null>(null);
-const face = computed<Face>(() => FACES[mood.value]);
+const label = computed(() => LABELS[mood.value]);
 const lines = computed(() => LINES[mood.value]);
 const message = computed(() => bonusMessage.value || lines.value[messageIndex.value % lines.value.length]);
 
 const moodFromClock = (): Mood => {
   const hour = new Date().getHours();
-  if (hour >= 1 && hour < 6) return 'lateNight';
+  if (hour < 6) return 'lateNight';
   if (hour < 12) return 'morning';
-  if (hour >= 22) return 'night';
+  if (hour >= 18) return 'night';
   return 'afternoon';
 };
 
@@ -157,20 +166,23 @@ const canLook = () => Boolean(pointerMedia?.matches)
   && !prefersReducedMotion()
   && !document.hidden;
 const onPointerLook = (event: PointerEvent) => {
-  if (event.pointerType === 'touch' || !canLook() || !orbEl.value) { resetLook(); return; }
-  const rect = orbEl.value.getBoundingClientRect();
-  if (!rect.width || !rect.height) return;
-  const clamp = (value: number) => Math.max(-1, Math.min(1, value));
-  const nextX = clamp((event.clientX - (rect.left + rect.width / 2)) / (window.innerWidth / 2));
-  const nextY = clamp((event.clientY - (rect.top + rect.height / 2)) / (window.innerHeight / 2));
-  lookX = nextX * 2;
-  lookY = nextY * 1.5;
+  if (event.pointerType === 'touch' || !canLook() || !orbEl.value) {
+    if (lookFrame || lookX || lookY) resetLook();
+    return;
+  }
+  lookX = event.clientX;
+  lookY = event.clientY;
   if (lookFrame) return;
   lookFrame = window.requestAnimationFrame(() => {
     lookFrame = 0;
     if (!canLook() || !orbEl.value) { resetLook(); return; }
-    orbEl.value.style.setProperty('--mochi-look-x', `${lookX}px`);
-    orbEl.value.style.setProperty('--mochi-look-y', `${lookY}px`);
+    const rect = orbEl.value.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const clamp = (value: number) => Math.max(-1, Math.min(1, value));
+    const dx = clamp((lookX - (rect.left + rect.width / 2)) / (window.innerWidth / 2));
+    const dy = clamp((lookY - (rect.top + rect.height / 2)) / (window.innerHeight / 2));
+    orbEl.value.style.setProperty('--mochi-look-x', `${dx * 2}px`);
+    orbEl.value.style.setProperty('--mochi-look-y', `${dy * 1.5}px`);
   });
 };
 
@@ -180,14 +192,10 @@ const onOtherPanel = (event: Event) => {
   if (detail !== 'companion') collapse();
 };
 
-/**
- * 只有窄屏才自动收气泡：手机上它会压住正文。
- * 桌面有足够空间，让访客自己决定什么时候收起，避免"提示怎么没了"。
- */
+// Leave the reader's view clear until they explicitly open the companion.
 const MOBILE_VIEWPORT_QUERY = '(max-width: 768px)';
 let mobileViewport: MediaQueryList | null = null;
-const shouldAutoCollapse = () => mobileViewport?.matches
-  ?? (typeof window !== 'undefined' && window.matchMedia(MOBILE_VIEWPORT_QUERY).matches);
+const route = useRoute();
 
 const collapse = () => {
   const restoreFocus = cardEl.value?.contains(document.activeElement);
@@ -208,11 +216,10 @@ const onViewportChange = (event: MediaQueryListEvent) => {
   if (hadFocus) nextTick(() => { if (!disposed) orbEl.value?.focus({ preventScroll: true }); });
 };
 
-const route = useRoute();
-watch(() => route.fullPath, () => {
-  // Page or query navigation on a phone can otherwise leave the floating card
-  // over the next view, especially search suggestions and result lists.
-  if (shouldAutoCollapse()) collapse();
+watch(() => route.fullPath, collapse);
+watch(() => route.path, () => {
+  articleDepthReached = false;
+  mood.value = moodFromClock();
 });
 watch(ambientMotion, resetLook);
 watch(mobileDocked, resetLook);
@@ -257,7 +264,7 @@ const onStarCollected = () => {
 /** 读深了就切到更安静的阅读心情。 */
 let articleDepthReached = false;
 const onScroll = () => {
-  if (articleDepthReached) return;
+  if (articleDepthReached || !route.path.startsWith('/article/')) return;
   if (window.scrollY > window.innerHeight * 1.6) {
     articleDepthReached = true;
     mood.value = 'reading';
@@ -269,6 +276,7 @@ const onScroll = () => {
 let idleTimer = 0;
 /** 静置一会儿自己换句台词，像在等你继续聊。 */
 const onIdle = () => {
+  if (collapsed.value) return;
   window.clearTimeout(idleTimer);
   idleTimer = window.setTimeout(() => {
     if (!collapsed.value && !bonusMessage.value) advance();
@@ -279,7 +287,6 @@ onMounted(() => {
   // 旧的关闭记录只收起气泡，入口始终保留；移除标记，避免整会话消失。
   try { window.localStorage.removeItem('mochi-companion-dismissed'); } catch { /* 忽略存储异常 */ }
   try {
-    collapsed.value = window.sessionStorage.getItem('mochi-companion-hidden') === '1';
     window.sessionStorage.removeItem('mochi-companion-hidden');
   } catch { /* 存储不可用时照常出现 */ }
 
@@ -292,12 +299,6 @@ onMounted(() => {
   pointerMedia = window.matchMedia('(any-hover: hover) and (any-pointer: fine)');
   pointerMedia.addEventListener('change', resetLook);
   stopReducedMotion = onReducedMotionChange(resetLook);
-  // 小屏默认就收成团子：展开卡会挡住正文和刚点亮的星座。
-  // 窄屏入口借住在导航栏里，把正文底边留给阅读和纸条操作。
-  if (shouldAutoCollapse()) {
-    collapsed.value = true;
-    unread.value = true;
-  }
   window.addEventListener('scroll', onScroll, { passive: true });
   window.addEventListener('pointermove', onPointerLook, { passive: true });
   window.addEventListener('pointermove', onIdle, { passive: true });
@@ -350,31 +351,31 @@ onBeforeUnmount(() => {
   width: 3.4rem;
   height: 3.4rem;
   padding: 0;
-  border: 1px solid var(--bs-hairline);
-  /* 不规则圆角让它读起来像团子，而不是一个普通按钮。 */
-  border-radius: 46% 54% 52% 48%;
-  background: linear-gradient(145deg, var(--bs-yellow), var(--bs-pink) 56%, var(--bs-lilac));
-  box-shadow: var(--bs-shadow), inset -8px -8px 18px var(--bs-tint-pink);
-  color: #4b3d60;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
   cursor: pointer;
-  transform: rotate(-8deg);
-  transition: transform var(--bs-dur-base) var(--bs-ease-pop);
 }
-.mochi-companion__orb:hover { transform: rotate(4deg) scale(1.06); }
-.mochi-companion__orb:focus-visible { outline: 3px solid var(--bs-lilac); outline-offset: 4px; }
-.mochi-companion__orb-inner { position: absolute; inset: 0; display: block; animation: mochi-float var(--bs-dur-drift) var(--bs-ease-breathe) infinite; }
+.mochi-companion__orb:focus-visible { outline: 2px solid var(--bs-accent-strong); outline-offset: 3px; }
+.mochi-companion__orb-inner {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 3px 2px #173b4930);
+  animation: mochi-float var(--bs-dur-drift) var(--bs-ease-breathe) infinite;
+}
 .mochi-companion__orb.is-reacting .mochi-companion__orb-inner { animation: mochi-react var(--bs-dur-mid) var(--bs-ease-pop); }
+.mochi-companion__face { transform: translate3d(var(--mochi-look-x, 0px), var(--mochi-look-y, 0px), 0); transition: transform var(--bs-dur-quick) var(--bs-ease-soft); }
+.mochi-companion__eyes { transform-origin: 31px 32px; animation: mochi-blink 6.4s linear infinite; }
+.mochi-companion__pip { transform-origin: 53px 11px; animation: mochi-pip 2.7s var(--bs-ease-breathe) infinite; }
+@keyframes mochi-blink {
+  0%, 45%, 49%, 92%, 96%, 100% { transform: scaleY(1); }
+  47%, 94% { transform: scaleY(.08); }
+}
 
-.mochi-companion__face { position: absolute; top: 1rem; left: 0; right: 0; font-size: .82rem; font-weight: 700; letter-spacing: .06em; line-height: 1; transform: translate3d(var(--mochi-look-x, 0px), var(--mochi-look-y, 0px), 0); transition: transform var(--bs-dur-quick) var(--bs-ease-soft); }
-.mochi-companion__mouth { position: absolute; top: 1.65rem; left: 0; right: 0; font-size: .95rem; font-weight: 700; line-height: 1; }
-.mochi-companion__spark { position: absolute; top: -.5rem; right: -.3rem; color: var(--bs-paper); font-size: 1rem; text-shadow: 0 1px 4px rgba(57, 45, 79, .35); }
-.mochi-companion__blush { position: absolute; top: 1.5rem; width: .5rem; height: .28rem; border-radius: 50%; background: rgba(255, 143, 179, .55); filter: blur(1px); }
-.mochi-companion__blush--left { left: .55rem; }
-.mochi-companion__blush--right { right: .55rem; }
-
-.mochi-companion__pip { position: absolute; top: .1rem; left: .1rem; width: .6rem; height: .6rem; border: 2px solid var(--bs-paper); border-radius: 50%; background: var(--bs-pink); animation: mochi-pip 1.9s var(--bs-ease-breathe) infinite; }
-
-/* 收起态的小标签：贴着团子左侧，轻轻上下浮动，像在招手。 */
+/* 只在靠近小星星或键盘聚焦时展开提示，给正文让位。 */
 .mochi-companion__whisper {
   display: inline-flex;
   align-items: center;
@@ -383,9 +384,9 @@ onBeforeUnmount(() => {
   overflow: hidden;
   align-self: center;
   padding: .22rem .6rem;
-  border: 1px dashed rgba(255, 143, 179, .6);
-  border-radius: 999px;
-  background: var(--bs-paper-strong);
+  border: 1px solid var(--bs-border-accent);
+  border-radius: .3rem;
+  background: var(--bs-paper);
   color: var(--bs-accent-ink);
   font-size: .7rem;
   font-family: inherit;
@@ -396,6 +397,8 @@ onBeforeUnmount(() => {
   cursor: pointer;
   pointer-events: auto;
 }
+
+.mochi-companion:not(:hover,:focus-within) .mochi-companion__whisper { opacity: 0; pointer-events: none; }
 
 /* 让文字呼吸，而不是让可点击的按钮整体漂移：移动的点击目标在触屏上很难点准，
    也会让自动化与辅助技术判定元素"不稳定"。 */
@@ -417,14 +420,15 @@ onBeforeUnmount(() => {
 .mochi-companion__card {
   position: relative;
   z-index: var(--bs-dock-z-panel);
+  text-shadow: none;
   width: min(17rem, calc(100vw - 6rem));
   padding: 1rem 1.1rem .85rem;
   border: 1px solid var(--bs-hairline);
-  /* 右下角贴着团子，气泡的尖角留在右下。 */
-  border-radius: 1.25rem 1.25rem 1.25rem .35rem;
-  background: var(--bs-paper-strong);
+  border-radius: .5rem .5rem .1rem .5rem;
+  color: var(--bs-ink);
+  background: var(--bs-paper);
   box-shadow: var(--bs-shadow);
-  backdrop-filter: blur(var(--bs-blur)) saturate(1.1);
+  border-top: 3px solid #edb363;
   animation: mochi-card-in var(--bs-dur-mid) var(--bs-ease-soft);
 }
 .mochi-companion__close { position: absolute; top: .2rem; right: .3rem; display: grid; place-items: center; width: 2.2rem; height: 2.2rem; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--bs-ink-soft); font-size: 1.15rem; line-height: 1; cursor: pointer; transition: var(--bs-dur-quick) ease; }
@@ -441,10 +445,10 @@ onBeforeUnmount(() => {
 .mochi-companion__quiet:hover { background: var(--bs-surface-soft); border-color: var(--bs-hairline); }
 .mochi-companion__refresh:focus-visible,
 .mochi-companion__quiet:focus-visible,
-.mochi-companion__close:focus-visible { outline: 3px solid var(--bs-lilac); outline-offset: 2px; }
+.mochi-companion__close:focus-visible { outline: 3px solid var(--bs-accent-strong); outline-offset: 2px; }
 
 @keyframes mochi-card-in { from { opacity: 0; transform: translateY(.5rem) scale(.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
-@keyframes mochi-float { 0%, 100% { transform: translateY(0) rotate(-8deg); } 50% { transform: translateY(-.4rem) rotate(5deg); } }
+@keyframes mochi-float { 0%, 100% { transform: translateY(0) rotate(-8deg); } 50% { transform: translateY(-.2rem) rotate(5deg); } }
 @keyframes mochi-pip { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.25); opacity: .75; } }
 @keyframes mochi-react { 0%, 100% { transform: translateY(0) rotate(-8deg) scale(1); } 45% { transform: translateY(-.6rem) rotate(10deg) scale(1.12); } }
 
@@ -463,14 +467,8 @@ onBeforeUnmount(() => {
   flex: none;
   width: 2.75rem;
   height: 2.75rem;
-  box-shadow: var(--bs-shadow-soft), inset -5px -5px 12px var(--bs-tint-pink);
 }
-.mochi-companion--header .mochi-companion__face { top: .72rem; font-size: .75rem; }
-.mochi-companion--header .mochi-companion__mouth { top: 1.28rem; font-size: .85rem; }
-.mochi-companion--header .mochi-companion__blush { top: 1.2rem; width: .4rem; }
-.mochi-companion--header .mochi-companion__blush--left { left: .4rem; }
-.mochi-companion--header .mochi-companion__blush--right { right: .4rem; }
-.mochi-companion--header .mochi-companion__spark { top: -.2rem; right: -.1rem; font-size: .8rem; }
+.mochi-companion--header .mochi-companion__orb-inner { inset: 6%; width: 88%; height: 88%; }
 .mochi-companion--header .mochi-companion__card {
   position: absolute;
   top: calc(100% + .65rem);
@@ -480,10 +478,11 @@ onBeforeUnmount(() => {
   width: min(19rem, calc(100vw - 2rem));
   max-height: calc(100dvh - 6.5rem);
   overflow-y: auto;
-  border-radius: 1.25rem .35rem 1.25rem 1.25rem;
+  border-radius: .5rem .1rem .5rem .5rem;
 }
 @media (prefers-reduced-motion: reduce) {
   .mochi-companion__orb-inner,
+  .mochi-companion__eyes,
   .mochi-companion__pip,
   .mochi-companion__whisper-text,
   .mochi-companion__card,
@@ -492,6 +491,7 @@ onBeforeUnmount(() => {
 /* 应用内的"减少动效"开关也要管到团子，和系统的 reduce 行为一致。 */
 html.bs-reduced-motion .mochi-companion__orb,
 html.bs-reduced-motion .mochi-companion__orb-inner,
+html.bs-reduced-motion .mochi-companion__eyes,
 html.bs-reduced-motion .mochi-companion__pip,
 html.bs-reduced-motion .mochi-companion__whisper-text,
 html.bs-reduced-motion .mochi-companion__card,

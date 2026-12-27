@@ -49,7 +49,7 @@ onBeforeUnmount(() => {
   right: 0;
   left: 0;
   z-index: 60;
-  height: 4px;
+  height: 3px;
   pointer-events: none;
 }
 
@@ -57,19 +57,18 @@ onBeforeUnmount(() => {
   display: block;
   height: 100%;
   border-radius: 0 999px 999px 0;
-  background: linear-gradient(90deg, var(--bs-pink), var(--bs-peach), var(--bs-lilac), var(--bs-mint));
-  box-shadow: 0 2px 14px rgba(255, 143, 179, 0.5);
+  background: linear-gradient(90deg, #34788e, #78c3c6 73%, #efae64);
   transform-origin: 0 50%;
   transition: transform 80ms linear;
 }
 
 .reading-progress__star {
   position: absolute;
-  top: 50%;
+  top: 5px;
   font-size: 0.95rem;
   line-height: 1;
-  color: var(--bs-pink);
-  filter: drop-shadow(0 0 7px rgba(255, 143, 179, 0.85));
+  color: #efae64;
+  filter: drop-shadow(0 1px 3px #b16d3244);
   transform: translate(-50%, -58%);
   animation: reading-star-wiggle 1.8s ease-in-out infinite;
 }

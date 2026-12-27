@@ -432,7 +432,7 @@ test('320px dark reduced-motion luggage remains usable by keyboard without horiz
     expect(await compartment.evaluate((element) => { const rect = element.getBoundingClientRect(); return rect.left >= 0 && rect.right <= document.documentElement.clientWidth + 1; })).toBe(true);
   }
   await expectDocumentFits(page);
-  await page.screenshot({ path: 'docs/qa/2026-11-29-desk-luggage/dark-320.png', fullPage: true });
+  await page.screenshot({ path: test.info().outputPath('dark-320.png'), fullPage: true });
   const durations = await surface(page).locator('.desk-luggage__drawing, .desk-luggage__body').evaluateAll((elements) => elements.flatMap((element) => getComputedStyle(element).animationDuration.split(',').map((duration) => parseFloat(duration) * (duration.trim().endsWith('ms') ? 1 : 1000))));
   expect(durations.every((duration) => duration <= .01)).toBe(true);
   const cancel = surface(page).getByRole('button', { name: '先不合并', exact: true });

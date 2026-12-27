@@ -208,28 +208,23 @@ const selectStar = (slug: string) => {
 
 
 <template>
-  <MigrationPage class="atlas-page" title="文章漫游" description="按文章方向、分类和年份筛选已发布内容，也可以随机打开一篇符合条件的文章。">
+  <MigrationPage class="atlas-page" title="文章漫游">
     <div class="atlas">
-      <section class="atlas__intro" aria-labelledby="atlas-title">
-        <div class="atlas__intro-copy">
-          <p class="atlas__eyebrow"><span aria-hidden="true">✧</span> BLACKSTAR · ARTICLE ATLAS</p>
-          <h2 id="atlas-title">按方向，找下一篇。</h2>
-          <p>先选生活随笔、技术实践或设计实验，再缩小到分类与年份。想省一步，也可以随机打开一篇符合条件的文章。</p>
-        </div>
+      <div class="atlas__intro">
+        <p class="atlas__intro-copy">点亮一颗星，预览一篇文章。</p>
         <div class="atlas__draw-wrap">
           <button type="button" class="atlas__draw" :class="{ 'is-drawing': drawPhase === 'drawing' }" :disabled="!hydrated || !ready || drawPhase === 'drawing' || !activeMoodCount" :aria-busy="drawPhase === 'drawing'" @click="drawOne">
             <span aria-hidden="true">{{ drawPhase === 'drawing' ? '✦' : '🎐' }}</span>
             {{ drawPhase === 'drawing' ? '正在挑文章…' : '随机挑一篇' }}
           </button>
           <p v-if="drawError" class="atlas__draw-error" role="alert">{{ drawError }}</p>
-          <p v-else class="atlas__draw-hint">从符合当前筛选的 {{ activeMoodCount }} 篇文章里随机挑一篇。</p>
         </div>
-      </section>
+      </div>
 
       <Transition name="atlas-letter">
         <article v-if="drawn" class="atlas__letter" aria-labelledby="atlas-letter-title">
           <span class="atlas__letter-seal" aria-hidden="true">✦</span>
-          <p class="atlas__eyebrow">RANDOM PICK</p>
+          <p class="atlas__eyebrow">这次抽到了</p>
           <h2 id="atlas-letter-title">{{ drawn.articleTitle }}</h2>
           <p class="atlas__letter-meta">{{ drawn.category || '随笔' }} · {{ formatDate(drawn.createTime) }} · 约 {{ drawn.readingMinutes }} 分钟</p>
           <p class="atlas__letter-copy">{{ drawn.summary || excerptOf(drawn.excerpt, 180) }}</p>
@@ -243,10 +238,7 @@ const selectStar = (slug: string) => {
 
       <section class="atlas__book" aria-labelledby="star-map-title">
         <header class="atlas__book-head">
-          <div>
-            <p class="atlas__eyebrow">ARTICLE INDEX</p>
-            <h2 id="star-map-title">文章分布</h2>
-          </div>
+          <h2 id="star-map-title">故事星图</h2>
           <span class="atlas__book-page">{{ ready && atlas?.totalPages ? `${effective.page} / ${atlas.totalPages}` : '· · ·' }}</span>
         </header>
 
@@ -276,7 +268,6 @@ const selectStar = (slug: string) => {
               <Transition name="atlas-card" mode="out-in">
                 <div v-if="selected" :key="selected.slug" class="atlas__postcard-inner">
                   <span class="atlas__postcard-stamp" :style="articleArt(selected).style" aria-hidden="true">{{ articleArt(selected).emoji }}</span>
-                  <p class="atlas__eyebrow">ARTICLE PREVIEW</p>
                   <p class="atlas__postcard-meta">{{ selected.category || '随笔' }} · {{ formatDate(selected.createTime) }}</p>
                   <h3>{{ selected.articleTitle }}</h3>
                   <p class="atlas__postcard-copy">{{ selected.summary || excerptOf(selected.excerpt, 130) }}</p>
@@ -290,11 +281,19 @@ const selectStar = (slug: string) => {
                   </div>
                 </div>
                 <div v-else key="empty" class="atlas__postcard-inner atlas__postcard-inner--empty">
-                  <span class="atlas__postcard-moon" aria-hidden="true">☾</span>
-                  <p class="atlas__eyebrow">HOW TO USE THIS PAGE</p>
-                  <h3>选好方向，<br>再打开一篇。</h3>
-                  <p class="atlas__postcard-copy">点击图上的文章标记可先预览；用下面的分类和年份缩小范围，或随机挑一篇符合条件的文章。</p>
-                  <span class="atlas__postcard-sign">—— 生活倒影 · 文章目录</span>
+                  <svg class="atlas__postcard-moon" viewBox="0 0 152 128" aria-hidden="true" fill="none">
+                    <path d="M100 3a49 49 0 1 0 33 74A46 46 0 0 1 100 3" fill="#f7c875"/>
+                    <g stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="m7 41 12-22 52 35-11 14z" fill="#42778a"/><path d="m8 18 11 1L7 41l-6-8z" fill="#9fc9ce"/>
+                      <path d="m25 30-5 8 47 31 5-8z" fill="#83b1b8" stroke="none"/>
+                      <path d="m54 48 37 22-7 12-36-20z" fill="#ffe4a7"/>
+                      <path d="m87 77 19 11 4-7-19-11zm-13-1-15 47m15-47 5 45m-5-45 28 44" stroke-width="4"/>
+                      <circle cx="71" cy="73" r="7" fill="#d47a47"/>
+                    </g>
+                    <path d="m122 21 4 11 11 2-11 4-3 12-4-12-10-3 10-3zM147 5l1 6 4 2-4 2-1 5-2-5-5-2 5-2z" fill="#e59352"/>
+                  </svg>
+                  <h3>今夜读哪一篇？</h3>
+                  <p class="atlas__postcard-copy">可以从一颗星开始，也可以按方向、分类和年份找文章。</p>
                 </div>
               </Transition>
             </aside>
@@ -302,7 +301,7 @@ const selectStar = (slug: string) => {
 
           <section class="atlas__filters" aria-labelledby="atlas-filters-title">
             <div class="atlas__filters-head">
-              <div><p class="atlas__eyebrow">NARROW THE LIST</p><h2 id="atlas-filters-title">继续筛选</h2></div>
+              <div><h2 id="atlas-filters-title">继续筛选</h2></div>
               <NuxtLink v-if="hasFilters" :to="locations.all()" class="atlas__reset">收起筛选 ↺</NuxtLink>
             </div>
 
@@ -369,13 +368,11 @@ const selectStar = (slug: string) => {
 .atlas__eyebrow { margin: 0; color: var(--bs-ink-muted); font-size: .62rem; letter-spacing: .14em; }
 .atlas__sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
 .atlas__sr-status { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); }
-.atlas__intro { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1rem; }
-.atlas__intro-copy { max-width: 34rem; }
-.atlas__intro h2 { margin: .35rem 0 .3rem; color: var(--bs-ink); font-size: clamp(1.3rem, 3vw, 1.8rem); font-weight: 500; }
-.atlas__intro-copy > p:last-child { margin: 0; color: var(--bs-ink-soft); font-size: .84rem; line-height: 1.85; }
+.atlas__intro { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .8rem; }
+.atlas__intro-copy { margin: 0; color: var(--bs-ink-body); font-size: 1.08rem; }
 .atlas__draw-wrap { display: grid; gap: .35rem; justify-items: end; }
-.atlas__draw { display: inline-flex; align-items: center; gap: .4rem; min-height: 44px; padding: .55rem 1rem; border: 1.5px solid var(--bs-ink-line); border-radius: 999px; background: linear-gradient(135deg, var(--bs-yellow), var(--bs-pink)); color: var(--bs-ink-on-accent); font: inherit; font-size: .84rem; font-weight: 700; cursor: pointer; box-shadow: var(--bs-sticker-shadow); transition: transform var(--bs-dur-quick) var(--bs-ease-pop), box-shadow var(--bs-dur-quick) ease; }
-.atlas__draw:hover:not(:disabled) { transform: translate(-2px, -2px) rotate(-1deg); box-shadow: 5px 5px 0 var(--bs-ink-line); }
+.atlas__draw { display: inline-flex; align-items: center; gap: .4rem; min-height: 44px; padding: .35rem .85rem; border: 0; border-radius: .25rem; background: var(--home-highlight); color: var(--bs-ink); font: inherit; font-weight: 600; cursor: pointer; transition: transform .25s var(--bs-ease-pop); }
+.atlas__draw:hover:not(:disabled) { transform: translateY(-2px) rotate(-1deg); }
 .atlas__draw:disabled { cursor: not-allowed; opacity: .55; }
 .atlas__draw.is-drawing { cursor: progress; opacity: 1; }
 .atlas__draw.is-drawing span { animation: atlas-chime .4s var(--bs-ease-soft) infinite alternate; }
@@ -391,11 +388,11 @@ const selectStar = (slug: string) => {
 .atlas__read:hover { transform: translate(-1px, -2px); box-shadow: 4px 4px 0 var(--bs-ink-line); }
 .atlas__quiet { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: .4rem .7rem; border: 1px dashed var(--bs-hairline); border-radius: 999px; background: transparent; color: var(--bs-ink-soft); font: inherit; font-size: .76rem; text-decoration: none; cursor: pointer; }
 .atlas__quiet:hover { border-color: var(--bs-pink); color: var(--bs-ink); }
-.atlas__book { padding: .85rem; border: 1px solid var(--bs-border); border-radius: 1.6rem; background: var(--bs-paper-strong); box-shadow: var(--bs-shadow); }
+.atlas__book { border-top: 1px solid var(--home-rule); padding-top: 1rem; }
 .atlas__book-head { display: flex; align-items: flex-start; justify-content: space-between; gap: .8rem; padding: .1rem .15rem .55rem; }
 .atlas__book-head h2 { margin: .2rem 0 0; color: var(--bs-ink); font-size: 1.25rem; }
 .atlas__book-page { color: var(--bs-accent-ink); font-size: .78rem; font-variant-numeric: tabular-nums; letter-spacing: .08em; }
-.atlas__status { min-height: 2rem; margin: 0 .15rem .6rem; padding: .35rem .55rem; border-left: 2px solid var(--bs-pink); color: var(--bs-ink-soft); font-size: .75rem; line-height: 1.7; }
+.atlas__status { margin: 0 0 1rem; color: var(--bs-ink-soft); font-size: .92rem; line-height: 1.7; }
 .atlas__status:focus-visible { outline: 2px solid var(--bs-link); outline-offset: 3px; }
 .atlas__status strong { color: var(--bs-ink); }
 .atlas__status-small { margin-left: .4rem; color: var(--bs-ink-muted); }
@@ -404,43 +401,39 @@ const selectStar = (slug: string) => {
 .atlas__sheet { animation: atlas-unfold .5s var(--bs-ease-soft) both; }
 .atlas__sheet.is-loading { cursor: progress; }
 .atlas__sheet.is-loading .atlas__map-panel, .atlas__sheet.is-loading .atlas__postcard { opacity: .72; transition: opacity var(--bs-dur-base) ease; }
-.atlas__layout { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(16rem, .8fr); gap: .85rem; }
+.atlas__layout { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(16rem, .8fr); gap: clamp(1rem,3.5vw,3.2rem); }
 .atlas__map-panel { min-width: 0; padding: .2rem; }
-.atlas__postcard { position: relative; display: flex; flex-direction: column; min-height: 100%; overflow: hidden; padding: 1.15rem; border: 1px solid var(--bs-border-accent); border-radius: 1.1rem .35rem 1.1rem 1.1rem; background: linear-gradient(160deg, rgba(255,250,245,.8), rgba(246,243,255,.65)); }
-.atlas__postcard::before { position: absolute; inset: .45rem; border: 1px dashed rgba(177,118,140,.28); border-radius: .85rem; content: ""; pointer-events: none; }
-:root.bs-dark .atlas__postcard { background: linear-gradient(160deg, rgba(48,38,74,.94), rgba(33,26,54,.9)); }
-:root.bs-dark .atlas__postcard::before { border-color: rgba(196,178,255,.28); }
+.atlas__postcard { position: relative; display: flex; align-items: center; padding: 1rem .3rem; min-width: 0; }
 .atlas__postcard-inner { position: relative; display: flex; flex: 1; flex-direction: column; min-width: 0; }
 .atlas__postcard-stamp { align-self: flex-end; display: grid; place-items: center; width: 2.7rem; height: 2.7rem; margin-bottom: .25rem; border-radius: .65rem; font-size: 1.15rem; box-shadow: 0 7px 16px rgba(57,45,79,.16); transform: rotate(6deg); }
 .atlas__postcard-meta { margin: .25rem 0 0; color: var(--bs-accent-ink); font-size: .72rem; }
 .atlas__postcard h3 { margin: .35rem 0 .45rem; color: var(--bs-ink); font-size: clamp(1.05rem, 2vw, 1.35rem); line-height: 1.45; overflow-wrap: anywhere; }
-.atlas__postcard-copy { margin: 0; color: var(--bs-ink-soft); font-size: .82rem; line-height: 1.8; }
+.atlas__postcard-copy { margin: .55rem 0; color: var(--bs-ink-soft); font-size: 1.05rem; line-height: 1.88; text-wrap: pretty; }
 .atlas__postcard-tags { display: flex; flex-wrap: wrap; gap: .25rem; margin-top: .65rem; }
 .atlas__postcard-tags a { padding: .16rem .45rem; border-radius: 999px; background: var(--bs-tint-lilac); color: var(--bs-link); font-size: .68rem; text-decoration: none; }
 .atlas__postcard-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-top: auto; padding-top: 1.1rem; }
 .atlas__postcard-inner--empty { justify-content: center; }
-.atlas__postcard-moon { color: var(--bs-lilac); font-size: 2.3rem; line-height: 1; }
-.atlas__postcard-sign { margin-top: 1rem; color: var(--bs-ink-muted); font-size: .72rem; text-align: right; }
-.atlas__filters { margin-top: 1rem; padding: 1rem; border-top: 1px dashed var(--bs-border-accent); }
+.atlas__postcard-moon { color: var(--bs-ink); width: clamp(5rem,11vw,9rem); margin: .8rem 0 1.45rem; }
+.atlas__filters { margin-top: 1.65rem; padding-block: 1rem; border-block: 1px solid var(--home-rule); }
 .atlas__filters-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: .5rem; }
 .atlas__filters h2 { margin: .2rem 0 0; color: var(--bs-ink); font-size: 1.05rem; }
 .atlas__reset { display: inline-flex; align-items: center; min-height: 44px; color: var(--bs-ink-soft); font-size: .74rem; text-decoration: none; }
 .atlas__reset:hover { color: var(--bs-accent-ink); }
 .atlas__moods { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .4rem; margin-top: .7rem; }
-.atlas__moods a { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .45rem; align-items: center; min-height: 44px; padding: .5rem .6rem; border: 1px solid var(--bs-border); border-radius: .85rem; background: var(--bs-surface-soft); color: var(--bs-ink-body); text-decoration: none; transition: transform var(--bs-dur-quick) var(--bs-ease-pop), border-color var(--bs-dur-quick) ease; }
+.atlas__moods a { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .45rem; align-items: center; min-height: 44px; padding: .5rem .4rem; border-bottom: 2px solid transparent; color: var(--bs-ink-body); text-decoration: none; transition: transform var(--bs-dur-quick) var(--bs-ease-pop), border-color var(--bs-dur-quick) ease; }
 .atlas__moods a:hover { border-color: var(--bs-border-accent); transform: translateY(-2px); }
-.atlas__moods a.is-active { border-color: var(--bs-pink); background: var(--bs-tint-pink); }
+.atlas__moods a.is-active { border-color: var(--home-pen); }
 .atlas__moods a > span:first-child { font-size: 1.1rem; }
 .atlas__mood-copy { display: grid; gap: .05rem; min-width: 0; }
-.atlas__mood-copy strong { color: var(--bs-ink); font-size: .8rem; }
-.atlas__mood-copy small { color: var(--bs-ink-muted); font-size: .64rem; line-height: 1.45; }
+.atlas__mood-copy strong { color: var(--bs-ink); font-size: 1rem; }
+.atlas__mood-copy small { color: var(--bs-ink-muted); font-size: .8rem; line-height: 1.45; }
 .atlas__moods b { color: var(--bs-accent-ink); font-size: .65rem; font-weight: 500; }
 .atlas__chips { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .55rem; }
 .atlas__chips--years { padding-top: .5rem; border-top: 1px dashed var(--bs-hairline); }
-.atlas__chips a { display: inline-flex; align-items: center; gap: .25rem; min-height: 44px; padding: .25rem .65rem; border: 1px solid var(--bs-border); border-radius: 999px; background: var(--bs-surface); color: var(--bs-ink-soft); font-size: .75rem; text-decoration: none; transition: background var(--bs-dur-quick) ease, transform var(--bs-dur-quick) var(--bs-ease-pop); }
+.atlas__chips a { display: inline-flex; align-items: center; justify-content: center; gap: .32rem; min-width: 44px; min-height: 44px; padding: .1rem .6rem; color: var(--bs-ink-soft); font-size: .94rem; text-decoration: none; }
 .atlas__chips a small { color: var(--bs-ink-muted); font-size: .63rem; }
 .atlas__chips a:hover { transform: translateY(-2px); background: var(--bs-tint-lilac); }
-.atlas__chips a.is-active { border-color: var(--bs-ink-line); background: var(--bs-tint-yellow); color: var(--bs-ink); box-shadow: 2px 2px 0 var(--bs-ink-line); }
+.atlas__chips a.is-active { color: var(--bs-link-strong); font-weight: 600; text-decoration: underline; text-underline-offset: .33em; }
 .atlas__clues { margin-top: .9rem; }
 .atlas__clues-note { margin: 0 0 .45rem; color: var(--bs-ink-muted); font-size: .69rem; }
 .atlas__clue-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .35rem; margin: 0; padding: 0; list-style: none; }
@@ -483,6 +476,11 @@ const selectStar = (slug: string) => {
   .atlas__postcard { padding: 1rem; }
 }
 @media (max-width: 350px) { .atlas__moods { grid-template-columns: 1fr; } .atlas__book-head { flex-direction: column; gap: .1rem; } }
+@media (max-width: 760px) {
+  .atlas__postcard-inner--empty { display: grid; grid-template-columns: auto minmax(0,1fr); column-gap: 1rem; align-items: center; }
+  .atlas__postcard-moon { grid-row: 1 / 3; width: 4rem; margin: 0; }
+  .atlas__postcard-copy { font-size: .96rem; margin: 0; }
+}
 @media (prefers-reduced-motion: reduce) { .atlas__sheet, .atlas__draw span { animation: none; } .atlas-letter-enter-active, .atlas-letter-leave-active, .atlas-card-enter-active, .atlas-card-leave-active { transition: none; } }
 html.bs-reduced-motion .atlas__sheet, html.bs-reduced-motion .atlas__draw span { animation: none; }
 html.bs-reduced-motion .atlas-letter-enter-active, html.bs-reduced-motion .atlas-letter-leave-active, html.bs-reduced-motion .atlas-card-enter-active, html.bs-reduced-motion .atlas-card-leave-active { transition: none; }

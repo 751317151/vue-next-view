@@ -31,6 +31,110 @@ const seedPocket = async (page: Page, options: { stars?: number; excerpts?: numb
   }, { stars, excerpts, appearance, articleSlug });
 };
 
+test('open desktop collections keep both illustrated dock controls clear and pause their ambient motion', async ({ page }) => {
+  await page.setViewportSize({ width: 1181, height: 710 });
+  await seedPocket(page, { stars: 8, excerpts: 6 });
+  await page.goto('/');
+  await expect(page.locator('.site-shell--tools-ready')).toBeVisible();
+  const collected = jar(page).locator('.star-jar__stars path');
+  await expect(collected).toHaveCount(6);
+  await expect(jar(page)).toHaveAccessibleName(/8 颗星星/);
+  const eyes = page.locator('.mochi-companion__eyes');
+  const pause = page.getByRole('navigation', { name: '主导航', exact: true }).getByRole('button', { name: '暂停环境动效' });
+  await pause.click();
+  for (const target of [collected.first(), eyes]) await expect(target).toHaveCSS('animation-play-state', 'paused');
+  await pause.click();
+  for (const target of [collected.first(), eyes]) await expect(target).toHaveCSS('animation-play-state', 'running');
+  for (const [button, panel] of [[jar(page), jarPanel(page)], [shelf(page), shelfPanel(page)]] as const) {
+    await button.click();
+    await expect(panel).toBeVisible();
+    await expect.poll(() => panel.evaluate(node => {
+      const bounds = node.getBoundingClientRect();
+      return ['.star-jar__jar', '.excerpt-shelf__book'].every(selector => {
+        const tool = document.querySelector(selector)!;
+        const rect = tool.getBoundingClientRect();
+        return bounds.left > rect.right && tool.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+      });
+    })).toBe(true);
+  }
+  await expect(jarPanel(page)).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(shelf(page)).toBeFocused();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const target of [collected.first(), eyes]) await expect(target).toHaveCSS('animation-name', 'none');
+});
+
+for (const width of [1440, 390]) {
+  test('the same illustrated star lands in the ' + (width > 1180 ? 'desktop jar by keyboard' : 'returning pocket by touch'), async ({ page }) => {
+    const desktop = width > 1180;
+    await page.setViewportSize({ width, height: 844 });
+    await seedPocket(page, { stars: 0, excerpts: 0 });
+    await page.goto(articlePath);
+    await expect(page.locator('.site-shell--tools-ready')).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const toggle = page.locator('.reading__star');
+    const destination = desktop ? jar(page) : pocketTrigger(page);
+    const path = await toggle.locator('path').getAttribute('d');
+    if (!desktop) {
+      await page.evaluate(() => window.scrollTo({ top: 150, behavior: 'instant' }));
+      await expect(pocketTrigger(page)).not.toBeInViewport();
+    }
+    const start = (await toggle.boundingBox())!;
+    expect(Math.min(start.width, start.height)).toBeGreaterThanOrEqual(44);
+    if (desktop) await toggle.press('Enter');
+    else await toggle.tap();
+    const flight = page.locator('.star-jar__flyer').first();
+    const trajectory = await flight.evaluate(el => {
+      const frames = (el.getAnimations()[0]!.effect as KeyframeEffect).getKeyframes();
+      const point = (index: number) => {
+        const matrix = new DOMMatrix(frames.at(index)!.transform as string);
+        return { x: matrix.e, y: matrix.f };
+      };
+      return { path: el.querySelector('path')!.getAttribute('d'), start: point(0), end: point(-1) };
+    });
+    expect(trajectory.path).toBe(path);
+    expect(Math.abs(trajectory.start.x - start.x - start.width / 2)).toBeLessThan(2);
+    expect(Math.abs(trajectory.start.y - start.y - start.height / 2)).toBeLessThan(2);
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    await expect(destination).toBeInViewport();
+    await expect(flight).toHaveCount(0);
+    await expect(jar(page).locator('.star-jar__stars path')).toHaveAttribute('d', path!);
+    await expect(destination).not.toHaveClass(/is-bump/);
+    const end = (await destination.locator('svg').first().boundingBox())!;
+    expect(Math.abs(trajectory.end.x - end.x - end.width / 2)).toBeLessThan(2);
+    expect(Math.abs(trajectory.end.y - end.y - end.height * (desktop ? 42 / 64 : 20 / 34))).toBeLessThan(2);
+    if (!desktop) await destination.tap();
+    await jar(page).click();
+    const emoji = await page.evaluate(() => JSON.parse(localStorage.getItem('blackstar-star-jar')!)[0].emoji);
+    expect(emoji).toBeTruthy();
+    await expect(jarPanel(page).locator('.star-jar__emoji')).toHaveText(emoji);
+  });
+}
+
+test('undo and reduced motion leave no flying star or delayed arrival', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await seedPocket(page, { stars: 0 });
+  await page.goto(articlePath);
+  await expect(page.locator('.site-shell--tools-ready')).toBeVisible();
+  const toggle = page.locator('.reading__star');
+  const flight = page.locator('.star-jar__flight');
+  await toggle.click();
+  await expect(flight).toBeAttached();
+  await toggle.press('Space');
+  await expect(flight).toHaveCount(0);
+  await expect(jar(page)).toHaveAccessibleName(/还是空的/);
+  await toggle.press('Space');
+  await expect(flight).toBeAttached();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(flight).toHaveCount(0);
+  await expect(jar(page)).not.toHaveClass(/is-bump/);
+  await toggle.click();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await expect(flight).toHaveCount(0);
+  await expect(jar(page).locator('.star-jar__stars path')).toHaveCount(1);
+});
+
 const mockComments = async (page: Page) => {
   const submissions: Array<{ name: string; text: string; parentId: string | null }> = [];
   await page.route('**/api/articles/' + articleSlug + '/comments', (route) => {

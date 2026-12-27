@@ -266,6 +266,10 @@ test('a non-first root and an indented reply leave from their own paper bounds',
     const button = removeButton(page, index);
     await button.click();
     await expect.poll(() => deletes.length).toBe(index === 1 ? 1 : 2);
+    // A tap can still be lifting the parent note. Measure the reply's exit
+    // only once its containing block has finished that independent transform.
+    await expect.poll(() => button.evaluate((element) => element.closest('.comment-note')!
+      .getAnimations().some((animation) => animation.pending || animation.playState === 'running'))).toBe(false);
     await button.evaluate((element) => {
       const paper = element.closest('li') as HTMLElement;
       const list = paper.parentElement!;

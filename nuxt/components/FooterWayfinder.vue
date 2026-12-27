@@ -4,6 +4,7 @@ import { navigationLocation } from '../../src/utils/navigation-location';
 
 const route = useRoute();
 const location = computed(() => navigationLocation(route.path));
+const home = computed(() => route.path === '/');
 const mapOpen = ref(true);
 const mapHydrated = ref(false);
 onBeforeMount(() => {
@@ -24,8 +25,8 @@ const lanes = navigationGroups.map((group) => ({
 </script>
 
 <template>
-  <nav class="station" aria-label="页脚导航">
-    <div class="station__heading">
+  <nav class="station" :class="{ 'station--home': home }" aria-label="页脚导航">
+    <div v-if="!home" class="station__heading">
       <div>
         <p class="station__eyebrow">BLACKSTAR · LITTLE WANDER</p>
         <h2 id="walking-station-title">散步车站</h2>
@@ -39,20 +40,20 @@ const lanes = navigationGroups.map((group) => ({
       </div>
     </div>
 
-    <p class="station__location"><span aria-hidden="true">⌖</span> 此刻停靠 · {{ location.label }}</p>
+    <p v-if="!home" class="station__location"><span aria-hidden="true">⌖</span> 此刻停靠 · {{ location.label }}</p>
     <!-- Adopt a native early fold before Vue compares the boolean attribute.
          Open by default keeps every existing footer route visible. -->
     <details id="walking-route-map" class="station__map" :open="mapOpen" @toggle="adoptMapState">
       <summary>
-        <span class="station__fold-mark" aria-hidden="true">⌑</span>
-        <span class="station__fold-label">{{ mapLabel }}</span>
-        <span class="station__fold-hint" aria-hidden="true"><i class="station__when-open">收起</i><i class="station__when-closed">展开</i>地图 <b>⌃</b></span>
+        <span v-if="!home" class="station__fold-mark" aria-hidden="true">⌑</span>
+        <span class="station__fold-label">{{ home ? '下一站，去哪儿？' : mapLabel }}</span>
+        <span class="station__fold-hint" aria-hidden="true"><i class="station__when-open">收起</i><i class="station__when-closed">展开</i><template v-if="!home">地图</template> <b>⌃</b></span>
       </summary>
       <div class="station__routes">
         <section v-for="lane in lanes" :key="lane.id" class="station__lane" :class="'station__lane--' + lane.tone" :aria-labelledby="'station-lane-' + lane.id">
           <header class="station__lane-head">
-            <span class="station__lane-mark" aria-hidden="true">{{ lane.mark }}</span>
-            <div><h3 :id="'station-lane-' + lane.id">{{ lane.title }}</h3><p>{{ lane.note }}</p></div>
+            <span v-if="!home" class="station__lane-mark" aria-hidden="true">{{ lane.mark }}</span>
+            <div><h3 :id="'station-lane-' + lane.id">{{ lane.title }}</h3><p v-if="!home">{{ lane.note }}</p></div>
           </header>
           <ul>
             <li v-for="item in lane.destinations" :key="item.id">
@@ -62,16 +63,16 @@ const lanes = navigationGroups.map((group) => ({
                 :aria-describedby="'station-note-' + item.id"
                 :aria-current="location.destinationId === item.id ? location.exact ? 'page' : 'location' : undefined"
               >
-                <span class="station__stop" aria-hidden="true"></span>
+                <span v-if="!home" class="station__stop" aria-hidden="true"></span>
                 <span class="station__destination"><strong>{{ item.label }}</strong><small :id="'station-note-' + item.id">{{ item.hint }}</small></span>
-                <span class="station__arrow" aria-hidden="true">{{ location.destinationId === item.id ? '✦' : '↗' }}</span>
+                <span v-if="!home" class="station__arrow" aria-hidden="true">{{ location.destinationId === item.id ? '✦' : '↗' }}</span>
               </NuxtLink>
             </li>
           </ul>
         </section>
       </div>
     </details>
-    <p class="station__signoff">不赶末班车，随时欢迎你回来。<span aria-hidden="true">✧</span></p>
+    <p v-if="!home" class="station__signoff">不赶末班车，随时欢迎你回来。<span aria-hidden="true">✧</span></p>
   </nav>
 </template>
 
@@ -154,6 +155,34 @@ const lanes = navigationGroups.map((group) => ({
   .station__map > summary { flex-wrap: wrap; column-gap: .3rem; font-size: .72rem; }
   .station__lane ul { grid-template-columns: 1fr; }
   .station__lane ul::before { display: block; }
+}
+.station--home {
+  --bs-ink: #fff5d9; --bs-ink-body: #e5f3f2; --bs-link: #d6ebeb;
+  margin: 0; padding: .6rem 0 1.9rem; border: none;
+}
+.station--home .station__map > summary { font-size: 1.5rem; color: var(--bs-ink); letter-spacing: .08em; }
+.station--home .station__fold-hint { font-size: .89rem; color: var(--bs-link); }
+.station--home .station__routes { grid-template-columns: 1fr 1fr .92fr; padding: 1.6rem 0 .25rem; gap: 2rem; }
+.station--home .station__lane { padding: 0; border: none; }
+.station--home .station__lane h3 { font-size: 1.07rem; font-weight: 500; color: #ffda90; }
+.station--home .station__lane h3::before { content: '✦'; margin-right: .5em; font-size: .8em; }
+.station--home .station__lane ul { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); align-items: center; gap: 0 .5rem; margin: .45rem 0 0; }
+.station--home .station__lane:last-child ul { grid-template-columns: .65fr 1fr 1.75fr; }
+.station--home .station__lane ul::before { display: none; }
+.station--home .station__lane a { display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; padding: 0; background: none; color: var(--bs-link); }
+.station--home .station__lane a:is(:hover,:focus-visible,[aria-current]) { text-decoration: underline; text-underline-offset: .3em; }
+.station--home :is(a,summary):focus-visible { outline: 2px solid #ffdc92; outline-offset: 3px; }
+.station--home .station__lane strong { font-size: .95rem; font-weight: 400; color: inherit; }
+.station--home .station__lane small { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-width: 960px) {
+  .station--home .station__routes { grid-template-columns: 1fr; gap: 1rem; padding-top: 1rem; }
+  .station--home .station__lane ul { display: flex; flex-wrap: wrap; gap: 0 1.2rem; }
+}
+@media (max-width: 530px) {
+  .station--home .station__lane ul { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 0 .45rem; }
+  .station--home .station__lane:last-child ul { grid-template-columns: .63fr 1fr 1.7fr; }
+  .station--home .station__lane strong { font-size: .88rem; }
+  .station--home .station__map > summary { font-size: 1.25rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   .station *, .station *::before, .station *::after { animation: none !important; transition: none !important; }

@@ -106,6 +106,20 @@ if (process.argv.includes('--probe')) {
     ));
     const result = probe(assets);
     assert.equal(result.error, undefined);
+    const river = result.list.find((item) => item.slug === '傍晚沿着河边慢慢走');
+    assert.equal(river.video.src, '/clips/river-evening.mp4');
+    assert.equal(river.video.poster, '/glints-media/river-evening.webp');
+    assert.match(river.video.description, /列车/);
+    assert.deepEqual(result.details.find((item) => item.id === river.id).video, river.video);
+    for (const [title, illustration] of [['早上的窗台', 'window'], ['雨天的图书馆', 'library'], ['冰箱上的一句话', 'fridge'], ['晒太阳的猫', 'cat']]) {
+      assert.equal(result.list.find((item) => item.title === title).illustration, illustration);
+      assert.equal(result.details.find((item) => item.title === title).illustration, illustration);
+    }
+    for (const item of result.list.filter((entry) => entry.video)) {
+      for (const resource of [item.video.src, item.video.poster]) {
+        assert.ok((await readFile(path.join(root, 'public', 'glints-media', path.basename(resource)))).length > 0);
+      }
+    }
     for (const [fileName, slug, id] of expected) {
       const raw = assets.get(fileName)?.replace(/\r\n/g, '\n');
       assert.ok(raw?.includes('slug: ' + slug + '\n'), fileName + ' pins its published slug');
@@ -118,6 +132,21 @@ if (process.argv.includes('--probe')) {
         assert.ok(result[outlet].includes(origin + pathname), outlet + ' retains the published link');
       }
     }
+  });
+
+  test('video notes require a local media name and a visual description', () => {
+    const videoNote = (fields) => note().replace('date:', fields + '\ndate:');
+    const malformed = probe(new Map([['video.md', videoNote('video: ../river\nvideoDescription: A river.')]]));
+    assert.match(malformed.error, /video 必须是本地短片的文件名/);
+    const missingDescription = probe(new Map([['video.md', videoNote('video: evening')]]));
+    assert.match(missingDescription.error, /videoDescription/);
+    const plain = probe(new Map([['plain.md', note()]]));
+    assert.equal(plain.list[0].video, undefined);
+    assert.equal(plain.list[0].illustration, undefined);
+    const unsupported = probe(new Map([['art.md', videoNote('illustration: unknown')]]));
+    assert.match(unsupported.error, /illustration 仅支持/);
+    const ambiguous = probe(new Map([['art.md', videoNote('illustration: cat\nvideo: river\nvideoDescription: A river.')]]));
+    assert.match(ambiguous.error, /只能选用 illustration 或 video/);
   });
 
   test('a pinned glint keeps its ID, API path and RSS GUID after editing and file reordering', () => {

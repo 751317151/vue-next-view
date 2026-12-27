@@ -91,7 +91,7 @@ test('pending code copy cannot show a receipt after client navigation', async ({
   page.on('pageerror', (error) => errors.push(error.message));
   await setup(page, 'pending');
   await copy(page).click();
-  await page.locator('.reading__finale').getByRole('link', { name: '订阅下一束星光' }).click();
+  await page.locator('.reading__finale').getByRole('link', { name: '订阅新文章和短记' }).click();
   await expect(page).toHaveURL(/[/]subscribe[/]?$/);
   await page.evaluate(() => window.__codeCopy.pending.shift()?.());
   await expect(page.locator('.reading__body, .code-receipt')).toHaveCount(0);

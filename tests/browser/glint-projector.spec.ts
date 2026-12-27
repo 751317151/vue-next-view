@@ -233,7 +233,9 @@ test('a failed client read has a safe unavailable state and a native healthy doc
   await expect(reopen).toHaveAttribute('href', '/glints');
   await page.unroute('**/api/glints');
   await page.unroute('**/_payload.json*');
-  const navigation = page.waitForResponse((response) => response.request().isNavigationRequest() && new URL(response.url()).pathname === '/glints');
+  // Pages redirects prerendered routes to the directory URL before serving HTML.
+  const navigation = page.waitForResponse((response) => response.request().isNavigationRequest()
+    && /^\/glints\/?$/.test(new URL(response.url()).pathname) && response.status() !== 308);
   await reopen.click();
   expect((await navigation).status()).toBe(200);
   await settled(page);

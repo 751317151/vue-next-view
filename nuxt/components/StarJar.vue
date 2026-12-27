@@ -5,7 +5,11 @@
          越过页面顶部的导航栏时会钻到它下面。 -->
     <ClientOnly>
       <Teleport to="body">
-        <div ref="flightLayer" class="star-jar__flight" aria-hidden="true"></div>
+        <div v-if="incoming" ref="flightLayer" class="star-jar__flight" aria-hidden="true">
+          <svg v-for="size in [1, .55, .3]" :key="size" class="star-jar__flyer" viewBox="-8 -8 16 16">
+            <path :d="JAR_STAR_PATH" :transform="`scale(${size})`" fill="#ffdb72" stroke="#60451e" stroke-width=".9" stroke-linejoin="round" />
+          </svg>
+        </div>
       </Teleport>
     </ClientOnly>
 
@@ -19,12 +23,24 @@
       :aria-label="(stars.length ? '星愿瓶里有 ' + stars.length + ' 颗星星，点击查看' : '星愿瓶还是空的') + (!persisted || syncIssue ? '，保存状态需要确认' : '')"
       @click="toggleOpen"
     >
-      <span class="star-jar__glass" aria-hidden="true">
-        <span class="star-jar__shine"></span>
-        <span class="star-jar__stars">
-          <i v-for="n in Math.min(stars.length, 6)" :key="n" :style="{ '--i': n }">✦</i>
-        </span>
-      </span>
+      <svg class="star-jar__glass" viewBox="0 0 54 64" aria-hidden="true" fill="none" stroke="#1b4051" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">
+        <path d="M17 15V21Q5 26 6 41Q7 60 27 60Q47 60 48 41Q49 26 37 21V15Z" fill="#e4fcf9" fill-opacity=".86" />
+        <path d="M9 39Q16 34 27 39T45 38Q45 57 27 57Q9 57 9 39Z" fill="#91d5d1" stroke="none" />
+        <path d="M10 45Q20 48 28 44T44 44Q41 57 27 57Q14 57 10 45Z" fill="#4094a5" stroke="none" />
+        <path d="M19 22Q29 24 37 21L42 28M40 25L46 24L47 31L42 32Z" fill="#ffbf6a" stroke-width="1.4" />
+        <path d="M13 37Q13 31 19 28M13 41V42" stroke="#fffefa" stroke-width="3" />
+        <g class="star-jar__cork">
+          <path d="M16 4Q27 1 38 4L36 14H18Z" fill="#ecad70" />
+          <path d="M21 7L22 8M27 9L28 8M33 6H34" stroke="#9b553a" stroke-width="1.3" />
+        </g>
+        <rect x="13" y="12" width="28" height="6" rx="2" fill="#c7efec" />
+        <path d="M16 14H22" stroke="#fff" />
+        <g class="star-jar__stars" fill="#ffdb72" stroke="#60451e" stroke-width="1">
+          <g v-for="(spot, i) in starSpots.slice(0, stars.length - (incoming ? 1 : 0))" :key="i" :transform="spot">
+            <path :style="{ '--i': i }" :d="JAR_STAR_PATH" />
+          </g>
+        </g>
+      </svg>
       <b v-if="stars.length" class="star-jar__count">{{ stars.length }}</b>
       <span v-if="!persisted || syncIssue" class="star-jar__pending" aria-hidden="true">!</span>
       <span v-if="compact" class="star-jar__label"><strong>星愿瓶</strong><small>收好喜欢的故事</small></span>
@@ -71,12 +87,17 @@
 </template>
 
 <script setup lang="ts">
-import { useStarJar } from '../composables/useStarJar';
+import { JAR_STAR_PATH, useStarJar, type StarFlight } from '../composables/useStarJar';
 import { useReadingPocket } from '../composables/useReadingPocket';
 import { useRemovedFocusRecovery } from '../composables/useRemovedFocusRecovery';
 import { onReducedMotionChange, prefersReducedMotion } from '../utils/motion';
 import { announceDockPanel, DOCK_PANEL_EVENT } from '../utils/dock-panels';
 
+// Fixed positions keep existing stars in place when one is added or removed.
+const starSpots = [
+  'translate(27 42) scale(1.4)', 'translate(18 49) scale(.76)', 'translate(36 48) scale(.81)',
+  'translate(34 33) scale(.75)', 'translate(22 31) scale(.69)', 'translate(27 53) scale(.52)',
+];
 const { stars, persisted, syncIssue, hydrate, remove, clear } = useStarJar();
 const { compact, open: pocketOpen, restoreFocus: pocketRestoreFocus } = useReadingPocket();
 const route = useRoute();
@@ -86,7 +107,8 @@ const jarButton = ref<HTMLElement | null>(null);
 const panelEl = ref<HTMLElement | null>(null);
 const closeButton = ref<HTMLButtonElement | null>(null);
 const flightLayer = ref<HTMLElement | null>(null);
-const flights = new Map<Animation, HTMLElement>();
+const incoming = shallowRef<StarFlight | null>(null);
+let flights: Animation[] = [];
 let stopWatchingMotion: (() => void) | undefined;
 let bumpTimer = 0;
 let mounted = false;
@@ -158,66 +180,71 @@ const clearStars = () => {
   if (restoreClose) focusPanelClose();
 };
 
-/** 从点击坐标生成一颗小星星，用 Web Animations API 把它送进瓶子。 */
-const launchFlyingStar = (x: number, y: number, emoji: string) => {
-  const layer = flightLayer.value;
-  let jar = jarButton.value;
-  if (!layer || !jar || typeof layer.animate !== 'function') return;
-
-  let target = jar.getBoundingClientRect();
-  const jarIsVisible = target.width > 0 && target.height > 0
-    && target.bottom > 0 && target.top < window.innerHeight
-    && target.right > 0 && target.left < window.innerWidth
-    && window.getComputedStyle(jar).visibility !== 'hidden'
-    && jar.contains(document.elementFromPoint(target.left + target.width / 2, target.top + target.height / 2));
-  if (compact.value && (!pocketOpen.value || !jarIsVisible)) {
-    jar = document.querySelector<HTMLElement>('.reading-pocket-trigger');
-    if (!jar) return;
-    target = jar.getBoundingClientRect();
-  }
-  if (!target.width || !target.height) return;
-  const star = document.createElement('span');
-  star.className = 'star-jar__flyer';
-  star.textContent = emoji || '✦';
-  star.style.left = `${x}px`;
-  star.style.top = `${y}px`;
-  layer.appendChild(star);
-
-  const dx = target.left + target.width / 2 - x;
-  const dy = target.top + target.height / 2 - y;
-  const anim = star.animate(
-    [
-      { transform: 'translate(-50%, -50%) scale(1)', opacity: 1 },
-      { transform: `translate(calc(-50% + ${dx * 0.5}px), calc(-50% + ${dy * 0.5 - 40}px)) scale(1.3)`, opacity: 1, offset: 0.55 },
-      { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(0.2)`, opacity: 0 },
-    ],
-    { duration: 720, easing: 'cubic-bezier(.2,.9,.3,1.2)' },
-  );
-  flights.set(anim, star);
-  anim.onfinish = () => {
-    star.remove();
-    flights.delete(anim);
-  };
-};
-
 const stopJarMotion = () => {
-  for (const [flight, star] of flights) {
-    flight.cancel();
-    star.remove();
+  for (const animation of flights) {
+    animation.onfinish = null;
+    animation.cancel();
   }
-  flights.clear();
+  flights = [];
+  incoming.value = null;
   window.clearTimeout(bumpTimer);
   bumping.value = false;
 };
 
-const onFly = (event: Event) => {
-  const detail = (event as CustomEvent<{ x: number; y: number; emoji: string }>).detail;
-  if (!detail || prefersReducedMotion()) return;
-  launchFlyingStar(detail.x, detail.y, detail.emoji);
-  // 瓶子被"投喂"时轻轻一跳。
+const onArrival = () => {
+  stopJarMotion();
+  if (compact.value && !pocketOpen.value) {
+    window.dispatchEvent(new Event('star-jar:arrive'));
+    return;
+  }
   bumping.value = true;
-  window.clearTimeout(bumpTimer);
   bumpTimer = window.setTimeout(() => { bumping.value = false; }, 420);
+};
+
+const launchFlyingStar = ({ x, y }: StarFlight) => {
+  const bag = compact.value && !pocketOpen.value;
+  const target = bag ? document.querySelector('.reading-pocket-trigger__bag') : jarButton.value?.querySelector('.star-jar__glass');
+  const sparks = flightLayer.value?.querySelectorAll<SVGElement>('.star-jar__flyer');
+  if (!target || !sparks?.length || typeof sparks[0]?.animate !== 'function') return stopJarMotion();
+  const rect = target.getBoundingClientRect();
+  if (!rect.width || !rect.height) return stopJarMotion();
+  // 手机页头可能还在滑入。用它展开后的实际位置计算袋扣的落点。
+  const header = target.closest<HTMLElement>('.site-shell__header');
+  const reveal = header ? header.offsetTop - header.getBoundingClientRect().top : 0;
+  const dx = rect.left + rect.width / 2 - x;
+  const dy = rect.top + rect.height * (bag ? 20 / 34 : 42 / 64) + reveal - y;
+  const distance = Math.hypot(dx, dy);
+  const duration = Math.min(820, 480 + distance * .35);
+  const lift = Math.min(155, distance * .22, Math.max(0, y - 20));
+  // 竖向飞往口袋时向屏内弯，横向飞往玻璃瓶时向上拱。小星沿同一条弧线跟随。
+  const bend = (x > window.innerWidth / 2 ? -1 : 1) * Math.min(84, Math.abs(dy) * .2);
+  const curve = Array.from({ length: 25 }, (_, i) => {
+    const t = i / 24;
+    const arc = 4 * t * (1 - t);
+    const left = x + dx * t + bend * arc;
+    const top = y + dy * t - lift * (bag ? .22 : 1) * arc;
+    return {
+      transform: `translate(${left}px, ${top}px) rotate(${t * 180}deg) scale(${1 + .65 * arc - .5 * t})`,
+      opacity: Math.min(1, (1 - t) * 12),
+    };
+  });
+  flights = Array.from(sparks, (spark, index) => spark.animate(curve, {
+    delay: 48 * index,
+    duration: duration - 48 * index,
+    easing: 'cubic-bezier(.33,.05,.42,1)',
+    fill: 'both',
+  }));
+  flights[0]!.onfinish = onArrival;
+};
+
+const onFly = (event: Event) => {
+  const detail = (event as CustomEvent<StarFlight>).detail;
+  if (!detail || prefersReducedMotion()) return;
+  stopJarMotion();
+  incoming.value = detail;
+  void nextTick(() => {
+    if (incoming.value === detail) launchFlyingStar(detail);
+  });
 };
 
 /** 和摘抄本、团子互斥展开，避免几个底部面板叠成一团。 */
@@ -242,7 +269,13 @@ const onKeydown = (event: KeyboardEvent) => {
   closePanel(true);
 };
 
-watch(() => route.fullPath, () => closePanel());
+watch(stars, (items) => {
+  if (incoming.value && !items.some(item => item.slug === incoming.value?.slug)) stopJarMotion();
+});
+watch(() => route.fullPath, () => {
+  closePanel();
+  if (mounted) stopJarMotion();
+});
 watch(pocketOpen, (value) => { if (!value) closePanel(); });
 watch(compact, () => {
   closePanel();
@@ -272,31 +305,40 @@ onBeforeUnmount(() => {
 <style scoped>
 .star-jar { position: fixed; left: var(--bs-dock-edge); bottom: var(--bs-dock-edge); z-index: var(--bs-dock-z); }
 
-.star-jar__flight { position: fixed; inset: 0; z-index: 120; pointer-events: none; }
-.star-jar__flight :deep(.star-jar__flyer) { position: fixed; font-size: 1.3rem; line-height: 1; filter: drop-shadow(0 4px 10px rgba(255, 143, 179, 0.6)); }
+.star-jar__flight { position: fixed; inset: 0; overflow: hidden; z-index: 120; pointer-events: none; }
+.star-jar__flyer { position: absolute; top: -15px; left: -15px; width: 30px; height: 30px; filter: drop-shadow(0 1px 4px #ffcd76cc); }
 
 .star-jar__jar { position: relative; display: grid; place-items: center; width: 3.4rem; height: 3.9rem; padding: 0; border: 0; background: transparent; cursor: pointer; transition: transform var(--bs-dur-base) var(--bs-ease-pop); }
-.star-jar__jar:hover { transform: translateY(-3px) rotate(-3deg); }
-.star-jar__jar:focus-visible { outline: 3px solid rgba(185, 167, 255, 0.72); outline-offset: 4px; border-radius: 1rem; }
+.star-jar__jar:focus-visible { outline: 3px solid var(--bs-accent-strong); outline-offset: 4px; border-radius: .5rem; }
 .star-jar__jar.is-bump { animation: jar-bump var(--bs-dur-mid) var(--bs-ease-pop); }
-
-/* 玻璃瓶：底部圆、瓶颈细，用 clip-path 切出瓶子轮廓。 */
-.star-jar__glass { position: relative; display: block; width: 2.5rem; height: 3.1rem; border: 2px solid var(--bs-ink-line, #392d4f); border-radius: 34% 34% 42% 42% / 28% 28% 54% 54%; background: linear-gradient(180deg, rgba(255, 255, 255, 0.5), rgba(185, 167, 255, 0.28)); box-shadow: var(--bs-sticker-shadow, 3px 3px 0 var(--bs-ink-line, #392d4f)); overflow: hidden; }
-.star-jar__glass::before { position: absolute; top: -1px; left: 50%; width: 1.05rem; height: 0.5rem; border: 2px solid var(--bs-ink-line, #392d4f); border-radius: 999px; background: var(--bs-paper, #fffaf5); content: ''; transform: translateX(-50%); }
-.star-jar__shine { position: absolute; top: 0.55rem; left: 0.4rem; width: 0.45rem; height: 1.5rem; border-radius: 999px; background: rgba(255, 255, 255, 0.72); transform: rotate(12deg); }
-.star-jar__stars { position: absolute; inset: auto 0 0.25rem; display: flex; flex-wrap: wrap; justify-content: center; gap: 0.05rem; padding: 0 0.2rem; }
-
-/* 瓶里的小星星按奇偶错开高度，避免整齐排列显得呆板。
-   注意：CSS 的 calc() 没有取模运算，`calc(var(--i) % 2)` 会让整条声明失效，
-   所以这里用 nth-child 给每颗星一个 --dy 偏移量。 */
-.star-jar__stars i { --dy: 0px; color: var(--bs-yellow); font-size: 0.5rem; font-style: normal; line-height: 1; transform: translateY(var(--dy)); animation: jar-twinkle 2.4s ease-in-out infinite; animation-delay: calc(var(--i) * -0.3s); }
-.star-jar__stars i:nth-child(odd) { --dy: -3px; }
-.star-jar__stars i:nth-child(3n) { --dy: -1.5px; }
-
-.star-jar__count { position: absolute; top: -0.1rem; right: -0.15rem; min-width: 1.1rem; height: 1.1rem; padding: 0 0.25rem; border-radius: 999px; background: linear-gradient(135deg, var(--bs-pink), var(--bs-peach)); color: #392d4f; font-size: 0.68rem; font-weight: 700; line-height: 1.1rem; text-align: center; box-shadow: 0 3px 8px rgba(255, 143, 179, 0.5); }
+.star-jar__glass { display: block; width: 2.55rem; height: 3.05rem; overflow: visible; filter: drop-shadow(0 3px 2px #0d36452e); }
+.star-jar__cork { transform-origin: 27px 13px; }
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.bs-reduced-motion) :is(.star-jar__glass,.star-jar__cork) { transition: transform var(--bs-dur-base) var(--bs-ease-pop); }
+  html:not(.bs-reduced-motion) .star-jar__jar:is(:hover,:focus-visible,[aria-expanded=true]) .star-jar__glass { transform: translateY(-2px) rotate(-5deg); }
+  html:not(.bs-reduced-motion) .star-jar__jar:is(:hover,:focus-visible,[aria-expanded=true]) .star-jar__cork { transform: translate(-3px,-6px) rotate(-15deg); }
+}
+.star-jar__stars path { animation: jar-twinkle 2.6s ease-in-out infinite; animation-delay: calc(var(--i) * -.44s); }
+.star-jar__count { position: absolute; top: -.1rem; right: -.15rem; min-width: 1.1rem; height: 1.1rem; padding: 0 .25rem; border-radius: 999px; background: #ffcf79; color: #17394a; font-size: .68rem; font-weight: 700; line-height: 1.1rem; text-align: center; box-shadow: 0 1px 3px #1b405133; }
 .star-jar__pending { position: absolute; bottom: .05rem; right: -.1rem; display: grid; place-items: center; width: 1.15rem; height: 1.15rem; border: 1px solid var(--bs-ink-line); border-radius: 50%; background: var(--bs-yellow); color: var(--bs-ink-on-accent); font: 700 .75rem/1 ui-monospace, monospace; }
 
-.star-jar__panel { box-sizing: border-box; position: absolute; left: 0; bottom: calc(100% + 0.7rem); width: min(20rem, calc(100vw - 2rem)); max-height: min(24rem, calc(100vh - var(--bs-dock-edge) - 5.3rem)); max-height: min(24rem, calc(100dvh - var(--bs-dock-edge) - 5.3rem)); overflow: auto; overflow-wrap: anywhere; padding: 1rem 1.05rem 1.1rem; border: 1px solid var(--bs-border); border-radius: 1.3rem; background: var(--bs-paper-strong); box-shadow: var(--bs-shadow); backdrop-filter: blur(20px) saturate(1.1); }
+/* Keep the other dock control clickable, even with a full jar. */
+.star-jar__panel {
+  box-sizing: border-box;
+  position: absolute;
+  left: calc(100% + .65rem);
+  bottom: 0;
+  width: min(20rem, calc(100vw - 2rem));
+  max-height: min(24rem, calc(100dvh - var(--bs-dock-edge) - 5.3rem));
+  overflow: auto;
+  overflow-wrap: anywhere;
+  padding: 1rem 1.05rem 1.1rem;
+  border: 1px solid var(--bs-border);
+  border-radius: .4rem;
+  background: var(--bs-paper);
+  box-shadow: var(--bs-shadow);
+  transform-origin: left bottom;
+}
 
 .star-jar__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.6rem; margin-bottom: 0.8rem; }
 .star-jar__head strong { display: block; color: var(--bs-ink); font-size: 1rem; }
@@ -324,8 +366,7 @@ onBeforeUnmount(() => {
 .star-jar__clear:hover { border-color: var(--bs-accent-strong); color: var(--bs-accent-strong); }
 
 .star-jar--pocket { display: contents; position: static; }
-.star-jar--pocket .star-jar__jar { box-sizing: border-box; grid-row: 1; grid-column: 1; grid-template-columns: auto minmax(0, 1fr); gap: .7rem; align-content: center; width: 100%; min-width: 0; height: auto; min-height: 5.6rem; padding: .8rem .7rem; border: 1px solid var(--bs-border); border-radius: 1.1rem; background: linear-gradient(145deg, var(--bs-paper-strong), var(--bs-tint-yellow)); box-shadow: var(--bs-shadow-soft); text-align: left; }
-.star-jar--pocket .star-jar__jar:hover { transform: translateY(-2px) rotate(-.6deg); }
+.star-jar--pocket .star-jar__jar { box-sizing: border-box; grid-row: 1; grid-column: 1; grid-template-columns: auto minmax(0, 1fr); gap: .7rem; align-content: center; width: 100%; min-width: 0; height: auto; min-height: 5.6rem; padding: .8rem .7rem; border: 1px solid var(--bs-border); border-radius: .4rem; background: var(--bs-paper-strong); text-align: left; }
 .star-jar__label { display: grid; min-width: 0; gap: .2rem; }
 .star-jar__label strong { color: var(--bs-ink); font-size: .9rem; }
 .star-jar__label small { color: var(--bs-ink-muted); font-size: .68rem; line-height: 1.5; overflow-wrap: anywhere; }
@@ -345,12 +386,12 @@ onBeforeUnmount(() => {
 .jar-panel-enter-from, .jar-panel-leave-to { opacity: 0; transform: translateY(0.6rem) scale(0.96); }
 
 @keyframes jar-bump { 0%, 100% { transform: translateY(0) rotate(0); } 40% { transform: translateY(-0.5rem) rotate(-6deg) scale(1.08); } }
-@keyframes jar-twinkle { 0%, 100% { opacity: 0.55; transform: translateY(var(--dy)) scale(0.9); } 50% { opacity: 1; transform: translateY(var(--dy)) scale(1.15); } }
+@keyframes jar-twinkle { 0%, 100% { opacity: .76; transform: scale(.93); } 50% { opacity: 1; transform: scale(1.07); } }
 
 @media (prefers-reduced-motion: reduce) {
   .star-jar__jar, .star-jar__jar.is-bump, .star-jar__close, .star-jar__remove, .star-jar__clear, .star-jar__item { animation: none; transition: none; }
   .star-jar__jar:hover, .star-jar--pocket .star-jar__jar:hover, .star-jar__close:hover, .star-jar__remove:hover { transform: none; }
-  .star-jar__stars i { animation: none; opacity: 0.9; }
+  .star-jar__stars path { animation: none; opacity: 0.9; }
   .jar-panel-enter-active, .jar-panel-leave-active { transition: none; }
 }
 html.bs-reduced-motion .star-jar__jar,
@@ -361,7 +402,7 @@ html.bs-reduced-motion .star-jar__clear,
 html.bs-reduced-motion .star-jar__item,
 html.bs-reduced-motion .jar-panel-enter-active,
 html.bs-reduced-motion .jar-panel-leave-active { animation: none; transition: none; }
-html.bs-reduced-motion .star-jar__stars i { animation: none; opacity: .9; }
+html.bs-reduced-motion .star-jar__stars path { animation: none; opacity: .9; }
 html.bs-reduced-motion .star-jar__jar:hover,
 html.bs-reduced-motion .star-jar__close:hover,
 html.bs-reduced-motion .star-jar__remove:hover { transform: none; }

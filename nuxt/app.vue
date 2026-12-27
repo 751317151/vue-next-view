@@ -6,13 +6,10 @@
 
 <script setup lang="ts">
 import { siteConfig } from '../src/config/site';
+import { THEME_COLORS } from './composables/useAppearance';
 
 const runtimeConfig = useRuntimeConfig();
 const siteUrl = String(runtimeConfig.public.siteUrl || '').replace(/\/$/, '');
-
-// 浏览器/系统状态栏配色。useAppearance.applyTheme 会按当前主题更新这一个 meta；
-// 跟随系统时的首屏配色由 nuxt.config.ts 的 boot 脚本负责。
-const THEME_COLORS = { light: '#ffb6c8', dark: '#191327' } as const;
 
 const siteStructuredData = computed(() => [
   {
@@ -47,6 +44,7 @@ const siteStructuredData = computed(() => [
 
 useHead({
   htmlAttrs: { lang: siteConfig.locale },
+  bodyAttrs: { class: 'bs-blog' },
   titleTemplate: (title) => title || siteConfig.name,
   meta: [
     { name: 'author', content: siteConfig.author },

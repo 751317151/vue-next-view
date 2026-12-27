@@ -264,11 +264,11 @@ test('archive page turns and glint jumps respect the site setting as well as the
   expect(await page.evaluate(() => (window as unknown as MotionTestWindow).__motionProbe.documentId)).toBe(documentId);
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/');
-  await expect(page.locator('.glint').first()).toBeVisible();
-  const glintId = await page.locator('.glint').first().getAttribute('id');
+  await expect(page.locator('.home-note').first()).toBeVisible();
+  const glintId = await page.locator('.home-note').first().getAttribute('id');
   await setMotion(page, '柔和');
   await page.evaluate((id) => { window.location.hash = id!; }, glintId);
-  await expect(page.locator('.glint').first()).toHaveClass(/is-open/);
+  await expect(page.locator('.home-note details').first()).toHaveJSProperty('open', true);
   await expect.poll(() => page.evaluate((id) => (window as unknown as MotionTestWindow).__motionProbe.scrolls.filter((entry) => entry.target === id).at(-1)?.behavior, glintId)).toBe('auto');
 });
 

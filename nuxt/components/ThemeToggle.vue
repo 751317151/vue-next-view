@@ -2,9 +2,9 @@
   <button
     type="button"
     class="theme-toggle"
-    aria-label="切换主题（白天 / 星夜 / 跟随系统）"
-    title="切换主题：白天 / 星夜 / 跟随系统"
-    @click="cycleTheme"
+    :aria-label="action"
+    :title="action"
+    @click="toggleTheme"
   >
     <span class="theme-toggle__sky" aria-hidden="true">
       <span class="theme-toggle__sun">☀</span>
@@ -22,8 +22,10 @@
 <script setup lang="ts">
 import { useAppearance } from '../composables/useAppearance';
 
-// 与设置面板共用同一套主题状态，避免两套 storage key / DOM 标记互相打架。
-const { cycleTheme } = useAppearance();
+const { toggleTheme, darkMode } = useAppearance();
+const mounted = ref(false);
+onMounted(() => { mounted.value = true; });
+const action = computed(() => !mounted.value ? '切换主题' : darkMode.value ? '切换主题，换到白天' : '切换主题，换到星夜');
 </script>
 
 <style scoped>

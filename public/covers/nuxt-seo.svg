@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="560" viewBox="0 0 1280 560">
+  <title>海边窗台上的电脑和上线清单</title>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#57afe4"/><stop offset="1" stop-color="#c9f3f3"/>
+    </linearGradient>
+    <linearGradient id="sea" x2=".15" y2="1">
+      <stop stop-color="#348bbb"/><stop offset=".55" stop-color="#45b4c4"/><stop offset="1" stop-color="#8bd7d4"/>
+    </linearGradient>
+    <linearGradient id="wood" x2=".2" y2="1">
+      <stop stop-color="#f9d28c"/><stop offset="1" stop-color="#e7a46e"/>
+    </linearGradient>
+    <linearGradient id="screen" x2="1" y2=".5">
+      <stop stop-color="#122f43"/><stop offset="1" stop-color="#285477"/>
+    </linearGradient>
+    <pattern id="keys" width="30" height="15" patternUnits="userSpaceOnUse">
+      <rect width="26" height="11" rx="3" fill="#203348"/>
+    </pattern>
+    <pattern id="shine" width="136" height="39" patternUnits="userSpaceOnUse" patternTransform="skewX(-20)">
+      <path d="M12 14h45m28 12h22M20 34h8m49-29h19" stroke="#dff8eb" stroke-width="2"/>
+      <path d="M2 23h35m65-9h17" stroke="#2b85ae" stroke-width="3"/>
+    </pattern>
+    <path id="spark" d="M-12 0Q0 0 0-14Q0 0 12 0Q0 0 0 14Q0 0-12 0" fill="#fffde4"/>
+    <g id="tick" fill="none" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+      <rect width="18" height="18" rx="1" stroke="#b1b39a" stroke-width="2"/>
+      <path d="m3 6 7 6L26-5" stroke="#128080"/>
+    </g>
+    <path id="leaf" d="M0 0Q10-90 102-86Q61-12 0 0"/>
+  </defs>
+
+  <!-- Open window, headland and a distant sail. -->
+  <path fill="url(#sky)" d="M0 0h1280v210H0z"/>
+  <path fill="#fdfbec" d="M357 143q42-10 90-14 24-28 55-15 8-42 59-44 0-42 53-46 55-4 72 49 45-10 60 36 20-9 42 13l94 11-231 11Zm424-84 54-11q14-17 35-12 20-37 67-20 8-26 32-25h134v61l-139 9Zm-87 110 151-13 66 3-57 5Z"/>
+  <path fill="#abd9eb" d="M452 133q39-7 57-3 27-21 58-14-10-22 20-33 1-33 40-37-23 11-15 46 31-12 41 10 36-8 47 20l66 9Zm410-79 93-17 40 14Z"/>
+  <path fill="#688fa8" d="M601 204q83-36 144-28l37-10 50 8 99-26 32 5 120-55 197 19v101Z"/>
+  <path fill="#386e82" d="m782 203 77-13 37-16 26 3 63-28 32 2 95-49 168 23v92Z"/>
+  <path fill="#7caca2" d="m888 184 12-9 23 2 62-28 40-3 89-47-23 39-63 17-31 21-18-14-31 19Z"/>
+  <path fill="url(#sea)" d="M0 201h1280v150H0z"/>
+  <path fill="url(#shine)" opacity=".55" d="M0 209h1280v118H0z"/>
+  <path fill="#edfff3" d="m464 201 217-2 251 3-361 4ZM645 251l102-6-31 7Zm122 41 181-4-29 5Zm-184 14 95-4-21 5Z"/>
+  <path fill="#ffffea" d="m802 178-24 43h24Zm4 14v29h13Z"/>
+  <path fill="#1c5364" d="M772 224h53l-12 5h-32Z"/>
+  <use href="#spark" x="700" y="231"/><use href="#spark" x="850" y="277"/><use href="#spark" x="932" y="221"/>
+  <path fill="none" stroke="#22485e" stroke-width="3" d="M-6 42q377 135 934-56M-6 21q385 127 906-42"/>
+  <path fill="none" stroke="#396276" stroke-width="3" stroke-linecap="round" d="M720 55q11-3 16 4 6-11 17-13m3 32q8-5 15 0 4-6 14-7"/>
+  <path fill="#24506a" d="M0 0h127v330H0zm980 0h29v306h-29zm66 0h234v321h-266Z"/>
+  <path fill="#f2efce" d="M125 0h19v314h-19zm884 0h24v318h-24zm47 0h224v325h-235Z"/>
+  <path fill="#91b8ba" d="M0 299h1280v33H0z"/><path fill="#fff0c1" d="M0 299h1280v10H0z"/>
+  <path fill="#2d5367" d="M0 321h1280v20H0z"/>
+  <path fill="url(#wood)" d="M0 338h1280v222H0z"/>
+  <path stroke="#bb704e" stroke-width="2" opacity=".5" d="M0 391h1280M0 475h1280m-286 18h159m-41-134h144M35 502h209m611-76h254"/>
+  <path fill="#604961" opacity=".34" d="M0 338h115l218 222H0Zm902 0h67l-126 80-73-1Zm291 0h87v222h-271Z"/>
+
+  <!-- Laptop with a cool reflection in the glass. -->
+  <path fill="#554258" opacity=".45" d="M0 415 200 353l468 128L570 560H0Z"/>
+  <g transform="translate(114 69) rotate(-5)">
+    <g transform="skewX(7)">
+      <rect x="-8" width="460" height="315" rx="19" fill="#88999c"/>
+      <rect width="456" height="315" rx="18" fill="#142737"/>
+      <rect x="14" y="15" width="428" height="278" rx="6" fill="url(#screen)"/>
+      <circle cx="226" cy="8" r="2" fill="#496579"/>
+      <path fill="#18394e" d="M14 15h428v26H14Zm0 26h81v252H14z"/>
+      <circle cx="30" cy="28" r="4" fill="#fb897d"/><circle cx="43" cy="28" r="4" fill="#ffce75"/><circle cx="56" cy="28" r="4" fill="#8fcfb3"/>
+      <g fill="none" stroke-linecap="round" stroke-width="6">
+        <path stroke="#54798c" d="M28 64h44M36 81h40M36 98h28M28 115h42M36 132h34M36 149h27M36 166h40M28 200h42M36 217h33"/>
+        <path stroke="#fa9984" d="M120 64h31m14 17h46m-67 43h56m-40 17h31m-63 68h21m11 17h33m-63 32h18"/>
+        <path stroke="#8adbbd" d="M165 64h76m-20 17h86m-150 17h53m54 26h43m-103 17h65m-88 17h113m-112 17h56m-93 17h31m-17 17h49m-3 17h64m-111 16h135"/>
+        <path stroke="#ffe2aa" d="M256 64h84m-117 34h43m-53 26h37m31 17h57m-89 34h89m-119 34h58m8 17h34"/>
+      </g>
+      <path d="m352 15-129 278h70L422 15Zm90 54L338 293h104Z" fill="#b9e4e5" opacity=".11"/>
+    </g>
+    <path fill="#20394f" d="M37 308h457l126 96v9q0 8-12 8H175q-12 0-23-8L37 319Z"/>
+    <path fill="#93a8b0" d="M37 308h457l126 96H162Z"/>
+    <path fill="#d7d9cf" d="M37 308h457l10 8H47Zm125 96h458v4H162Z"/>
+    <rect transform="translate(78 319) skewX(52)" width="390" height="57" fill="url(#keys)"/>
+    <path fill="#617d91" d="M287 380h133l25 19H312Z"/>
+  </g>
+
+  <!-- Handwritten checklist, pencil and tea. -->
+  <g transform="translate(679 381) rotate(10) skewX(-17)">
+    <rect x="-10" y="9" width="327" height="200" fill="#b77b5c"/>
+    <path fill="#fff7d9" d="M0 0h320v210H0z"/>
+    <path stroke="#183f51" stroke-width="6" d="M28 24h116"/>
+    <path stroke="#87979b" stroke-width="3" d="M65 54h166M65 86h147M65 119h175M65 151h104"/>
+    <use href="#tick" x="29" y="45"/><use href="#tick" x="29" y="77"/><use href="#tick" x="29" y="109"/>
+    <rect x="29" y="141" width="18" height="18" stroke="#b1b39a" stroke-width="2" fill="none"/>
+  </g>
+  <g transform="translate(874 534) rotate(-32)">
+    <path fill="#6e4b53" opacity=".36" d="M-8 10h234v16H15Z"/>
+    <path fill="#243445" d="M0 0l32-9h200V9H32Z"/><path fill="#ffe9aa" d="M9 0l23-9V9Z"/>
+    <path fill="#ce4736" d="M32-9h174V6H32Z"/><path stroke="#ff9862" stroke-width="4" d="M32-6h173"/>
+    <path fill="#eed3a5" d="M206-9h12V9h-12Z"/>
+  </g>
+  <ellipse cx="746" cy="370" rx="103" ry="18" fill="#81474a" opacity=".3"/>
+  <path d="m672 248 14 106q50 21 97 0l14-106" fill="#b0d5cc" opacity=".85" stroke="#fff8e3" stroke-width="4"/>
+  <path fill="#a44a34" d="m681 275 10 74q45 16 87 0l10-74Z"/>
+  <ellipse cx="734" cy="275" rx="54" ry="12" fill="#dc7741"/>
+  <path fill="#fcba65" d="m699 267 27-7 9 20-26 7Zm45 8 21-8 9 20-20 3Zm-9 55 32-27-8 34-32 7Z"/>
+  <path stroke="#fffcec" stroke-width="6" d="m683 253 4 31m2 9 4 38m93-78-3 16"/>
+  <ellipse cx="734" cy="248" rx="63" ry="13" fill="none" stroke="#fffce7" stroke-width="4"/>
+  <path fill="#f8e6b2" d="m762 271 28-97 8 2-31 96Z"/>
+  <path fill="#faf4dd" d="M1130 0q3 166-125 301 105 21 122-21 20 30 76 16l77-14V0Z"/>
+  <path fill="#c5d9cc" d="M1177 0q-3 207-123 304 66 1 73-24 64-68 50-280Zm75 0q-11 209-100 295l51 1 77-14V0Z"/>
+  <g fill="#135966" transform="translate(1293 51)">
+    <use href="#leaf" transform="rotate(161) scale(1.38)"/><use href="#leaf" transform="rotate(211) scale(1.5)"/>
+    <use href="#leaf" transform="translate(-42 -15) rotate(240)" fill="#33836c"/>
+  </g>
+  <g fill="#134851" transform="translate(0 530)">
+    <use href="#leaf" transform="rotate(22) scale(1.6)"/><use href="#leaf" transform="rotate(-26) scale(1.8)" fill="#24665d"/>
+    <use href="#leaf" transform="translate(11 20) rotate(-50) scale(1.1)"/><use href="#leaf" transform="translate(53 65) rotate(24) scale(1.3)" fill="#508765"/>
+  </g>
+</svg>

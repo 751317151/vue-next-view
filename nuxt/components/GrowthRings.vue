@@ -104,13 +104,12 @@ const milestones = computed(() => {
 
 <template>
   <section v-if="rings.length" class="growth" aria-labelledby="growth-title">
-    <span class="growth__tape" aria-hidden="true"></span>
 
     <header class="growth__head">
       <span class="growth__mark" aria-hidden="true">🌳</span>
       <div>
         <h2 id="growth-title">创作年轮</h2>
-        <p>每圈是一年，每道刻度是一个月。长短不齐，才是真实生长的样子。</p>
+        <p>点一下月份，看看那时写了什么。</p>
       </div>
       <span class="growth__since">{{ rings.at(-1)?.year }} — {{ rings[0]?.year }}</span>
     </header>
@@ -179,34 +178,21 @@ const milestones = computed(() => {
 </template>
 
 <style scoped>
-.growth { position: relative; display: grid; gap: .9rem; padding: 1.2rem 1.25rem 1.25rem; border: 1px solid var(--bs-border); border-radius: 1.35rem 1.5rem 1.3rem 1.4rem; background: radial-gradient(circle at 92% 4%, rgba(255, 228, 138, .26), transparent 30%), var(--bs-paper-strong); box-shadow: var(--bs-shadow-soft); }
-/* 午夜模式里黄色光晕直接叠在深紫纸上会发闷；换成低饱和的月光黄 + 淡紫，
-   纸面仍然是暖的，但不会出现一块脏橄榄色。 */
-:root.bs-dark .growth {
-  background:
-    radial-gradient(circle at 92% 4%, rgba(255, 233, 160, .08), transparent 32%),
-    radial-gradient(circle at 6% 96%, rgba(195, 178, 255, .10), transparent 30%),
-    var(--bs-paper-strong);
-}
-.growth__tape { position: absolute; top: -.5rem; left: 2rem; width: 4.6rem; height: 1rem; background: rgba(255, 228, 138, .62); box-shadow: 0 2px 5px rgba(95, 66, 118, .1); transform: rotate(-1.6deg); clip-path: polygon(3% 12%, 97% 0, 100% 87%, 2% 100%); }
-
-.growth__head { display: flex; align-items: center; gap: .8rem; }
-.growth__mark { display: grid; place-items: center; flex: 0 0 auto; width: 2.7rem; height: 2.7rem; border: 1.5px solid var(--bs-ink-line); border-radius: 46% 54% 52% 48%; background: linear-gradient(145deg, var(--bs-mint), var(--bs-yellow) 68%); font-size: 1.2rem; box-shadow: var(--bs-sticker-shadow); transform: rotate(-5deg); transition: transform var(--bs-dur-base) var(--bs-ease-pop); }
-.growth__head:hover .growth__mark { transform: rotate(4deg) scale(1.06); }
-.growth__head h2 { margin: 0; color: var(--bs-ink); font-size: 1.18rem; }
-.growth__head p { margin: .15rem 0 0; color: var(--bs-ink-soft); font-size: .8rem; line-height: 1.65; }
-.growth__since { margin-left: auto; padding: .15rem .55rem; border: 1px dashed var(--bs-border-accent); border-radius: 999px; color: var(--bs-accent-ink); font-size: .68rem; white-space: nowrap; }
-
-.growth__figures { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .45rem; margin: 0; }
-.growth__figures > div { padding: .55rem .4rem; border-radius: .8rem; background: var(--bs-surface-soft); text-align: center; }
-.growth__figures dt { color: var(--bs-ink-muted); font-size: .68rem; }
-.growth__figures dd { margin: .1rem 0 0; color: var(--bs-ink); font-size: 1.02rem; font-weight: 700; }
-
+.growth { position: relative; display: grid; gap: 1rem; padding-top: 1.75rem; border-top: 1px solid var(--home-rule); }
+.growth__head { display: flex; align-items: center; gap: 1rem; }
+.growth__mark { font-size: 2rem; }
+.growth__head h2 { margin: 0; color: var(--bs-ink); font-size: 1.65rem; line-height: 1.45; }
+.growth__head p { margin: .28rem 0 0; color: var(--bs-ink-soft); font-size: 1rem; line-height: 1.65; }
+.growth__since { margin-left: auto; color: var(--bs-accent-ink); font-size: .95rem; white-space: nowrap; }
+.growth__figures { display: flex; flex-wrap: wrap; gap: .45rem 1.8rem; margin: 0; padding-block: .5rem; }
+.growth__figures > div { display: flex; align-items: baseline; gap: .55rem; }
+.growth__figures dt { color: var(--bs-ink-muted); font-size: .92rem; }
+.growth__figures dd { margin: 0; color: var(--bs-ink); font-size: 1.15rem; font-weight: 600; }
 .growth__rings { display: grid; gap: .55rem; }
 .growth__rings, .growth__month { scroll-margin-top: 7rem; }
 .growth__rings:focus-visible, .growth__month:focus-visible { outline: 3px solid var(--bs-link-strong); outline-offset: 4px; }
 .growth__month:target { background: var(--bs-tint-yellow); }
-.growth__year { padding: .7rem .8rem .6rem; border-left: 3px solid var(--ring-tone); border-radius: .35rem .9rem .9rem .35rem; background: var(--bs-surface-soft); }
+.growth__year { padding: .7rem .8rem .6rem; border-left: 3px solid var(--ring-tone);  }
 .growth__year-head { display: flex; align-items: baseline; gap: .5rem; }
 .growth__year-head h3 { margin: 0; color: var(--bs-ink); font-size: 1rem; letter-spacing: .04em; }
 .growth__year-head span { color: var(--bs-ink-muted); font-size: .68rem; }
@@ -238,10 +224,10 @@ const milestones = computed(() => {
 .growth__milestone-arrow { color: var(--bs-ink-faint); font-size: .7rem; }
 
 @media (max-width: 720px) {
-  .growth { padding: 1rem; }
+  .growth { padding-top: 1.3rem; }
   .growth__head { align-items: flex-start; }
   .growth__since { display: none; }
-  .growth__figures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .growth__figures { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); }
   .growth__milestones { grid-template-columns: 1fr; }
 }
 

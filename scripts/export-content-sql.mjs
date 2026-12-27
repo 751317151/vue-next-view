@@ -74,6 +74,7 @@ const parseArticle = async (fileName) => {
     slug,
     title,
     markdown,
+    cover: metadata.cover || '',
     createdAt: date,
     updatedAt,
     category: metadata.category || '随笔',
@@ -115,7 +116,7 @@ for (const article of articles) {
 const statements = articles.map((article) => {
   const values = [
     String(article.id), quote(article.slug), quote(article.title), quote(article.markdown),
-    quote(''), quote(article.createdAt), quote(article.updatedAt), quote(article.category),
+    quote(article.cover), quote(article.createdAt), quote(article.updatedAt), quote(article.category),
     quote(JSON.stringify(article.tags)), quote(article.summary), quote(JSON.stringify(article.revisions)), quote(article.status),
   ];
   return [

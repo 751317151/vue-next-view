@@ -281,7 +281,7 @@ test('unanswered font loading still yields a usable card preview', async ({ page
   await expect(note(page).getByRole('button', { name: '下载 PNG 纸卡 ↓', exact: true })).toBeEnabled();
 });
 
-test('leaving while card fonts load cancels its preview work', async ({ page }) => {
+test('starting a navigation cancels the card even if fonts arrive before the next page mounts', async ({ page }) => {
   await setup(page);
   await page.evaluate(() => {
     const probe = { finish: [] as Array<() => void>, drawings: 0 };
@@ -293,9 +293,15 @@ test('leaving while card fonts load cancels its preview work', async ({ page }) 
   await openCard(page).click();
   await expect(note(page).getByRole('button', { name: '正在折纸…' })).toBeDisabled();
   const documentId = await page.evaluate(() => window.__storyShareProbe.documentId);
-  await page.locator('.reading__finale').getByRole('link', { name: '订阅下一束星光' }).click();
+  const subscription = page.locator('.reading__finale').getByRole('link', { name: '订阅新文章和短记' });
+  // Finish the pending fonts on the next task after the real navigation click.
+  // Waiting for the destination URL first misses the slow-route race.
+  await subscription.evaluate((link) => {
+    const probe = (window as unknown as { __cardFonts: { finish: Array<() => void> } }).__cardFonts;
+    link.addEventListener('click', () => setTimeout(() => probe.finish.forEach((done) => done()), 0), { once: true });
+  });
+  await subscription.click();
   await expect(page).toHaveURL(/[/]subscribe[/]?$/);
-  await page.evaluate(() => (window as unknown as { __cardFonts: { finish: Array<() => void> } }).__cardFonts.finish.forEach((done) => done()));
   expect(await page.evaluate(() => (window as unknown as { __cardFonts: { drawings: number } }).__cardFonts.drawings)).toBe(0);
   expect(await page.evaluate(() => window.__storyShareProbe.documentId)).toBe(documentId);
   await expect(note(page)).toHaveCount(0);

@@ -6,39 +6,53 @@ defineProps<{ article: PublicArticleListItem }>();
 
 <template>
   <NuxtLink :to="`/article/${article.slug}`" class="latest-letter">
-    <span class="latest-letter__stamp" aria-hidden="true"><i>✦</i><small>POST</small></span>
-    <span class="latest-letter__body">
-      <span class="latest-letter__eyebrow">最近来信 <span aria-hidden="true">·</span> {{ article.category || '随笔' }}</span>
-      <strong>{{ article.articleTitle }}</strong>
-      <span class="latest-letter__foot"><span>约 {{ article.readingMinutes }} 分钟</span><span class="latest-letter__open">打开来信 <b aria-hidden="true">↗</b></span></span>
-    </span>
-    <span class="latest-letter__corner" aria-hidden="true"></span>
+    <small>新文章 · 约 {{ article.readingMinutes }} 分钟</small>
+    <span>{{ article.articleTitle }}</span>
+    <svg viewBox="0 0 42 42" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+      <circle cx="21" cy="21" r="19" /><circle cx="21" cy="21" r="16" stroke-dasharray="1 3" />
+      <path d="M9 25q4-3 8 0t8 0t8 0M12 29q3-2 6 0t6 0t6 0M14 21a7 7 0 1 1 14 0M10 21h22" />
+    </svg>
   </NuxtLink>
 </template>
 
 <style scoped>
-.latest-letter { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .8rem; width: min(100%, 28rem); box-sizing: border-box; margin-top: 1.05rem; padding: .85rem 1.1rem .8rem .8rem; border: 1px solid var(--bs-border-accent); border-radius: .25rem .85rem .85rem .25rem; background: var(--bs-paper-strong); color: var(--bs-ink); text-align: left; text-decoration: none; text-shadow: none; box-shadow: 0 8px 24px rgba(24, 16, 38, .22); transform: rotate(-.6deg); transition: transform var(--bs-dur-base) var(--bs-ease-pop), box-shadow var(--bs-dur-base) ease; }
-.latest-letter::before { position: absolute; inset: .4rem auto .4rem .35rem; border-left: 1px dashed var(--bs-border-accent); content: ''; pointer-events: none; }
-.latest-letter__stamp { display: grid; align-content: center; justify-items: center; align-self: center; width: 2.4rem; height: 3rem; border: 1px dashed var(--bs-accent-ink); border-radius: .2rem; background: var(--bs-tint-yellow); color: var(--bs-accent-ink); transform: rotate(-7deg); transition: transform var(--bs-dur-base) var(--bs-ease-pop); }
-.latest-letter__stamp i { font-size: 1.1rem; font-style: normal; }
-.latest-letter__stamp small { margin-top: .15rem; font-size: .48rem; letter-spacing: .16em; }
-.latest-letter__body { display: grid; gap: .25rem; min-width: 0; }
-.latest-letter__eyebrow { color: var(--bs-ink-body); font-size: .68rem; line-height: 1.5; }
-.latest-letter__eyebrow > span { margin: 0 .2rem; }
-.latest-letter strong { display: -webkit-box; overflow: hidden; color: var(--bs-ink); font-size: .9rem; font-weight: 650; line-height: 1.55; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.latest-letter__foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .15rem .7rem; color: var(--bs-ink-body); font-size: .68rem; line-height: 1.6; }
-.latest-letter__open { color: inherit; text-decoration: underline; text-underline-offset: .2em; }
-.latest-letter__open b { display: inline-block; margin-left: .15rem; transition: transform var(--bs-dur-quick) ease; }
-.latest-letter__corner { position: absolute; top: -1px; right: -1px; width: 1.25rem; height: 1.25rem; border-bottom-left-radius: .25rem; background: linear-gradient(45deg, var(--bs-tint-yellow) 49%, var(--bs-border-accent) 50%, var(--bs-paper-strong) 54%); transform-origin: top right; transition: transform var(--bs-dur-base) var(--bs-ease-pop); pointer-events: none; }
-.latest-letter:is(:hover, :focus-visible) { transform: translateY(-3px) rotate(0); box-shadow: 0 12px 28px rgba(24, 16, 38, .3); }
-.latest-letter:is(:hover, :focus-visible) .latest-letter__stamp { transform: rotate(3deg); }
-.latest-letter:is(:hover, :focus-visible) .latest-letter__corner { transform: scale(1.3); }
-.latest-letter:is(:hover, :focus-visible) .latest-letter__open b { transform: translate(2px, -2px); }
-.latest-letter:focus-visible { outline: 3px solid var(--bs-yellow); outline-offset: 5px; }
-@media (prefers-reduced-motion: reduce) {
-  .latest-letter, .latest-letter__stamp, .latest-letter__corner, .latest-letter__open b { transition: none; transform: none; }
-  .latest-letter:is(:hover, :focus-visible), .latest-letter:is(:hover, :focus-visible) :is(.latest-letter__stamp, .latest-letter__corner, .latest-letter__open b) { transform: none; }
+.latest-letter {
+  position: relative; display: grid; align-content: center; gap: .26rem; box-sizing: border-box;
+  width: min(100%, 21rem); min-height: 44px; padding: .9rem 1.2rem 1rem 1.55rem;
+  color: #203849; text-shadow: none; text-decoration: none; background: #fffae9;
+  background-image: linear-gradient(95deg, #f0dbc070, transparent 30%), linear-gradient(-3deg, #ebdabb59, transparent 40%);
+  border-radius: 2px 3px 10px 2px; box-shadow: 0 9px 16px #051d3236; rotate: -3deg;
 }
-html.bs-reduced-motion .latest-letter,
-html.bs-reduced-motion .latest-letter :is(.latest-letter__stamp, .latest-letter__corner, .latest-letter__open b) { transition: none; transform: none; }
+.latest-letter::before { content: ''; position: absolute; top: -.48rem; left: 32%; width: 32%; height: 1.2rem; background: repeating-linear-gradient(-50deg, #ebc873c9 0 4px, #ffdfa3d4 4px 8px); rotate: 5deg; clip-path: polygon(0 0, 100% 0, 98% 30%, 100% 65%, 99% 100%, 1% 100%, 2% 50%); }
+.latest-letter::after { content: ''; position: absolute; top: .1rem; left: .84rem; bottom: .1rem; border-left: 1px solid #d2634a6e; }
+span { overflow-wrap: anywhere; text-wrap: pretty; max-width: 15em; line-height: 1.5; font-size: 1.08rem; }
+small { color: #925035; font-size: .83rem; padding-right: 2.2rem; }
+svg { position: absolute; top: .25rem; right: .66rem; width: 2.35rem; color: #d16b4b; rotate: 14deg; }
+.latest-letter:is(:hover,:focus-visible) span { text-decoration: underline; text-underline-offset: .25em; }
+.latest-letter:focus-visible { outline: 2px solid; outline-offset: 4px; }
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.bs-reduced-motion,.bs-motion-paused) .latest-letter { transition: rotate .42s var(--bs-ease-glide), translate .42s var(--bs-ease-glide); }
+  html:not(.bs-reduced-motion,.bs-motion-paused) .latest-letter:is(:hover,:focus-visible) { rotate: 1deg; translate: 0 -4px; }
+}
+@media (max-width: 960px), (max-height: 640px) {
+  .latest-letter { width: min(100%, 24rem); padding: .6rem .85rem .65rem 1.2rem; rotate: -1.5deg; }
+  .latest-letter::before { left: 49%; top: -.37rem; height: .8rem; }
+  .latest-letter::after { left: .62rem; }
+  svg { width: 1.9rem; top: -.1rem; }
+  span { font-size: .97rem; }
+}
+@media (max-width: 370px), (max-height: 680px) {
+  .latest-letter { gap: .05rem; padding-block: .42rem; rotate: 0deg; }
+  span { font-size: .87rem; }
+  small { font-size: .78rem; }
+  svg { width: 1.55rem; }
+}
+@media (max-width: 600px) and (min-height: 511px) and (max-height: 775px) {
+  span { max-width: none; }
+  .latest-letter { padding-block: .46rem; }
+}
+@media (max-width: 380px) and (max-height: 620px) {
+  .latest-letter { padding: .26rem .65rem .36rem 1.1rem; }
+  .latest-letter span { font-size: .85rem; line-height: 1.4; }
+}
 </style>

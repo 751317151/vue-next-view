@@ -43,7 +43,7 @@ const matchLabel = computed(() => ({
 .search-slip__stamp { display: grid; place-items: center; align-self: start; aspect-ratio: 1; margin-top: .5rem; border: 4px solid var(--bs-surface-strong); outline: 1px dashed var(--bs-ink-muted); outline-offset: 3px; border-radius: .4rem; font-size: 1.85rem; transform: rotate(-5deg); transition: transform var(--bs-dur-mid) var(--bs-ease-pop); }
 .search-slip:hover .search-slip__stamp { transform: rotate(4deg) translateY(-2px); }
 .search-slip__body { min-width: 0; }
-.search-slip__meta { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .65rem; padding-right: 2.2rem; color: var(--bs-ink-soft); font-size: .75rem; line-height: 1.5; }
+.search-slip__meta { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .65rem; padding-right: 44px; min-height: 36px; color: var(--bs-ink-soft); font-size: .75rem; line-height: 1.5; }
 .search-slip__kind { padding: .12rem .5rem; border-radius: .3rem; background: var(--bs-tint-lilac); color: var(--bs-ink-body); }
 .search-slip--glint .search-slip__kind { background: var(--bs-tint-yellow); }
 .search-slip__match { margin-left: auto; }
@@ -60,7 +60,7 @@ const matchLabel = computed(() => ({
 @media (max-width: 600px) {
   .search-slip { grid-template-columns: 2.6rem minmax(0, 1fr); gap: .8rem; padding: 1.1rem .9rem .9rem; }
   .search-slip__stamp { margin-top: .8rem; border-width: 2px; font-size: 1.2rem; }
-  .search-slip__meta { gap: .25rem .45rem; padding-right: 1.8rem; font-size: .68rem; }
+  .search-slip__meta { gap: .25rem .45rem; font-size: .68rem; }
   .search-slip__match { display: none; }
   .search-slip__star { top: .8rem; right: .65rem; }
   .search-slip__foot { gap: .3rem; font-size: .7rem; }

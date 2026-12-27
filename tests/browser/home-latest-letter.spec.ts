@@ -1,6 +1,6 @@
 import { devices, expect, test } from '@playwright/test';
 
-test('the latest letter is a real article link before JavaScript', async ({ browser, request }) => {
+test('the newest post is a real article link before JavaScript', async ({ browser, request }) => {
   const articles = await (await request.get('/api/articles')).json();
   expect(articles.length).toBeGreaterThan(0);
   const context = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 390, height: 844 } });
@@ -56,12 +56,13 @@ test('client navigation uses the current publication and an empty publication ha
   await page.locator('.site-shell__brand').click();
   await expect(page.locator('.home-hero')).toBeVisible();
   await expect(letter).toHaveCount(0);
+  await expect(page.locator('.home__empty')).toHaveText('还没有公开的文章。');
 });
 
-test.describe('desktop letter', () => {
+test.describe('desktop article link', () => {
   test.use({ userAgent: devices['Desktop Chrome'].userAgent, isMobile: false, hasTouch: false, deviceScaleFactor: 1, viewport: { width: 1440, height: 900 } });
 
-  test('keyboard focus reveals the paper corner and Enter opens the story', async ({ page }) => {
+  test('keyboard focus underlines the title and Enter opens the article', async ({ page }) => {
     await page.goto('/');
     await expect(page.locator('.mochi-companion__orb')).toBeVisible();
     const letter = page.locator('.latest-letter');
@@ -69,20 +70,20 @@ test.describe('desktop letter', () => {
     await letter.focus();
     await expect(letter).toBeFocused();
     await expect(letter).toHaveCSS('outline-style', 'solid');
-    await expect(letter.locator('.latest-letter__corner')).not.toHaveCSS('transform', 'none');
+    await expect(letter.locator('span')).toHaveCSS('text-decoration-line', 'underline');
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(new RegExp(`${href}$`));
     await expect(page.locator('article h1')).toBeVisible();
   });
 
   for (const mode of ['system', 'saved'] as const) {
-    test(`${mode} gentle motion removes paper travel while keeping the link usable`, async ({ page }) => {
+    test(`${mode} gentle motion keeps the whole article link still and usable`, async ({ page }) => {
       if (mode === 'system') await page.emulateMedia({ reducedMotion: 'reduce' });
       else await page.addInitScript(() => localStorage.setItem('blackstar-motion', 'reduced'));
       await page.goto('/');
       const letter = page.locator('.latest-letter');
       await letter.focus();
-      for (const element of [letter, letter.locator('.latest-letter__stamp'), letter.locator('.latest-letter__corner'), letter.locator('.latest-letter__open b')]) {
+      for (const element of [letter, letter.locator('span'), letter.locator('small')]) {
         // The global accessibility rule uses an effectively instant 0.01ms
         // important duration, so compare the meaningful bound, not notation.
         const durations = await element.evaluate((node) => getComputedStyle(node).transitionDuration.split(',').map((value) => Number.parseFloat(value)));

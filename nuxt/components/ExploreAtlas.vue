@@ -107,10 +107,20 @@ const move = (event: KeyboardEvent, index: number) => {
 
 <template>
   <div class="explore__atlas" :class="{ 'is-still': still }" :style="scopeStyle" :data-observed="observed?.slug || undefined">
-    <div class="atlas__instrument-head" aria-hidden="true"><span>STORY SCANNER <b>/ 观测镜</b></span><span class="atlas__instrument-lights"><i></i><i></i><i></i></span></div>
     <div ref="canvas" class="explore__canvas-wrap" role="group" aria-label="故事星图" aria-describedby="atlas-keyboard-help" @pointerleave="hovered = ''">
       <span class="atlas__compass" aria-hidden="true">N<br>╵</span>
-      <span class="atlas__bearing" aria-hidden="true">✧ STORY OBSERVATORY ✧</span>
+      <svg viewBox="0 0 720 112" preserveAspectRatio="none" class="atlas__coast" fill="none" aria-hidden="true">
+        <path fill="#33758a" d="M0 90V39l42 8 44-21 46 37 27-6 46 25 52-9 39 14 120 4 52-19 45 2 40-29 50 12 42-29 38 23 37-20v81H0Z"/>
+        <path fill="#19475f" d="M0 95V75l49-10 73 20 66-9 58 13 196 6 70-11 35-17 53-4 64-15 56 18v46H0Z"/>
+        <path fill="#122e45" d="M0 93h720v19H0Z"/>
+        <path stroke="#84c9d2" stroke-width="1.5" opacity=".73" d="M108 99h62m-30 6h102m31-6h25m146 2h113m-95 6h46m77-4h54m-236-6h20"/>
+        <g fill="#0d263b">
+          <path d="m0 40 46 7 45 25 78 37-169 3zM711 58h9v54H546l35-22 46-12z"/>
+          <path d="m637 82 6-44h10l7 44zM639 35l9-9 10 9v4h-19z"/>
+          <path d="M650 36 407 10l243 30z" fill="#ffcf7d" opacity=".4"/>
+          <path d="M643 35h11v5h-11zm-74 38h6v4h-6zm-37 8h16v4h-16zm-49 6h10v3h-10zM131 70h9v3h-9zm35 12h5v3h-5z" fill="#ffe5a3"/>
+        </g>
+      </svg>
       <span class="atlas__calibration" aria-hidden="true"></span>
       <span class="atlas__readout" aria-hidden="true"><i :class="{ 'is-locked': observed && observed.slug === selected }"></i>{{ observed ? (observed.slug === selected ? '锁定' : '观测') + ' ' + record(observedIndex) : '等待观测' }}</span>
       <svg v-for="[name, lines] in [['narrow', narrowLines], ['wide', wideLines]] as const" :key="name" class="explore__lines" :class="'is-' + name" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
@@ -137,16 +147,11 @@ const move = (event: KeyboardEvent, index: number) => {
 </template>
 
 <style scoped>
-.atlas__instrument-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin: .35rem .25rem .1rem; color: var(--bs-accent-ink); font: .56rem/1.6 ui-monospace, monospace; letter-spacing: .08em; }
-.atlas__instrument-head b { color: var(--bs-ink-muted); font: inherit; letter-spacing: 0; }
-.atlas__instrument-lights { display: flex; gap: 4px; }
-.atlas__instrument-lights i { width: 4px; height: 4px; border: 1px solid var(--bs-border-accent); border-radius: 50%; }
-.atlas__instrument-lights i:first-child { background: var(--bs-mint); }
-.explore__canvas-wrap { position: relative; isolation: isolate; height: 24rem; margin-top: .75rem; overflow: hidden; border: 1px solid rgba(215,197,255,.25); border-radius: 1.15rem; background: radial-gradient(ellipse at 30% 20%, rgba(185,167,255,.2), transparent 48%), radial-gradient(ellipse at 80% 75%, rgba(255,143,179,.12), transparent 45%), #1e1834; animation: atlas-open 500ms var(--bs-ease-soft) both; }
-.explore__canvas-wrap::before { position: absolute; inset: 0; z-index: -1; border-radius: inherit; content: ''; background-image: radial-gradient(circle, rgba(255,250,245,.4) .8px, transparent 1px); background-size: 29px 31px; opacity: .5; }
-.explore__canvas-wrap::after { position: absolute; inset: 0; z-index: -1; content: ''; pointer-events: none; background: repeating-radial-gradient(circle at center, transparent 0 58px, rgba(205,193,232,.075) 59px 60px, transparent 61px 90px); }
-.atlas__calibration { position: absolute; inset: 2.2rem .5rem 2rem; pointer-events: none; background: repeating-linear-gradient(to bottom, #cbbbea 0 1px, transparent 1px 16px) left top / 4px 100% no-repeat, repeating-linear-gradient(to bottom, #cbbbea 0 1px, transparent 1px 16px) right top / 4px 100% no-repeat; opacity: .35; }
-.atlas__readout { position: absolute; top: .65rem; right: .8rem; display: flex; align-items: center; gap: .4rem; color: #d8cee8; font: .58rem/1.3 ui-monospace, monospace; letter-spacing: .05em; pointer-events: none; }
+.explore__canvas-wrap { position: relative; isolation: isolate; height: 24rem; overflow: hidden; border-radius: .3rem; background: radial-gradient(ellipse at 75% 112%,#f79c6b99,transparent 40%),linear-gradient(#0e263e,#154365 60%,#38829a 88%,#205976); animation: atlas-open 500ms var(--bs-ease-soft) both; }
+.atlas__coast { position: absolute; inset: auto 0 0; width: 100%; height: 26%; z-index: -1; pointer-events: none; }
+.explore__canvas-wrap::before { position: absolute; inset: 0; z-index: -2; content: ''; background: radial-gradient(circle at 33% 20%, #fcfad5 0 .65px, transparent 1px) 0 0/97px 139px, radial-gradient(circle at 75% 30%, #b7e9ff 0 1px, transparent 1.4px) 0 0/163px 71px, radial-gradient(circle at 28% 80%, #fffce1 0 .8px, transparent 1.2px) 0 0/72px 87px, radial-gradient(circle at 52% 42%, #d0ebff 0 .5px, transparent 1px) 0 0/37px 43px; opacity: .6; }
+.atlas__calibration { position: absolute; inset: 2.2rem .5rem 2rem; pointer-events: none; background: repeating-linear-gradient(to bottom, #9ccedd 0 1px, transparent 1px 16px) left top / 4px 100% no-repeat, repeating-linear-gradient(to bottom, #9ccedd 0 1px, transparent 1px 16px) right top / 4px 100% no-repeat; opacity: .35; }
+.atlas__readout { position: absolute; top: .65rem; right: .8rem; display: flex; align-items: center; gap: .4rem; color: #d3e6ed; font: .58rem/1.3 ui-monospace, monospace; letter-spacing: .05em; pointer-events: none; }
 .atlas__readout i { width: 4px; height: 4px; border: 1px solid #bfb0d4; border-radius: 50%; }
 .atlas__readout i.is-locked { border-color: #fff1bf; background: #fff1bf; box-shadow: 0 0 7px rgba(255,241,191,.5); }
 .explore__sight { --scope-ink: #cec5f1; position: absolute; inset: 0; pointer-events: none; opacity: 0; transform: translate(var(--scope-x), var(--scope-y)); transition: transform .42s cubic-bezier(.18,.8,.25,1), opacity .18s ease; }
@@ -166,8 +171,7 @@ const move = (event: KeyboardEvent, index: number) => {
 .atlas__step-position { display: grid; gap: .15rem; text-align: center; color: var(--bs-ink); }
 .atlas__step-position b { font: .78rem/1 ui-monospace, monospace; letter-spacing: .1em; }
 .atlas__step-position small { color: var(--bs-ink-muted); font-size: .55rem; }
-.atlas__compass { position: absolute; top: .55rem; left: .8rem; color: #cbbbea; font-size: .6rem; line-height: 1.1; text-align: center; }
-.atlas__bearing { position: absolute; bottom: .45rem; left: 0; width: 100%; color: #bfb0d4; font-size: .5rem; letter-spacing: .15em; text-align: center; }
+.atlas__compass { position: absolute; top: .55rem; left: .8rem; color: #9ccedd; font-size: .6rem; line-height: 1.1; text-align: center; }
 .explore__lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .explore__lines.is-wide { display: none; }
 .explore__lines line { stroke: #dcca9e; stroke-opacity: .38; stroke-width: .7px; vector-effect: non-scaling-stroke; stroke-dasharray: 1; animation: atlas-ink 650ms var(--bs-ease-soft) both; }
@@ -182,14 +186,14 @@ const move = (event: KeyboardEvent, index: number) => {
 .explore__star:hover .explore__star-core, .explore__star.is-selected .explore__star-core { transform: scale(1.2) rotate(8deg); }
 .explore__star:focus-visible { outline: 2px solid #fff1bf; outline-offset: 3px; }
 .explore__star.is-selected { border-color: rgba(255,241,191,.65); background: rgba(255,241,191,.07); }
-.atlas__number { position: absolute; bottom: -4px; color: #d8cee8; font-size: .52rem; letter-spacing: .06em; }
+.atlas__number { position: absolute; bottom: -4px; color: #d3e6ed; font-size: .52rem; letter-spacing: .06em; }
 .explore__star-label { position: absolute; z-index: 4; top: calc(100% + .6rem); left: 50%; width: max-content; max-width: 8.5rem; padding: .3rem .5rem; border: 1px solid rgba(216,206,232,.3); border-radius: .5rem; background: #29203f; color: #fffaf5; font-size: .72rem; line-height: 1.5; text-align: center; white-space: normal; overflow-wrap: anywhere; opacity: 0; transform: translate(-50%, -3px); transition: opacity var(--bs-dur-quick) ease; pointer-events: none; }
 .explore__star:hover, .explore__star:focus-visible, .explore__star.is-selected { z-index: 5; }
 .explore__star:hover .explore__star-label, .explore__star:focus-visible .explore__star-label, .explore__star.is-selected .explore__star-label { opacity: 1; }
 .explore__star.is-west .explore__star-label { left: 0; transform: none; }
 .explore__star.is-east .explore__star-label { left: auto; right: 0; transform: none; }
 .explore__star.is-north .explore__star-label { top: auto; bottom: calc(100% + .35rem); }
-.explore__empty { position: absolute; inset: 40% 1rem auto; margin: 0; color: #d8cee8; font-size: .85rem; text-align: center; }
+.explore__empty { position: absolute; inset: 40% 1rem auto; margin: 0; color: #d3e6ed; font-size: .85rem; text-align: center; }
 .atlas__help { margin: .65rem .2rem 0; color: var(--bs-ink-muted); font-size: .72rem; line-height: 1.7; }
 @media (min-width: 641px) { .explore__canvas-wrap { height: 27rem; } .explore__star { left: var(--star-wide-x); top: var(--star-wide-y); } .explore__lines.is-narrow { display: none; } .explore__lines.is-wide { display: block; } }
 @media (min-width: 641px) { .explore__coordinate { left: var(--star-wide-x); top: var(--star-wide-y); } }

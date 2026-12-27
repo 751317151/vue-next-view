@@ -1,6 +1,7 @@
 ---
 title: Nuxt 4 上线前，我给博客做的 SEO 检查清单
 category: 前端架构
+cover: /covers/nuxt-seo.svg
 tags: [Nuxt, SEO, GEO]
 date: 2024-05-20
 updatedAt: 2024-06-11

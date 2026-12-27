@@ -88,9 +88,9 @@ const entries = computed<Array<ArchiveEntry & { position: number }>>(() => ready
   ? (archive.value?.items || []).map((entry, index) => ({ ...entry, position: offset.value + index + 1 }))
   : []);
 const filters = [
-  { kind: 'all', label: '全部记录', mark: '✦' },
-  { kind: 'article', label: '文章', mark: '▤' },
-  { kind: 'glint', label: '短记', mark: '✧' },
+  { kind: 'all', label: '全部记录' },
+  { kind: 'article', label: '文章' },
+  { kind: 'glint', label: '短记' },
 ] as const;
 const location = (next: Partial<ArchiveOptions> = {}) => archiveLocation({ ...effective.value, page: 1, ...next });
 const followTurn = (event: MouseEvent, next: Partial<ArchiveOptions>, focusOnSuccess = false) => {
@@ -157,15 +157,31 @@ useSeoMeta({ robots: () => !ready.value || !archive.value?.total || options.valu
 </script>
 
 <template>
-  <MigrationPage title="文章归档" description="按年份和内容类型浏览文章与短记，查看每条记录的日期、分类和摘要。">
-    <div class="timeline">
-      <div class="timeline__intro">
-        <div><span class="timeline__eyebrow">BLACKSTAR · ARCHIVE</span><h2>按年份找记录。</h2><p>选择内容类型和年份，直接打开对应的文章或短记。</p></div>
-        <span class="timeline__postmark" aria-hidden="true"><span>文章归档</span><b>✧</b><small>日期 · 类型</small></span>
-      </div>
+  <section class="timeline">
+    <header class="timeline__intro">
+      <h1>文章归档</h1>
+      <svg viewBox="0 0 184 96" class="timeline__postmark" fill="none" aria-hidden="true">
+        <g transform="rotate(-9 139 48)">
+          <path fill="#fff2c8" stroke="#a96c46" stroke-width="3" stroke-dasharray="4 4" d="M105 6h68v84h-68z"/>
+          <path fill="#8bcbd3" d="M111 12h56v72h-56z"/>
+          <circle cx="149" cy="30" r="11" fill="#ffe193"/>
+          <path d="M111 57V44l13-8 9 4 7 10 11-5 16 4v10z" fill="#337485"/>
+          <path d="M111 53h56v31h-56z" fill="#1e5268"/>
+          <path d="M111 56h41m-14 4h15m-29 6h20m-6 4h16M115 78h17m8-2h27" stroke="#f4d89c" stroke-width="2"/>
+          <path d="M113 28q6-2 9 3 2-6 8-7" stroke="#194555" stroke-width="1.7"/>
+          <path d="m120 56 3-21h5l4 21z" fill="#fff7d8"/><path d="M121 48h9l-1-5h-7zm-1-13h11l-5-6z" fill="#cc5835"/>
+        </g>
+        <g stroke="currentColor" stroke-width="1.5" opacity=".9">
+          <circle cx="85" cy="54" r="32"/><circle cx="85" cy="54" r="27" stroke-dasharray="2 3"/>
+          <path d="M3 46q9-6 25-2t19 1M4 55q9-6 25-2t19 1M6 64q9-6 25-2t19 1"/>
+          <path d="m68 52 33-13-9 28-8-11-16-4Zm14 3 19-16M84 56l-4 7-1-8" stroke-linejoin="round" stroke-width="2"/>
+        </g>
+      </svg>
+    </header>
+    <div class="timeline__tools">
       <nav class="timeline__filters" aria-label="筛选档案类型">
         <NuxtLink v-for="filter in filters" :key="filter.kind" :to="location({ kind: filter.kind })" :aria-current="options.kind === filter.kind ? 'page' : undefined" :class="{ 'is-active': options.kind === filter.kind }">
-          <span aria-hidden="true">{{ filter.mark }}</span> {{ filter.label }} <small v-if="ready && archive">{{ archive.counts[filter.kind] }}</small>
+          {{ filter.label }} <small v-if="ready && archive">{{ archive.counts[filter.kind] }}</small>
         </NuxtLink>
       </nav>
       <nav class="timeline__years" aria-label="按年份翻阅">
@@ -175,198 +191,173 @@ useSeoMeta({ robots: () => !ready.value || !archive.value?.total || options.valu
       </nav>
       <fieldset class="timeline__reading-tools" aria-describedby="archive-view-help">
         <legend class="timeline__sr">选择档案阅读方式</legend>
-        <span class="timeline__reading-label" aria-hidden="true">选择阅读方式</span>
         <div class="timeline__view-switch">
           <span v-for="view in archiveViewOptions" :key="view.value">
             <input :id="'archive-view-' + view.value" v-model="archiveView" type="radio" name="archive-view" :value="view.value" :aria-label="view.label" @change="setArchiveView(view.value)">
             <label :for="'archive-view-' + view.value" :title="view.hint"><span aria-hidden="true">{{ view.mark }}</span><span>{{ view.label }}</span></label>
           </span>
         </div>
-        <small id="archive-view-help">时间线适合顺着日期读，纸页索引适合快速扫标题。</small>
+        <small id="archive-view-help">按日期读，或翻一页索引。</small>
       </fieldset>
-      <div :class="{ 'archive-error': failed }">
-        <div id="archive-status" ref="statusRegion" class="timeline__summary" role="status" aria-live="polite" aria-atomic="true" tabindex="-1">
-          <template v-if="failed"><span class="timeline__cloud" aria-hidden="true">☁</span><strong>归档加载失败</strong><p>{{ retrying ? '正在重试当前筛选…' : '这次没有取到记录，请稍后再试。' }}</p></template>
-          <p v-else-if="loading || !ready">正在加载归档…</p>
-          <p v-else-if="archive"><span aria-hidden="true">⌛</span> {{ options.year ? `${options.year} 年` : '全部年份' }} <strong>{{ archive.counts.all }}</strong> 条记录<span v-if="archive.counts.all"> · {{ archive.counts.article }} 篇文章 · {{ archive.counts.glint }} 条短记</span><span v-if="options.kind !== 'all'" class="timeline__page-note">当前筛选 {{ archive.total }} 条</span><span v-if="archive.totalPages > 1" class="timeline__page-note">第 {{ archive.page }} / {{ archive.totalPages }} 页</span></p>
-        </div>
-        <form v-if="failed" method="get" action="/archive" @submit.prevent="retryArchive">
-          <input v-if="options.kind !== 'all'" type="hidden" name="kind" :value="options.kind" />
-          <input v-if="options.year" type="hidden" name="year" :value="options.year" />
-          <input v-if="options.page > 1" type="hidden" name="page" :value="options.page" />
-          <button ref="retryButton" type="submit" :aria-disabled="retrying"><span aria-hidden="true">↻</span> {{ retrying ? '找回中…' : '再试一次' }}</button>
-        </form>
-      </div>
-      <div :aria-busy="loading">
-        <div v-if="ready" :key="archive?.requestKey" class="timeline__chapter">
-          <div class="archive-sheet__header"><span>ARTICLE INDEX</span><small>日期、类型和摘要都在这里</small><i aria-hidden="true">✧</i></div>
-          <section v-for="[year, items] in chapters" :key="year" class="timeline__year" :aria-label="`${year} 年的文章和短记`">
-            <header class="timeline__year-head"><h2>{{ year }}</h2><span class="timeline__year-pill">本页 {{ items.length }} 条</span><span class="timeline__year-line" aria-hidden="true"></span></header>
-            <ol class="timeline__list">
-              <li v-for="(entry, index) in items" :key="entry.key" class="timeline__row" :class="`is-${entry.kind}`" :style="{ '--archive-card-delay': Math.min(index, 8) * 25 + 'ms' }">
-                <span class="timeline__spine" aria-hidden="true"></span>
-                <NuxtLink :to="entry.path" class="timeline__item">
-                  <span class="timeline__dot" aria-hidden="true"><b>{{ entry.emoji }}</b></span>
-                  <span class="timeline__body">
-                    <span class="timeline__title-line"><strong>{{ entry.title }}</strong><em class="timeline__kind">{{ entry.kind === 'glint' ? '短记' : '文章' }}</em></span>
-                    <span class="timeline__meta"><time :datetime="entry.date">{{ dateLabel(entry.date) }}</time><template v-if="entry.category"><span aria-hidden="true">·</span><span>{{ entry.category }}</span></template><template v-if="entry.minutes"><span aria-hidden="true">·</span><span>{{ entry.minutes }} 分钟</span></template></span>
-                    <span class="timeline__blurb">{{ entry.summary }}</span>
-                  </span>
-                  <span class="timeline__index" aria-hidden="true">{{ String(entry.position).padStart(2, '0') }}</span>
-                </NuxtLink>
-              </li>
-            </ol>
-          </section>
-          <div v-if="!chapters.length" class="timeline__empty"><span aria-hidden="true">✧ ︶ ✧</span><h2>当前筛选没有记录</h2><p>换一个年份或内容类型，继续查找文章和短记。</p><NuxtLink to="/archive">清除筛选 <span aria-hidden="true">↗</span></NuxtLink></div>
-        </div>
-      </div>
-      <section v-if="ready && archive?.total" class="archive-pager" aria-label="归档分页">
-        <div class="archive-pager__receipt"><span aria-hidden="true">▤</span><p><strong>{{ archive.totalPages > 1 ? '按页浏览记录。' : '当前筛选只有这一页。' }}</strong><small>第 {{ offset + 1 }}—{{ Math.min(offset + archive.pageSize, archive.total) }} 条 · 共 {{ archive.total }} 条</small></p><span class="archive-pager__number">{{ archive.page }}<small> / {{ archive.totalPages }}</small></span></div>
-        <nav v-if="archive.totalPages > 1" aria-label="档案分页">
-          <NuxtLink v-if="archive.page > 1" :to="location({ page: archive.page - 1 })" rel="prev" @click="followTurn($event, { page: archive.page - 1 }, true)"><span aria-hidden="true">←</span> 上一页</NuxtLink><span v-else class="archive-pager__edge">第 1 页</span>
-          <span class="archive-pager__thread" aria-hidden="true">· · ✦ · ·</span>
-          <NuxtLink v-if="archive.page < archive.totalPages" :to="location({ page: archive.page + 1 })" rel="next" @click="followTurn($event, { page: archive.page + 1 }, true)">下一页 <span aria-hidden="true">→</span></NuxtLink><span v-else class="archive-pager__edge">最后一页</span>
-        </nav>
-      </section>
-      <p class="timeline__footnote">把这一页的地址收好，下次就从这里继续。<span aria-hidden="true">✦</span></p>
     </div>
-  </MigrationPage>
+    <div :class="{ 'archive-error': failed }">
+      <div id="archive-status" ref="statusRegion" class="timeline__summary" role="status" aria-live="polite" aria-atomic="true" tabindex="-1">
+        <template v-if="failed"><span class="timeline__cloud" aria-hidden="true">☁</span><strong>归档加载失败</strong><p>{{ retrying ? '正在重试当前筛选…' : '这次没有取到记录，请稍后再试。' }}</p></template>
+        <p v-else-if="loading || !ready">正在加载归档…</p>
+        <p v-else-if="archive">{{ options.year ? `${options.year} 年` : '全部年份' }} <strong>{{ archive.counts.all }}</strong> 条记录<span v-if="archive.counts.all"> · {{ archive.counts.article }} 篇文章 · {{ archive.counts.glint }} 条短记</span><span v-if="options.kind !== 'all'" class="timeline__page-note">当前筛选 {{ archive.total }} 条</span><span v-if="archive.totalPages > 1" class="timeline__page-note">第 {{ archive.page }} / {{ archive.totalPages }} 页</span></p>
+      </div>
+      <form v-if="failed" method="get" action="/archive" @submit.prevent="retryArchive">
+        <input v-if="options.kind !== 'all'" type="hidden" name="kind" :value="options.kind" />
+        <input v-if="options.year" type="hidden" name="year" :value="options.year" />
+        <input v-if="options.page > 1" type="hidden" name="page" :value="options.page" />
+        <button ref="retryButton" type="submit" :aria-disabled="retrying"><span aria-hidden="true">↻</span> {{ retrying ? '找回中…' : '再试一次' }}</button>
+      </form>
+    </div>
+    <div :aria-busy="loading">
+      <div v-if="ready" :key="archive?.requestKey" class="timeline__chapter">
+        <div class="archive-sheet__header"><span>纸页索引</span><small>第 {{ archive?.page }} 页</small></div>
+        <section v-for="[year, items] in chapters" :key="year" class="timeline__year" :aria-label="`${year} 年的文章和短记`">
+          <header class="timeline__year-head"><h2>{{ year }}</h2><span class="timeline__year-pill">{{ items.length }} 则</span><span class="timeline__year-line" aria-hidden="true"></span></header>
+          <ol class="timeline__list">
+            <li v-for="(entry, index) in items" :key="entry.key" class="timeline__row" :class="`is-${entry.kind}`" :style="{ '--archive-card-delay': Math.min(index, 8) * 25 + 'ms' }">
+              <span class="timeline__spine" aria-hidden="true"></span>
+              <NuxtLink :to="entry.path" class="timeline__item">
+                <span class="timeline__dot" aria-hidden="true"><b>{{ entry.emoji }}</b></span>
+                <span class="timeline__body">
+                  <span class="timeline__title-line"><strong>{{ entry.title }}</strong><em class="timeline__kind">{{ entry.kind === 'glint' ? '短记' : '文章' }}</em></span>
+                  <span class="timeline__meta"><time :datetime="entry.date">{{ dateLabel(entry.date) }}</time><template v-if="entry.category"><span aria-hidden="true">·</span><span>{{ entry.category }}</span></template><template v-if="entry.minutes"><span aria-hidden="true">·</span><span>{{ entry.minutes }} 分钟</span></template></span>
+                  <span class="timeline__blurb">{{ entry.summary }}</span>
+                </span>
+                <span class="timeline__index" aria-hidden="true">{{ String(entry.position).padStart(2, '0') }}</span>
+              </NuxtLink>
+            </li>
+          </ol>
+        </section>
+        <div v-if="!chapters.length" class="timeline__empty"><span aria-hidden="true">✧ ︶ ✧</span><h2>当前筛选没有记录</h2><p>换一个年份或内容类型，继续查找文章和短记。</p><NuxtLink to="/archive">清除筛选 <span aria-hidden="true">↗</span></NuxtLink></div>
+      </div>
+    </div>
+    <section v-if="ready && archive?.total" class="archive-pager" aria-label="归档分页">
+      <div class="archive-pager__receipt"><span aria-hidden="true">▤</span><p><strong>{{ archive.totalPages > 1 ? '按页浏览记录。' : '当前筛选只有这一页。' }}</strong><small>第 {{ offset + 1 }}—{{ Math.min(offset + archive.pageSize, archive.total) }} 条 · 共 {{ archive.total }} 条</small></p><span class="archive-pager__number">{{ archive.page }}<small> / {{ archive.totalPages }}</small></span></div>
+      <nav v-if="archive.totalPages > 1" aria-label="档案分页">
+        <NuxtLink v-if="archive.page > 1" :to="location({ page: archive.page - 1 })" rel="prev" @click="followTurn($event, { page: archive.page - 1 }, true)"><span aria-hidden="true">←</span> 上一页</NuxtLink><span v-else class="archive-pager__edge">第 1 页</span>
+        <span class="archive-pager__thread" aria-hidden="true">· · ✦ · ·</span>
+        <NuxtLink v-if="archive.page < archive.totalPages" :to="location({ page: archive.page + 1 })" rel="next" @click="followTurn($event, { page: archive.page + 1 }, true)">下一页 <span aria-hidden="true">→</span></NuxtLink><span v-else class="archive-pager__edge">最后一页</span>
+      </nav>
+    </section>
+  </section>
 </template>
 
 <style scoped>
-.timeline { display: grid; gap: 1.25rem; }
-.timeline__intro { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .15rem 0 1rem; border-bottom: 1px dashed var(--bs-border-accent); }
-.timeline__eyebrow { color: var(--bs-ink-muted); font-size: .6rem; letter-spacing: .14em; }
-.timeline__intro h2 { margin: .35rem 0 .25rem; color: var(--bs-ink); font-size: clamp(1.2rem, 3vw, 1.6rem); font-weight: 500; }
-.timeline__intro p { margin: 0; color: var(--bs-ink-soft); font-size: .8rem; }
-.timeline__postmark { display: grid; place-content: center; flex: 0 0 5.4rem; width: 5.4rem; height: 5.4rem; border: 1px dashed var(--bs-accent-ink); outline: 1px solid var(--bs-border-accent); outline-offset: -5px; border-radius: 50%; color: var(--bs-accent-ink); background: var(--bs-tint-pink); text-align: center; transform: rotate(11deg); animation: archive-stamp 450ms var(--bs-ease-pop) both; }
-.timeline__postmark > span { font-size: .65rem; letter-spacing: .08em; }
-.timeline__postmark b { font-size: 1.55rem; line-height: 1.2; font-weight: 400; }
-.timeline__postmark small { font-size: .55rem; letter-spacing: .2em; }
-.timeline__filters { display: inline-flex; gap: .2rem; justify-self: start; max-width: 100%; padding: .2rem; border: 1px solid var(--bs-border); border-radius: 999px; background: var(--bs-surface-soft); }
-.timeline__filters a { display: inline-flex; gap: .3rem; align-items: center; justify-content: center; min-height: 44px; padding: .25rem .6rem; border: 1px solid transparent; border-radius: 999px; color: var(--bs-ink-soft); font-size: .78rem; text-decoration: none; transition: transform var(--bs-dur-quick) var(--bs-ease-pop), background var(--bs-dur-quick); }
-.timeline__filters a.is-active { border-color: var(--bs-border-accent); background: var(--bs-tint-yellow); color: var(--bs-ink); box-shadow: 1.5px 1.5px 0 var(--bs-ink-line); }
-.timeline__filters small { padding: .02rem .3rem; border-radius: 999px; background: var(--bs-tint-lilac); color: var(--bs-ink-soft); font-size: .65rem; }
-.timeline__years { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
-.timeline__years a { display: inline-flex; align-items: center; justify-content: center; gap: .45rem; min-height: 44px; padding: .3rem .65rem; border: 1px dashed var(--bs-border-accent); border-radius: .35rem; background: var(--bs-paper); color: var(--bs-ink-soft); font-size: .82rem; text-decoration: none; transition: transform var(--bs-dur-quick) var(--bs-ease-pop), background var(--bs-dur-quick); }
-.timeline__years a[aria-current] { border-style: solid; background: var(--bs-tint-lilac); color: var(--bs-ink); box-shadow: 2px 2px 0 var(--bs-ink-line); transform: rotate(-2deg); }
-.timeline__years small, .timeline__missing-year { color: var(--bs-ink-muted); font-size: .68rem; }
-.timeline__filters a:hover, .timeline__years a:hover { transform: translateY(-2px) rotate(-2deg); background: var(--bs-tint-yellow); }
-.timeline__reading-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .55rem; min-width: 0; margin: 0; padding: .7rem .8rem; border: 1px dashed var(--bs-border-accent); border-radius: .35rem 1rem .45rem .8rem; background: var(--bs-surface-soft); }
+.timeline { --archive-columns: 3; max-width: 54rem; margin: auto; padding: clamp(.65rem,2vw,2rem) 0 5rem; color: var(--bs-ink-body); }
+.timeline__intro { display: flex; align-items: center; justify-content: space-between; gap: .6rem; padding: .4rem .3rem 1.3rem 0; }
+.timeline__intro h1 { margin: 0; color: var(--bs-ink); font: 600 clamp(2rem,4vw,3.2rem)/1.35 var(--bs-font-hand); letter-spacing: .04em; }
+.timeline__postmark { width: clamp(6rem,22vw,10rem); flex: none; color: var(--bs-accent-ink); animation: archive-stamp .55s var(--bs-ease-pop) both; }
+.timeline__tools { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: .3rem 2rem; padding-block: .3rem; border-block: 1px solid var(--home-rule); }
+.timeline__filters, .timeline__years, .timeline__view-switch { display: flex; align-items: center; flex-wrap: wrap; gap: 0 clamp(.75rem,3vw,1.65rem); }
+.timeline__years { grid-column: 1; }
+.timeline__tools a, .timeline__view-switch label { display: inline-flex; position: relative; align-items: center; justify-content: center; box-sizing: border-box; gap: .35rem; min-width: 44px; min-height: 44px; padding-inline: .1rem; font-size: 1rem; text-decoration: none; cursor: pointer; color: var(--bs-ink-soft); }
+.timeline__tools a[aria-current], .timeline__view-switch input:checked + label { color: var(--bs-ink); font-weight: 600; }
+.timeline__filters a::after, .timeline__view-switch label::after { content: ''; position: absolute; bottom: .25rem; left: 0; right: 0; height: .3rem; clip-path: polygon(0 60%, 34% 8%, 100% 45%, 79% 88%, 36% 70%, 0 100%); background: var(--home-pen); transform: scaleX(0); transform-origin: left; transition: transform .25s ease; }
+.timeline__filters a[aria-current]::after, .timeline__view-switch input:checked + label::after { transform: scaleX(1); }
+.timeline__tools a:hover, .timeline__view-switch label:hover { color: var(--bs-link-strong); }
+.timeline__tools small, .timeline__missing-year { color: var(--bs-ink-muted); font-size: .79rem; font-variant-numeric: tabular-nums; font-weight: 400; }
+.timeline__years a { font-size: .92rem; }
+.timeline__years a[aria-current] { color: var(--bs-link-strong); text-decoration: underline; text-underline-offset: .38em; }
+.timeline__reading-tools { grid-area: 1 / 2 / 3; min-width: 0; margin: 0; padding: 0; border: none; }
 .timeline__sr, .timeline__view-switch input { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.timeline__reading-label { color: var(--bs-ink-body); font-size: .75rem; }
-.timeline__reading-tools > small { flex-basis: 100%; color: var(--bs-ink-muted); font-size: .66rem; line-height: 1.7; }
-.timeline__view-switch { display: inline-flex; gap: .2rem; padding: .18rem; border: 1px solid var(--bs-border); border-radius: .65rem; background: var(--bs-paper); }
-.timeline__view-switch > span { display: flex; min-width: 0; }
-.timeline__view-switch label { display: inline-flex; align-items: center; justify-content: center; gap: .3rem; min-height: 44px; padding: .25rem .65rem; border: 1px solid transparent; border-radius: .4rem; color: var(--bs-ink-soft); font-size: .72rem; cursor: pointer; transition: background var(--bs-dur-quick), color var(--bs-dur-quick); }
-.timeline__view-switch input:checked + label { border-color: var(--bs-border-accent); background: var(--bs-tint-yellow); color: var(--bs-ink); box-shadow: 1px 2px 0 var(--bs-ink-line); }
-.timeline__view-switch input:focus-visible + label { outline: 3px solid var(--bs-link); outline-offset: 3px; }
-.archive-sheet__header { display: none; }
-.timeline { --archive-columns: 3; }
-.timeline:has(#archive-view-index:checked) .timeline__chapter { padding: .9rem; border: 1px solid var(--bs-border-accent); border-radius: .3rem 1.2rem .5rem .8rem; background: repeating-linear-gradient(0deg, transparent 0 27px, var(--bs-tint-lilac) 27px 28px), var(--bs-paper-strong); box-shadow: 4px 5px 0 var(--bs-tint-lilac); animation: none; }
-.timeline:has(#archive-view-index:checked) .archive-sheet__header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .45rem; padding-bottom: .7rem; border-bottom: 1px dashed var(--bs-border-accent); color: var(--bs-accent-ink); font: .62rem/1.6 ui-monospace,monospace; letter-spacing: .1em; }
-.archive-sheet__header small { color: var(--bs-ink-muted); font-size: .68rem; letter-spacing: 0; }
-.archive-sheet__header i { font-size: 1.4rem; font-style: normal; transform: rotate(-12deg); }
-.timeline:has(#archive-view-index:checked) .timeline__year-head h2 { font-size: 1.1rem; }
-.timeline:has(#archive-view-index:checked) .timeline__list { grid-template-columns: repeat(var(--archive-columns), minmax(0,1fr)); align-items: stretch; gap: .85rem; }
-.timeline:has(#archive-view-index:checked) .timeline__row { min-width: 0; padding: 0; animation: archive-card-in .38s var(--bs-ease-soft) var(--archive-card-delay) both; }
-.timeline:has(#archive-view-index:checked) .timeline__spine { display: none; }
-.timeline:has(#archive-view-index:checked) .timeline__item { box-sizing: border-box; display: grid; grid-template-columns: 1fr auto; align-content: start; align-items: start; min-width: 0; height: 100%; gap: .8rem .4rem; padding: .85rem; border: 1px solid var(--bs-border-accent); border-radius: .25rem .8rem .4rem .5rem; background: var(--bs-paper); box-shadow: 2px 3px 0 var(--bs-ink-line); transform: rotate(-.6deg); }
-.timeline:has(#archive-view-index:checked) .timeline__row:nth-child(2n) .timeline__item { transform: rotate(.65deg); }
-.timeline:has(#archive-view-index:checked) .timeline__item::before { position: absolute; top: -.35rem; left: 38%; width: 2.6rem; height: .65rem; border: 1px solid var(--bs-border); background: var(--bs-tint-yellow); opacity: .8; transform: rotate(-4deg); content: ''; pointer-events: none; }
-.timeline:has(#archive-view-index:checked) .is-glint .timeline__item::before { background: var(--bs-tint-pink); }
-.timeline:has(#archive-view-index:checked) .timeline__item:hover { background: var(--bs-surface-strong); transform: translateY(-3px) rotate(0deg); }
-.timeline:has(#archive-view-index:checked) .timeline__dot { position: static; grid-column: 1; grid-row: 1; width: 2.1rem; height: 2.1rem; border: 1px dashed var(--bs-border-accent); border-radius: .6rem; box-shadow: none; }
-.timeline:has(#archive-view-index:checked) .timeline__dot b { font-size: 1.15rem; }
-.timeline:has(#archive-view-index:checked) .timeline__body { grid-column: 1 / -1; gap: .55rem; }
-.timeline:has(#archive-view-index:checked) .timeline__title-line { flex-direction: column-reverse; align-items: flex-start; gap: .5rem; }
-.timeline:has(#archive-view-index:checked) .timeline__body strong { font-size: .88rem; }
-.timeline:has(#archive-view-index:checked) .timeline__meta { gap: .25rem; font-size: .67rem; }
-.timeline:has(#archive-view-index:checked) .timeline__blurb { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; font-size: .74rem; white-space: normal; overflow-wrap: anywhere; }
-.timeline:has(#archive-view-index:checked) .timeline__index { display: block; grid-column: 2; grid-row: 1; padding-top: .4rem; font-size: .68rem; }
-.timeline a:focus-visible, .timeline button:focus-visible { outline: 3px solid var(--bs-link); outline-offset: 3px; }
-.timeline__summary { scroll-margin-top: 6rem; color: var(--bs-ink-muted); font-size: .8rem; }
+.timeline__reading-tools > small { display: block; text-align: right; margin-top: .55rem; font-size: .8rem; line-height: 1.65; }
+.timeline__view-switch { gap: 1.1rem; }
+.timeline__view-switch label { font-size: .93rem; }
+.timeline__view-switch label > span:first-child { font-size: 1.15rem; }
+.timeline__view-switch input:focus-visible + label, .timeline :is(a,button):focus-visible { outline: 2px solid var(--bs-link-strong); outline-offset: 3px; }
+.timeline__summary { margin: 1.25rem 0; scroll-margin-top: 6rem; color: var(--bs-ink-soft); font-size: .9rem; line-height: 1.7; }
 .timeline__summary:focus { outline: none; }
 .timeline__summary p { margin: 0; }
-.timeline__summary strong { color: var(--bs-ink-body); font-weight: 500; }
-.timeline__page-note { display: inline-block; margin-left: .7rem; padding-left: .7rem; border-left: 1px solid var(--bs-border-accent); white-space: nowrap; }
-.timeline__chapter { display: grid; gap: 1.65rem; transform-origin: 0 0; animation: archive-unfold 450ms var(--bs-ease-soft) both; }
-.timeline__year-head { display: flex; align-items: center; gap: .6rem; }
-.timeline__year h2 { margin: 0; color: var(--bs-ink); font-size: 1.65rem; letter-spacing: .02em; }
-.timeline__year-pill { padding: .12rem .55rem; border-radius: 999px; background: var(--bs-tint-pink); color: var(--bs-accent-ink); font-size: .7rem; }
-.timeline__year-line { flex: 1; height: 1px; background: linear-gradient(90deg, var(--bs-border-accent), transparent); }
-.timeline__list { display: grid; gap: .5rem; margin: .85rem 0 0; padding: 0; list-style: none; }
-.timeline__row { position: relative; padding-left: 2.4rem; }
-.timeline__spine { position: absolute; top: 0; bottom: -.5rem; left: 1rem; width: 2px; background: linear-gradient(180deg, var(--bs-pink), var(--bs-lilac)); opacity: .4; }
-.timeline__row:first-child .timeline__spine { top: 1rem; }
-.timeline__row:last-child .timeline__spine { bottom: auto; height: 1rem; }
-.timeline__item { position: relative; display: flex; gap: .8rem; align-items: center; padding: .7rem .9rem; border-left: 2px solid var(--bs-lilac); border-radius: .3rem .95rem .95rem .3rem; background: var(--bs-surface-soft); color: var(--bs-ink-body); text-decoration: none; transition: transform var(--bs-dur-base) var(--bs-ease-pop), background var(--bs-dur-base); }
-.timeline__row.is-glint .timeline__item { border: 1px dashed var(--bs-border-accent); border-left: 2px solid var(--bs-yellow); background: transparent; }
-.timeline__item:hover { background: var(--bs-surface-strong); transform: translateX(4px); }
-.timeline__dot { position: absolute; left: -1.55rem; display: grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 50%; background: var(--bs-tint-lilac); box-shadow: 0 0 0 4px var(--bs-paper), 0 4px 12px var(--bs-hairline); transition: transform var(--bs-dur-base) var(--bs-ease-pop); }
-.is-glint .timeline__dot { background: var(--bs-tint-yellow); }
-.timeline__dot b { font-size: .8rem; line-height: 1; }
-.timeline__item:hover .timeline__dot { transform: scale(1.15) rotate(-8deg); }
-.timeline__body { display: grid; flex: 1; gap: .2rem; min-width: 0; }
-.timeline__body strong { color: var(--bs-ink); font-weight: 600; line-height: 1.5; overflow-wrap: anywhere; }
-.timeline__title-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: .4rem; }
-.timeline__kind { padding: .02rem .38rem; border: 1px dashed var(--bs-border-accent); border-radius: 999px; color: var(--bs-accent-ink); font-size: .62rem; font-style: normal; white-space: nowrap; }
-.timeline__row.is-glint .timeline__kind { background: var(--bs-tint-yellow); }
-.timeline__meta { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; color: var(--bs-ink-muted); font-size: .76rem; }
-.timeline__blurb { overflow: hidden; color: var(--bs-ink-soft); font-size: .78rem; line-height: 1.65; text-overflow: ellipsis; white-space: nowrap; }
-.timeline__index { flex: 0 0 auto; color: var(--bs-ink-faint); font-size: .72rem; font-variant-numeric: tabular-nums; }
-.timeline__empty { padding: 1.5rem .4rem; text-align: center; color: var(--bs-ink-soft); }
-.timeline__empty > span { color: var(--bs-accent-ink); font-size: 1.7rem; }
-.timeline__empty h2 { margin: .6rem 0 .4rem; color: var(--bs-ink-body); font-size: 1.1rem; font-weight: 500; }
-.timeline__empty p { font-size: .85rem; }
-.timeline__empty a, .archive-error button { display: inline-flex; gap: .4rem; align-items: center; justify-content: center; min-height: 44px; padding: .4rem .8rem; border: 1px solid var(--bs-border-accent); border-radius: .45rem; background: var(--bs-paper); color: var(--bs-ink-body); font: inherit; font-size: .82rem; text-decoration: none; cursor: pointer; }
-.archive-error { padding: 1.2rem; border: 1px dashed var(--bs-border-accent); border-radius: .7rem; background: var(--bs-tint-yellow); }
-.archive-error p { margin: .3rem 0 .8rem; }
-.timeline__cloud { display: inline-block; margin-right: .4rem; color: var(--bs-accent-ink); font-size: 1.2rem; }
-.archive-pager { position: relative; margin-bottom: .3rem; border: 1px solid var(--bs-border-accent); border-radius: .35rem .35rem .8rem .8rem; background: var(--bs-paper-strong); box-shadow: 0 4px 0 -1px var(--bs-paper), 0 5px 0 -1px var(--bs-border-accent); }
-.archive-pager__receipt { display: flex; align-items: center; gap: .7rem; padding: .9rem; }
-.archive-pager__receipt > span:first-child { color: var(--bs-accent-ink); font-size: 1.6rem; transform: rotate(-8deg); }
-.archive-pager__receipt p { display: grid; gap: .15rem; margin: 0; min-width: 0; line-height: 1.6; }
-.archive-pager__receipt strong { color: var(--bs-ink-body); font-size: .8rem; font-weight: 500; }
-.archive-pager__receipt small { color: var(--bs-ink-muted); font-size: .7rem; }
-.archive-pager__number { flex: 0 0 auto; margin-left: auto; padding-left: .65rem; border-left: 1px dashed var(--bs-border-accent); color: var(--bs-ink); font-size: 1.5rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.archive-pager nav { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: .5rem; padding: .5rem; border-top: 1px dashed var(--bs-border-accent); }
-.archive-pager a { display: flex; gap: .35rem; align-items: center; justify-content: center; min-height: 44px; padding: .3rem; border: 1px solid var(--bs-hairline); border-radius: .35rem; background: var(--bs-paper); color: var(--bs-ink-body); font-size: .8rem; text-decoration: none; transition: transform var(--bs-dur-quick) var(--bs-ease-pop), background var(--bs-dur-quick); }
-.archive-pager a:hover { transform: translateY(-2px) rotate(-1deg); background: var(--bs-tint-yellow); }
-.archive-pager a[rel=next]:hover { transform: translateY(-2px) rotate(1deg); }
-.archive-pager__edge, .archive-pager__thread { color: var(--bs-ink-muted); font-size: .7rem; text-align: center; }
-.timeline__footnote { display: flex; gap: .5rem; align-items: center; justify-content: center; margin: 0; color: var(--bs-ink-muted); font-size: .7rem; text-align: center; }
-.timeline__footnote span { color: var(--bs-accent-ink); }
+.timeline__summary strong { color: var(--bs-ink); font-weight: 500; }
+.timeline__page-note { display: inline-block; margin-left: .7rem; padding-left: .7rem; border-left: 1px solid var(--home-rule); white-space: nowrap; }
+.timeline__chapter { display: grid; gap: 2.4rem; transform-origin: 0 0; animation: archive-unfold 450ms var(--bs-ease-soft) both; }
+.timeline__year { min-width: 0; }
+.timeline__year-head { display: flex; align-items: baseline; gap: .8rem; }
+.timeline__year h2 { margin: 0; color: var(--bs-ink); font: 600 clamp(1.65rem,3vw,2.15rem)/1.4 var(--bs-font-hand); }
+.timeline__year-pill { color: var(--bs-accent-ink); font-size: .84rem; }
+.timeline__year-line { flex: 1; height: 1px; background: var(--home-rule); }
+.timeline__list { display: grid; margin: .55rem 0 0; padding: 0; list-style: none; }
+.timeline__row { position: relative; min-width: 0; padding-left: 2.4rem; }
+.timeline__spine { position: absolute; inset: 0 auto 0 .9rem; width: 1px; background: var(--home-rule); }
+.timeline__row:first-child .timeline__spine { top: 2.2rem; }
+.timeline__row:last-child .timeline__spine { bottom: auto; height: 2.2rem; }
+.timeline__item { position: relative; display: flex; gap: .8rem; align-items: baseline; padding: 1.05rem .1rem 1.2rem .6rem; color: var(--bs-ink-body); text-decoration: none; }
+.timeline__row + .timeline__row .timeline__item { border-top: 1px solid var(--bs-border); }
+.timeline__dot { position: absolute; left: -2.35rem; top: 1.25rem; display: grid; place-items: center; width: 1.7rem; height: 1.7rem; background: var(--bs-page-bottom); transition: transform .28s var(--bs-ease-pop); }
+.timeline__dot b { font-size: 1.07rem; line-height: 1; }
+.timeline__item:hover .timeline__dot { transform: scale(1.14) rotate(-9deg); }
+.timeline__body { display: grid; grid-template-columns: minmax(6.8rem,auto) minmax(0,1fr); flex: 1; gap: .34rem 1rem; min-width: 0; }
+.timeline__title-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem .85rem; grid-column: 2; }
+.timeline__body strong { color: var(--bs-ink); font-size: 1.25rem; font-weight: 600; line-height: 1.55; overflow-wrap: anywhere; }
+.timeline__item:is(:hover,:focus-visible) strong { color: var(--bs-link-strong); text-decoration: underline; text-decoration-color: var(--home-pen); text-underline-offset: .27em; }
+.timeline__kind { color: var(--bs-accent-ink); font-size: .8rem; font-style: normal; white-space: nowrap; }
+.is-article .timeline__kind { color: var(--bs-link); }
+.timeline__meta { grid-row: 1 / 3; grid-column: 1; display: flex; flex-direction: column; align-items: flex-start; gap: .2rem; padding-top: .25rem; color: var(--bs-ink-muted); font-size: .84rem; line-height: 1.6; overflow-wrap: anywhere; }
+.timeline__meta time { color: var(--bs-ink-body); font-size: .94rem; font-variant-numeric: tabular-nums; }
+.timeline__meta [aria-hidden] { display: none; }
+.timeline__blurb { grid-column: 2; color: var(--bs-ink-soft); font-size: .97rem; line-height: 1.8; overflow-wrap: anywhere; text-wrap: pretty; }
+.timeline__index { flex: 0 0 auto; color: var(--bs-ink-muted); font-size: .8rem; font-variant-numeric: tabular-nums; }
+.archive-sheet__header { display: none; }
+.timeline:has(#archive-view-index:checked) .timeline__chapter { animation: none; gap: 1.45rem; }
+.timeline:has(#archive-view-index:checked) .archive-sheet__header { display: flex; justify-content: space-between; align-items: baseline; color: var(--bs-accent-ink); }
+.timeline:has(#archive-view-index:checked) .timeline__list { grid-template-columns: repeat(var(--archive-columns),minmax(0,1fr)); gap: 1.4rem 1.1rem; margin-top: 1.35rem; }
+.timeline:has(#archive-view-index:checked) .timeline__row { padding: 0; animation: archive-card-in .4s var(--bs-ease-soft) var(--archive-card-delay) both; }
+.timeline:has(#archive-view-index:checked) .timeline__spine { display: none; }
+.timeline:has(#archive-view-index:checked) .timeline__item { box-sizing: border-box; display: grid; grid-template-columns: 1fr auto; align-content: start; min-width: 0; height: 100%; gap: .6rem; padding: 1rem; border: 1px solid var(--bs-border); background: var(--bs-paper); box-shadow: 0 .45rem 1rem -.5rem #0c2b4126; transition: transform .32s ease; }
+.timeline:has(#archive-view-index:checked) .timeline__item::before { content: ''; position: absolute; width: 3.8rem; height: .95rem; top: -.45rem; left: calc(50% - 1.9rem); background: var(--home-highlight); transform: rotate(-5deg); pointer-events: none; }
+.timeline:has(#archive-view-index:checked) .is-glint .timeline__item::before { background: var(--home-wash); transform: rotate(4deg); }
+.timeline:has(#archive-view-index:checked) .timeline__item:hover { transform: translateY(-3px); }
+.timeline:has(#archive-view-index:checked) .timeline__dot { position: static; grid-column: 1; grid-row: 1; background: transparent; }
+.timeline:has(#archive-view-index:checked) .timeline__index { grid-column: 2; grid-row: 1; }
+.timeline:has(#archive-view-index:checked) .timeline__body { grid-column: 1 / -1; display: flex; flex-direction: column; gap: .55rem; }
+.timeline:has(#archive-view-index:checked) .timeline__body strong { font-size: 1.03rem; }
+.timeline:has(#archive-view-index:checked) .timeline__meta { flex-direction: row; flex-wrap: wrap; gap: .2rem .5rem; font-size: .76rem; }
+.timeline:has(#archive-view-index:checked) .timeline__blurb { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; font-size: .9rem; }
+.timeline__empty, .archive-error { padding: 1.6rem 0; color: var(--bs-ink-soft); text-align: center; }
+.timeline__empty h2 { margin: .6rem 0; color: var(--bs-ink-body); font-size: 1.12rem; }
+.timeline__empty a, .archive-error button, .archive-pager a { display: inline-flex; align-items: center; justify-content: center; gap: .35rem; min-height: 44px; padding-inline: .3rem; border: 0; background: transparent; color: var(--bs-link); font: inherit; text-decoration: underline; text-underline-offset: .32em; cursor: pointer; }
+.archive-pager { margin-top: 2rem; border-top: 1px solid var(--home-rule); font-size: .9rem; color: var(--bs-ink-muted); }
+.archive-pager__receipt { display: flex; align-items: center; gap: .7rem; padding-block: 1.2rem; }
+.archive-pager__receipt p { display: grid; gap: .2rem; margin: 0; min-width: 0; line-height: 1.6; }
+.archive-pager__receipt strong { font-weight: 400; }
+.archive-pager__number { margin-left: auto; color: var(--bs-ink); font-size: 1.45rem; white-space: nowrap; }
+.archive-pager nav { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
 @keyframes archive-unfold { from { opacity: .25; transform: translateY(7px) rotateX(2deg); } to { opacity: 1; transform: none; } }
-@keyframes archive-stamp { from { opacity: .25; transform: scale(1.12) rotate(17deg); } to { opacity: 1; transform: rotate(11deg); } }
-@keyframes archive-card-in { from { transform: translateY(6px) rotate(.5deg); } to { transform: none; } }
+@keyframes archive-stamp { from { opacity: .25; transform: scale(1.15) rotate(12deg); } to { opacity: 1; transform: rotate(4deg); } }
+@keyframes archive-card-in { from { opacity: .15; transform: translateY(9px) rotate(.5deg); } to { opacity: 1; transform: none; } }
 @media (max-width: 640px) {
-  .timeline__intro { gap: .65rem; }
-  .timeline__postmark { flex-basis: 4.4rem; width: 4.4rem; height: 4.4rem; }
-  .timeline__postmark > span { font-size: .56rem; }
-  .timeline__postmark small { font-size: .5rem; }
-  .timeline__row { padding-left: 2rem; }
-  .timeline__item { padding: .65rem .7rem; }
-  .timeline__index { display: none; }
-  .timeline__blurb { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; overflow-wrap: anywhere; }
-  .timeline__intro p { max-width: 15rem; }
-  .timeline__filters a { gap: .2rem; padding-inline: .4rem; font-size: .73rem; }
-  .timeline__reading-tools { align-items: flex-start; flex-direction: column; }
-  .timeline__reading-tools > small { flex-basis: auto; align-self: stretch; min-width: 0; }
-  .timeline__view-switch { width: 100%; }
-  .timeline__view-switch > span { flex: 1; }
-  .timeline__view-switch label { width: 100%; }
   .timeline { --archive-columns: 2; }
-  .archive-pager__receipt { gap: .5rem; padding: .75rem; }
+  .timeline__intro { padding-block: 0 .8rem; }
+  .timeline__tools { grid-template-columns: minmax(0,1fr); gap: 0; }
+  .timeline__filters, .timeline__years { column-gap: 1.1rem; }
+  .timeline__reading-tools { grid-area: auto; }
+  .timeline__reading-tools > small { text-align: left; margin: 0 0 .45rem; }
+  .timeline__summary { margin: 1rem 0; font-size: .85rem; }
+  .timeline__row { padding-left: 1.55rem; }
+  .timeline__item { padding: .9rem 0 .9rem .55rem; }
+  .timeline__body { display: flex; flex-direction: column; gap: .35rem; }
+  .timeline__body strong { font-size: 1.1rem; }
+  .timeline__meta { flex-direction: row; flex-wrap: wrap; gap: .2rem .5rem; padding-top: 0; }
+  .timeline__meta time { font-size: .85rem; }
+  .timeline__index { display: none; }
+  .timeline__spine { left: .7rem; }
+  .timeline__dot { left: -1.7rem; top: .9rem; }
+  .timeline:has(#archive-view-index:checked) .timeline__list { column-gap: .65rem; }
+  .timeline:has(#archive-view-index:checked) .timeline__item { padding: .8rem .65rem; }
+  .timeline:has(#archive-view-index:checked) .timeline__index { display: block; }
 }
-@media (max-width: 360px) { .timeline__filters a > span { display: none; } .timeline__eyebrow { font-size: .53rem; letter-spacing: .07em; } .archive-pager__thread { display: none; } .archive-pager nav { grid-template-columns: 1fr 1fr; } .timeline { --archive-columns: 1; } }
+@media (max-width: 360px) { .timeline { --archive-columns: 1; } .timeline__tools a { font-size: .88rem; } .archive-pager__thread { display: none; } }
 @media (prefers-reduced-motion: reduce) {
   .timeline__chapter, .timeline__postmark, .timeline .timeline__row { animation: none !important; }
-  .timeline a, .timeline label, .timeline__dot { transition: none !important; }
+  .timeline a, .timeline label, .timeline__dot, .timeline__filters a::after, .timeline__view-switch label::after { transition: none !important; }
   .timeline a:hover, .timeline a:hover .timeline__dot { transform: none !important; }
 }
-html.bs-reduced-motion .timeline__chapter, html.bs-reduced-motion .timeline__postmark, html.bs-reduced-motion .timeline .timeline__row { animation: none !important; }
-html.bs-reduced-motion .timeline a, html.bs-reduced-motion .timeline label, html.bs-reduced-motion .timeline__dot { transition: none !important; }
-html.bs-reduced-motion .timeline a:hover, html.bs-reduced-motion .timeline a:hover .timeline__dot { transform: none !important; }
-html.bs-motion-paused .timeline .timeline__row { animation: none !important; }
+html:is(.bs-reduced-motion,.bs-motion-paused) .timeline :is(.timeline__chapter,.timeline__postmark,.timeline__row) { animation: none !important; }
+html:is(.bs-reduced-motion,.bs-motion-paused) .timeline :is(a,label,.timeline__dot), html:is(.bs-reduced-motion,.bs-motion-paused) .timeline :is(a,label)::after { transition: none !important; }
+html:is(.bs-reduced-motion,.bs-motion-paused) .timeline a:hover, html:is(.bs-reduced-motion,.bs-motion-paused) .timeline a:hover .timeline__dot { transform: none !important; }
 </style>

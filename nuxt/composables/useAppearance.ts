@@ -1,3 +1,5 @@
+import { prefersReducedMotion } from '../utils/motion';
+
 /**
  * Theme + appearance preferences.
  *
@@ -8,6 +10,8 @@
 export type ThemeMode = 'light' | 'dark' | 'system';
 export type MotionPreference = 'full' | 'reduced';
 export type AmbientMotionPreference = 'on' | 'paused';
+
+export const THEME_COLORS = { light: '#fcfaf2', dark: '#10202a' } as const;
 
 const THEME_KEY = 'blackstar-theme';
 const MOTION_KEY = 'blackstar-motion';
@@ -41,15 +45,20 @@ const systemPrefersDark = () =>
 const resolveTheme = (mode: ThemeMode): 'light' | 'dark' =>
   mode === 'system' ? (systemPrefersDark() ? 'dark' : 'light') : mode;
 
+// Mirror the boot script before the layout mounts, including a saved theme
+// that differs from the OS. Keep following OS changes in system mode.
+const darkMode = ref(isBrowser() && document.documentElement.classList.contains('bs-dark'));
+
 const applyTheme = (mode: ThemeMode) => {
   if (!isBrowser()) return;
   const resolved = resolveTheme(mode);
   const root = document.documentElement;
-  root.classList.toggle('bs-dark', resolved === 'dark');
+  darkMode.value = resolved === 'dark';
+  root.classList.toggle('bs-dark', darkMode.value);
   root.dataset.themeMode = mode;
   // Keep the browser chrome (address bar) in sync with the page.
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', resolved === 'dark' ? '#191327' : '#ffb6c8');
+  if (meta) meta.setAttribute('content', THEME_COLORS[resolved]);
 };
 
 /** Shared module-level state so every Settings panel instance agrees. */
@@ -59,26 +68,27 @@ const ambientMotion = ref<AmbientMotionPreference>('on');
 const danmakuEnabled = ref(true);
 
 let initialised = false;
+let themeTimer: number | undefined;
 
 export const useAppearance = () => {
   const setTheme = (mode: ThemeMode) => {
+    const wasDark = darkMode.value;
     themeMode.value = mode;
     writeStored(THEME_KEY, mode);
     applyTheme(mode);
-    // 切换星夜时短暂绽放星光；仅在真正的切换触发，首屏由 boot 脚本处理，不放动画。
-    if (isBrowser()) {
-      const root = document.documentElement;
+    if (!isBrowser() || wasDark === darkMode.value) return;
+    const root = document.documentElement;
+    window.clearTimeout(themeTimer);
+    if (prefersReducedMotion() || ambientMotion.value === 'paused') {
       root.classList.remove('theme-switching');
-      void root.offsetWidth; // 强制回流，让动画类可以重新触发
-      root.classList.add('theme-switching');
-      window.setTimeout(() => root.classList.remove('theme-switching'), 760);
+      return;
     }
+    root.classList.add('theme-switching');
+    themeTimer = window.setTimeout(() => root.classList.remove('theme-switching'), 760);
   };
 
-  const cycleTheme = () => {
-    const order: ThemeMode[] = ['light', 'dark', 'system'];
-    setTheme(order[(order.indexOf(themeMode.value) + 1) % order.length]!);
-  };
+  // The shortcut always changes what is on screen. Settings can restore OS sync.
+  const toggleTheme = () => setTheme(darkMode.value ? 'light' : 'dark');
 
   const setMotion = (value: MotionPreference) => {
     motionPreference.value = value;
@@ -120,11 +130,12 @@ export const useAppearance = () => {
 
   return {
     themeMode,
+    darkMode,
     motionPreference,
     ambientMotion,
     danmakuEnabled,
     setTheme,
-    cycleTheme,
+    toggleTheme,
     setMotion,
     setAmbientMotion,
     setDanmaku,

@@ -301,27 +301,77 @@ body:not(.bs-home) {
   font-family: var(--bs-font-hand-rich);
 }
 
-/*
- * The full-height home hero has its own photograph and veil. A fixed,
- * viewport-sized gradient on <body> would otherwise be composited behind a
- * 100svh image layer on every scroll frame; a flat colour on that page lets
- * the browser skip that paint. The hero's own fade hides the seam.
- */
-body.bs-home {
-  background-color: var(--bs-page-bottom);
-  /* A document-scrolled halftone replaces the fixed gradient: it is painted
-     once instead of being recomposited under the hero on every scroll frame. */
-  background-image: radial-gradient(circle, var(--bs-home-dot) .7px, transparent 1px);
-  background-size: 12px 12px;
-  background-attachment: scroll;
+/* Nuxt's long-form pages and the coast share paper, ink and link colors.
+   Keep these tokens separate from the original Vite application's palette. */
+body.bs-blog {
+  --bs-page-bottom: #fcfaf2;
+  --bs-surface: #fffdf7d9;
+  --bs-paper-strong: #fffdf6ed;
+  --bs-surface-soft: #fffef594;
+  --bs-surface-strong: #fffffff0;
+  --bs-surface-solid: #fffef9;
+  --bs-hairline: #255b7126;
+  --bs-border: #28566820;
+  --bs-border-accent: #28728c52;
+  --bs-accent-ink: #95512c;
+  --bs-accent-strong: #a24821;
+  --bs-tint-pink: #e9a06923;
+  --bs-tint-lilac: #3c91ab15;
+  --bs-shadow: 0 12px 48px #172d3810;
+  --bs-shadow-soft: 0 8px 28px #172d380e;
+  --bs-shadow-hover: 0 16px 46px #172d3821;
+  --bs-selection: #f7cd72a6;
+  background: var(--bs-page-bottom);
+  --bs-ink: #172e38;
+  --bs-ink-body: #344c56;
+  --bs-ink-soft: #465f69;
+  --bs-ink-muted: #576d75;
+  --bs-link: #126782;
+  --bs-link-strong: #06556d;
+  --bs-paper: #fffdf6;
+  --home-serif: 'Songti SC', 'STSong', SimSun, serif;
+  --home-pen: #d67544;
+  --home-highlight: #ffdd87ab;
+  --home-wash: #addfdc52;
+  --home-blush: #ffc99745;
+  --home-rule: color-mix(in srgb, var(--bs-ink) 18%, transparent);
 }
+html.bs-dark body.bs-blog {
+  --bs-page-bottom: #10202a;
+  --bs-paper-strong: #152732ed;
+  --bs-surface: #1b303bd9;
+  --bs-surface-soft: #213d4a94;
+  --bs-surface-strong: #203642f0;
+  --bs-surface-solid: #1e3643;
+  --bs-hairline: #a1c9d82e;
+  --bs-border: #a1c9d829;
+  --bs-border-accent: #91d3e26b;
+  --bs-accent-ink: #ffbc89;
+  --bs-accent-strong: #ffca9f;
+  --bs-tint-pink: #e9a06928;
+  --bs-tint-lilac: #65cad222;
+  --bs-shadow: 0 12px 48px #0003;
+  --bs-shadow-soft: 0 8px 28px #0002;
+  --bs-shadow-hover: 0 16px 46px #0004;
+  --bs-selection: #337890;
+  --bs-ink: #f1f1e7;
+  --bs-ink-body: #c9d8dc;
+  --bs-ink-soft: #b8ccd0;
+  --bs-ink-muted: #a2b9c2;
+  --bs-link: #8cd8ec;
+  --bs-link-strong: #a9edff;
+  --bs-paper: #152732;
+  --home-pen: #ffb884;
+  --home-highlight: #d688385c;
+  --home-wash: #2b768b40;
+  --home-blush: #99475c30;
+}
+body.bs-blog { color: var(--bs-ink); }
+body.bs-home .reading-progress { height: 3px; }
+body.bs-home .reading-progress__fill { background: #3399b2; box-shadow: none; }
+body.bs-home .reading-progress__star { display: none; }
 
-/* Fixed blurred orbs and a fixed masked screentone both force extra
-   compositing while the full-bleed cover photo scrolls. The photo already
-   carries the whole first screen, so skip them on the home route. */
-body.bs-home::before,
-body.bs-home::after,
-body.bs-home .site-shell.site-shell--home::before { display: none; }
+body.bs-blog::before, body.bs-blog::after { display: none; }
 
 body::before,
 body::after {
@@ -485,14 +535,14 @@ html.bs-motion-paused body::after,
 html.bs-motion-paused .ambient-constellation *,
 html.bs-motion-paused .home-hero__bg-frame,
 html.bs-motion-paused .home-hero__light-leak,
-html.bs-motion-paused .sky-portal__route-ink,
 html.bs-motion-paused .home-hero__scroll span,
 html.bs-motion-paused .drawer__spark,
 html.bs-motion-paused .reading-progress__star,
 html.bs-motion-paused .article-comments__spark,
 html.bs-motion-paused .constellation__dust,
 html.bs-motion-paused .constellation__core,
-html.bs-motion-paused .star-jar__stars i,
+html.bs-motion-paused .star-jar__stars path,
+html.bs-motion-paused .mochi-companion__eyes,
 html.bs-motion-paused .glint-detail__orbit,
 html.bs-motion-paused .glint-detail__spark,
 html.bs-motion-paused .desk__lamp-glow,
@@ -522,7 +572,6 @@ html.bs-motion-paused .mochi-companion__pip {
    --------------------------------------------------------------------------- */
 :root {
   --bs-halftone: radial-gradient(circle, rgba(57, 45, 79, 0.16) 1px, transparent 1.4px);
-  --bs-home-dot: rgba(57, 45, 79, 0.09);
   --bs-halftone-size: 7px 7px;
   --bs-ink-line: #392d4f;
   --bs-sticker-shadow: 3px 3px 0 var(--bs-ink-line);
@@ -530,7 +579,6 @@ html.bs-motion-paused .mochi-companion__pip {
 
 :root.bs-dark {
   --bs-halftone: radial-gradient(circle, rgba(244, 238, 251, 0.14) 1px, transparent 1.4px);
-  --bs-home-dot: rgba(244, 238, 251, 0.08);
   --bs-ink-line: #f4eefb;
   --bs-sticker-shadow: 3px 3px 0 rgba(0, 0, 0, 0.55);
 }
@@ -575,7 +623,7 @@ html.bs-motion-paused .mochi-companion__pip {
 
 /* Dark mode needs slightly stronger hairlines on translucent cards, or the
    borders vanish against the page gradient. */
-:root.bs-dark .reading__body,
-:root.bs-dark .migration-page__slot {
+:root.bs-dark body:not(.bs-blog) .reading__body,
+:root.bs-dark body:not(.bs-blog) .migration-page__slot {
   background: var(--bs-surface);
 }
