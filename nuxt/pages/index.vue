@@ -8,14 +8,10 @@ usePageSeo({
   description: siteConfig.description,
 });
 
-// The theme boot script in the head resolves the saved choice before the body.
-// A CSS media hint alone would fetch both illustrations for an OS override.
-if (import.meta.server) {
-  useHead({ script: [{
-    key: 'coast-preload', tagPosition: 'bodyOpen',
-    innerHTML: `(function(){var l=document.createElement('link');l.rel='preload';l.as='image';l.fetchPriority='high';l.href=document.documentElement.classList.contains('bs-dark')?'/dark_mode.webp':'/home_bg.webp';document.head.appendChild(l)})();`,
-  }] });
-}
+// Both themes open on the original middle illustration.
+useHead({
+  link: [{ rel: 'preload', as: 'image', href: '/bg1.webp', fetchpriority: 'high', type: 'image/webp' }],
+});
 // 首页的 100svh 大图会盖住 body 的固定渐变，切到纯色底能省掉一层全屏合成。
 useHead({ bodyAttrs: { class: 'bs-home' } });
 
@@ -73,7 +69,7 @@ onMounted(() => { hydrateReadingTrail(); filtersReady.value = true; });
 
 <template>
   <div ref="homeEl" class="home-page">
-    <HomeHero :latest-article="latest[0]" :glints="glints?.slice(0, 5) || []" />
+    <HomeHero :latest-article="latest[0]" />
 
     <div id="home-body" class="home" tabindex="-1">
       <ClientOnly>

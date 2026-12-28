@@ -50,12 +50,6 @@ export const createCoastScene = (ctx: CanvasRenderingContext2D) => {
   const wind = Array.from({ length: 98 }, () => ({
     x: Math.random(), y: Math.random(), depth: Math.random(), phase: random(0, tau),
   }));
-  const sea = Array.from({ length: 124 }, () => ({
-    x: Math.random(), y: Math.random(), phase: random(0, tau), speed: random(1.6, 4.2),
-  }));
-  const gulls = Array.from({ length: 7 }, (_, i) => ({
-    x: [0, 27, 54, 84, 113, 140, 196][i]!, y: random(-23, 23), size: random(6, 13), phase: random(0, tau),
-  }));
   const spray: { x: number; y: number; vx: number; vy: number; life: number; age: number; size: number; kind: Drift }[] = [];
   const ripples: { x: number; y: number; age: number }[] = [];
   let width = 0;
@@ -70,14 +64,9 @@ export const createCoastScene = (ctx: CanvasRenderingContext2D) => {
   let wispX = -500;
   let wispY = -500;
   let flight: { x: number; y: number; start: number; size: number } | undefined;
-  let frameHeight = 0;
-  let horizon = 0;
   const setSize = (w: number, h: number) => {
     if (width === w && height === h) return;
     width = w; height = h;
-    // Project the illustrated 16:9 shoreline into the background-size: cover crop.
-    frameHeight = Math.max(height, (width + 2 * Math.min(72, Math.max(32, width * .05))) * 9 / 16) * 1.02;
-    horizon = height * .54 + frameHeight * .24;
     tap.reset();
   };
   const setScene = (value: number) => {
@@ -123,55 +112,11 @@ export const createCoastScene = (ctx: CanvasRenderingContext2D) => {
   };
   const splash = (x: number, y: number) => {
     burst(x, y, 16);
-    if (drift() !== 'star') return;
-    const sea = y >= horizon - frameHeight * .025 && y <= horizon + frameHeight * .095;
-    if (sea || y < height * .68) tap.start(x, y, width, height, sea);
+    if (drift() === 'star') tap.start(x, y, width, height);
   };
   const launch = (x: number, y: number, size: number) => {
     flight = { x, y, size, start: t };
     burst(x, y, 24);
-  };
-  const drawWater = (light: number, sunset: boolean) => {
-    if (horizon >= height) return;
-    const glow = sunset ? '#ffdb98' : '#d9ffff';
-    for (const line of sea) {
-      const y = horizon + (.009 + line.y * .067) * frameHeight;
-      const x = width * line.x + 8 * Math.sin(t * .54 + line.phase);
-      const d = Math.abs(line.x - (sunset ? .76 : .16));
-      const pulse = Math.max(0, Math.sin(t * line.speed + line.phase));
-      if (!pulse || Math.abs(x - (width * .5 - frameHeight * .03)) < frameHeight * .052) continue;
-      const size = (1 + 10 * line.y) * (1 + 1.3 * pulse);
-      ctx.globalAlpha = light * pulse * (.2 + .68 * Math.exp(-d * 6));
-      ctx.fillStyle = glow;
-      ctx.fillRect(x, y, size, .6 + 1.1 * line.y);
-      if (pulse > .91 && line.y > .45) spark(x + size * .37, y, (pulse - .91) * 50, glow);
-    }
-  };
-  const drawFlock = (light: number) => {
-    const scale = Math.min(1.3, width / 1180 + .27);
-    const center = wrap(.66 * width + 260 * scale - t * (width / 34 + 7), width + 340 * scale) - 260 * scale;
-    for (const gull of gulls) {
-      const x = center + gull.x * scale;
-      const y = height * (width < 640 ? .19 : .245) + (gull.y + Math.sin(t * .54 + gull.phase) * 8 + Math.sin(t * .24) * 32) * scale;
-      const beat = Math.sin(t * 5.6 + gull.phase) * Math.max(0, Math.cos(t * 1.2 + gull.phase));
-      const tip = -5 + 11 * beat;
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(.09 + .2 * Math.sin(t * .75 + gull.phase));
-      ctx.scale(gull.size * scale / 11, gull.size * scale / 11);
-      ctx.globalAlpha = light * .94;
-      ctx.fillStyle = '#fffbe9';
-      ctx.strokeStyle = '#163e5a5c';
-      ctx.lineWidth = .6;
-      ctx.beginPath();
-      ctx.moveTo(-14, tip);
-      ctx.quadraticCurveTo(-6, tip * .52 - 3, 0, 0);
-      ctx.quadraticCurveTo(4, tip * .85 - 4, 13, tip - 3);
-      ctx.quadraticCurveTo(5, tip * .6, 1, 3);
-      ctx.lineTo(-1, 3);
-      ctx.quadraticCurveTo(-7, tip * .45, -14, tip);
-      ctx.fill(); ctx.stroke(); ctx.restore();
-    }
   };
   const drawLeaf = (x: number, y: number, scale: number, angle: number) => {
     ctx.save();
@@ -327,12 +272,9 @@ export const createCoastScene = (ctx: CanvasRenderingContext2D) => {
     ctx.clearRect(0, 0, width, height);
     weather += (shift - weather) * (1 - Math.exp(-dt * 9));
     const light = 1 - Math.abs(weather);
-    // Start a pair when dusk reaches the coast, including a return from a side scene.
+    // Let the two shooting stars enter when the centre picture returns in dark mode.
     duskTime = sunset && light > .5 ? duskTime + dt : 0;
-    if (light > .01) {
-      drawWater(light, sunset); drawFlock(light);
-      if (sunset) drawMeteor(light);
-    }
+    if (sunset && light > .01) drawMeteor(light);
     drawWind(dt, sunset);
     drawFlight(); drawSpray(dt); tap.draw(dt);
     ctx.globalAlpha = 1;
