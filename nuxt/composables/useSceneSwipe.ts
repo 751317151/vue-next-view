@@ -11,7 +11,7 @@ export function useSceneSwipe(
   let requested = 1;
   let sequence = 0;
   let start: { x: number; y: number; id: number } | undefined;
-  let preview: { target: number; amount: number; decoded: boolean } | undefined;
+  let preview: { target: number; amount: number; decoded: boolean; loading: Promise<boolean> } | undefined;
   const restingShift = () => settled - 1;
   const adjacent = (dx: number) => (requested - Math.sign(dx) + 3) % 3;
   const restore = () => paint(restingShift(), false);
@@ -42,9 +42,9 @@ export function useSceneSwipe(
     }
     const target = adjacent(dx);
     if (preview?.target !== target) {
-      const frame = { target, amount: 0, decoded: false };
+      const frame = { target, amount: 0, decoded: false, loading: load(target) };
       preview = frame;
-      void load(target).then((ok) => {
+      void frame.loading.then((ok) => {
         if (preview !== frame) return;
         frame.decoded = ok;
         drawPreview();
@@ -64,7 +64,8 @@ export function useSceneSwipe(
     start = preview = undefined;
     const request = ++sequence;
     requested = target;
-    const decoded = frame?.target === target && frame.decoded || await load(target);
+    // A fast failure must not start a second request on the same gesture.
+    const decoded = await (frame?.target === target ? frame.loading : load(target));
     if (request !== sequence) return;
     if (decoded) settled = target;
     requested = settled;

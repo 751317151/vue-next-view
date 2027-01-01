@@ -1,26 +1,29 @@
 import { devices, expect, test } from '@playwright/test';
-import type { PublicGlint } from '../../nuxt/types/public';
+import { swipeHero } from './hero-swipe';
 
-test('the hero rotates recent notes without moving focus and opens the chosen permalink', async ({ page, request }) => {
-  const notes = (await (await request.get('/api/glints')).json() as PublicGlint[]).slice(0, 5);
-  expect(notes.length).toBeGreaterThan(1);
+test('the first quote is local, then a refresh preserves keyboard focus even offline', async ({ page }) => {
+  let requests = 0;
+  await page.route('https://v1.hitokoto.cn/**', route => {
+    if (++requests === 1) return route.fulfill({ json: { hitokoto: '海上有一封信。', from: '测试来信' } });
+    return route.abort();
+  });
   await page.goto('/');
-  const refresh = page.getByRole('button', { name: '换一则短记' });
-  const note = page.locator('.home-hero__note');
+  const refresh = page.getByRole('button', { name: '换一句一言' });
+  const quote = page.locator('.home-hero__hitokoto-text');
   await expect(refresh).toBeEnabled();
-  await refresh.focus();
-  for (const item of notes) {
-    await expect(note).toHaveAttribute('href', item.path!);
-    await expect(note).toContainText(item.summary || item.text);
-    await expect(note).toContainText(item.title);
-    await page.keyboard.press('Space');
-    await expect(refresh).toBeFocused();
-  }
-  await expect(note).toHaveAttribute('href', notes[0]!.path!);
-  await refresh.click();
-  await note.click();
-  await expect(page).toHaveURL((url) => decodeURIComponent(url.pathname) === '/glints/' + notes[1]!.slug);
-  await expect(page.locator('.glint-detail h1')).toHaveText(notes[1]!.title);
+  await expect(quote).toContainText('星星发亮');
+  await expect(quote).toContainText('小王子');
+  expect(requests).toBe(0);
+  await refresh.press('Space');
+  await expect(quote).toContainText('海上有一封信。');
+  await expect(quote).toContainText('测试来信');
+  await expect(quote).toHaveAttribute('aria-busy', 'false');
+  await expect(refresh).toBeFocused();
+  await refresh.press('Enter');
+  await expect(quote).toContainText('慢慢来，比较快。');
+  await expect(quote).toHaveAttribute('aria-busy', 'false');
+  await expect(refresh).toBeFocused();
+  expect(requests).toBe(2);
 });
 
 test('the reading cue hands keyboard focus to the article section', async ({ page }) => {
@@ -43,7 +46,8 @@ test('the cover links and skip to reading work without JavaScript', async ({ bro
     await expect(portal.getByRole('link', { name: /最近文章/ })).toHaveAttribute('href', '/archive');
     await expect(portal.getByRole('link', { name: /短记/ })).toHaveAttribute('href', '/glints');
     await expect(portal.getByRole('link', { name: /书桌/ })).toHaveAttribute('href', '/desk');
-    await expect(page.locator('.home-hero__scene').last()).toBeHidden();
+    await expect(page.locator('.home-hero__hitokoto-text')).toContainText('小王子');
+    await expect(page.locator('.home-hero__hitokoto-refresh')).toBeHidden();
     const cue = page.getByRole('link', { name: '向下滚动，开始阅读' });
     await expect(cue).toHaveAttribute('href', '#home-body');
     await cue.click();
@@ -60,15 +64,13 @@ test('touch visitors can choose a scene and download side artwork only on demand
     if (/^\/(?:bg[123]\.webp|home_bg\.webp)$/.test(path)) paths.add(path);
   });
   await page.goto('/');
-  const snow = page.getByRole('button', { name: '风景：飞雪' });
-  await expect(snow).toBeEnabled();
-  expect([...paths]).toEqual(['/home_bg.webp']);
-  await snow.click();
-  await expect(snow).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: '换一句一言' })).toBeEnabled();
+  expect([...paths]).toEqual(['/bg1.webp']);
+  await swipeHero(page, -140);
   await expect(page.locator('.home-hero__bg-layer--3')).toHaveCSS('opacity', '1');
   await expect(page.locator('.home-hero__bg-layer--3 .home-hero__bg-frame')).toHaveCSS('background-image', /bg3\.webp/);
   expect(paths.has('/bg2.webp')).toBe(false);
-  await page.getByRole('button', { name: '风景：海边站台' }).click();
+  await swipeHero(page, 140);
   await expect(page.locator('.home-hero__bg-layer--3')).toHaveCSS('opacity', '0');
   // The previous scene stays painted while fading, instead of disappearing
   // as soon as a touch visitor chooses the next scene.
@@ -84,7 +86,7 @@ test('narrow and short scenes preserve all content and large control targets', a
       return {
         letter: box('.latest-letter'), quote: box('.home-hero__hitokoto'),
         portal: box('.sky-portal'), cue: box('.home-hero__scroll'),
-        scenes: [...document.querySelectorAll('.home-hero__scene')].map((node) => node.getBoundingClientRect().toJSON()),
+        controls: [...document.querySelectorAll('.home-hero__hitokoto-refresh, .sky-portal a')].map((node) => node.getBoundingClientRect().toJSON()),
         width: document.documentElement.clientWidth, scrollWidth: document.documentElement.scrollWidth,
       };
     });
@@ -93,7 +95,8 @@ test('narrow and short scenes preserve all content and large control targets', a
     expect(dimensions.portal.bottom).toBeLessThan(dimensions.cue.top);
     expect(dimensions.cue.bottom).toBeLessThanOrEqual(viewport.height);
     expect(dimensions.scrollWidth).toBeLessThanOrEqual(dimensions.width);
-    for (const button of dimensions.scenes) {
+    expect(dimensions.controls).toHaveLength(4);
+    for (const button of dimensions.controls) {
       expect(button.height).toBeGreaterThanOrEqual(44);
       expect(button.width).toBeGreaterThanOrEqual(44);
     }
@@ -103,20 +106,16 @@ test('narrow and short scenes preserve all content and large control targets', a
 test.describe('desktop cover scenes', () => {
   test.use({ userAgent: devices['Desktop Chrome'].userAgent, isMobile: false, hasTouch: false, deviceScaleFactor: 1, viewport: { width: 1440, height: 900 } });
 
-  test('keyboard scene choice stays locked until pointer exploration is explicitly resumed', async ({ page }) => {
+  test('a partial mouse reveal stops at the pointer and centres on departure', async ({ page }) => {
     await page.goto('/');
-    const away = page.getByRole('button', { name: '风景：远行' });
-    await expect(away).toBeEnabled();
-    await away.focus();
-    await page.keyboard.press('Enter');
+    const bg = page.locator('.home-hero__bg');
+    await expect(page.locator('.home-hero')).toHaveClass(/is-running/);
     await page.mouse.move(720, 180);
-    await page.mouse.move(1320, 180);
-    await expect(away).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('.home-hero__bg-layer--1')).toHaveCSS('opacity', '1');
-    await page.getByRole('button', { name: '恢复鼠标漫游' }).click();
-    await page.mouse.move(720, 180);
-    await page.mouse.move(1320, 180);
-    await expect(page.locator('.home-hero__bg-layer--3')).toHaveCSS('opacity', '1');
+    await page.mouse.move(510, 180);
+    await expect(bg).toHaveCSS('--hero-shift', '-0.5');
+    await expect(page.locator('.home-hero__bg-layer--1')).toHaveCSS('opacity', '0.5');
+    await page.mouse.move(510, 920);
+    await expect(bg).toHaveCSS('--hero-shift', '0');
   });
 
   test('the camera rests offscreen and follows the live ambient preference', async ({ page }) => {
@@ -138,19 +137,17 @@ test.describe('desktop cover scenes', () => {
   });
 
   for (const preference of ['system', 'saved'] as const) {
-    test(`${preference} gentle motion keeps manual scenes and static navigation usable`, async ({ page }) => {
+    test(`${preference} gentle motion disables pointer effects and keeps navigation usable`, async ({ page }) => {
       if (preference === 'system') await page.emulateMedia({ reducedMotion: 'reduce' });
       else await page.addInitScript(() => localStorage.setItem('blackstar-motion', 'reduced'));
       await page.goto('/');
-      const snow = page.getByRole('button', { name: '风景：飞雪' });
-      await expect(snow).toBeEnabled();
-      await snow.click();
-      await expect(page.locator('.home-hero__bg-layer--3')).toHaveCSS('opacity', '1');
+      await expect(page.getByRole('button', { name: '换一句一言' })).toBeEnabled();
+      await page.mouse.move(720, 180);
+      await page.mouse.move(1320, 180);
+      await expect(page.locator('.home-hero__bg')).toHaveCSS('--hero-shift', '0');
       await expect(page.locator('.home-hero__bg-layer--3')).toHaveCSS('transform', 'none');
       await expect(page.locator('.home-hero__bg-layer--2 .home-hero__bg-frame')).toHaveCSS('animation-name', 'none');
       const link = page.getByRole('navigation', { name: '首页快捷入口' }).getByRole('link', { name: /最近文章/ });
-      // A scene was clicked with the mouse. Switch back to real keyboard
-      // modality before checking the browser's :focus-visible treatment.
       await page.keyboard.press('Tab');
       await link.focus();
       await expect(link).toBeFocused();

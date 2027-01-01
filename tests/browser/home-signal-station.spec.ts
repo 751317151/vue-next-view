@@ -41,6 +41,27 @@ test('the dial steps through the four topics and cycles back without submitting'
   }
 });
 
+test('dragging the knob follows its four marks without a second step on release', async ({ page }) => {
+  await openStation(page);
+  const dial = station(page).getByRole('button', { name: '切换到下一组文章' });
+  const box = (await dial.boundingBox())!;
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  for (const [dx, dy, index] of [[-16, -16, 1], [16, -16, 2], [16, 16, 3], [0, 45, 3], [-16, 16, 0], [16, -16, 2]] as const) {
+    await page.mouse.move(x + dx, y + dy);
+    await expect(slider(page)).toHaveValue(String(index));
+    await expect(station(page).getByRole('radio', { name: moods[index]!.label })).toBeChecked();
+  }
+  await page.mouse.up();
+  await expect(slider(page)).toHaveValue('2');
+  await dial.tap();
+  await expect(slider(page)).toHaveValue('3');
+  await dial.press('Space');
+  await expect(slider(page)).toHaveValue('0');
+});
+
 test('native radio and range keyboard choices stay in sync without moving the submit target', async ({ page }) => {
   await openStation(page);
   const button = station(page).getByRole('button', { name: '打开这组文章' });

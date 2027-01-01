@@ -23,12 +23,16 @@ const [{ data: articles }, { data: categories }, { data: glints }] = await Promi
 
 const latest = computed(() => (articles.value || []).slice(0, 6));
 const notes = computed(() => glints.value?.slice(0, 3) || []);
-const selectedCategory = ref('');
+// Keep the list height stable when history restores the scroll position
+// after a reader opens a letter further down the page.
+const selectedCategory = useState('home-story-category', () => '');
+const delivery = useState('home-post-delivery', () => 0);
 const filtersReady = ref(false);
 const homeEl = ref<HTMLElement | null>(null);
 const storyStage = ref<HTMLElement | null>(null);
 const storyGrid = ref<HTMLElement | null>(null);
 const { changingStories, transitionStories } = useHomeChoreography(homeEl, storyStage, storyGrid);
+useHomeScroll(homeEl);
 const selectCategory = (name: string) => {
   if (name !== selectedCategory.value) void transitionStories(() => { selectedCategory.value = name; });
 };
@@ -46,7 +50,7 @@ const visibleLatest = computed(() => selectedCategory.value
   : latest.value);
 watch(latestCategories, (next) => {
   if (!next.some((category) => category.name === selectedCategory.value)) selectedCategory.value = '';
-});
+}, { immediate: true });
 /**
  * 「接着读」只在客户端出现：localStorage 里没有记录时整块不渲染，
  * SSR 和首次水合都不会多出一块占位，首页不会跳。
@@ -64,7 +68,25 @@ const nextRead = computed(() => {
   };
 });
 
-onMounted(() => { hydrateReadingTrail(); filtersReady.value = true; });
+// Restore the exact letter for each history entry, including after a reload.
+const restorePost = () => {
+  const saved = window.history.state?.postOffice;
+  if (!saved) return;
+  const index = notes.value.findIndex(note => note.slug === saved.slug);
+  const n = saved.delivery;
+  // A new publication may have changed the order or displaced this note.
+  delivery.value = index >= 0 && Number.isSafeInteger(n) && n > 0 && (n - 1) % notes.value.length === index
+    ? n : index + 1;
+  selectedCategory.value = latestCategories.value.some(category => category.name === saved.category) ? saved.category : '';
+};
+if (import.meta.client) {
+  if (useNuxtApp().isHydrating) onMounted(restorePost);
+  else restorePost();
+}
+onMounted(() => {
+  hydrateReadingTrail();
+  filtersReady.value = true;
+});
 </script>
 
 <template>
@@ -83,6 +105,17 @@ onMounted(() => { hydrateReadingTrail(); filtersReady.value = true; });
 
       <div class="home__chapters">
         <section class="home__latest" aria-labelledby="latest-articles-title">
+          <div class="home__flight" data-home-scene aria-hidden="true">
+            <svg viewBox="0 0 1060 118" fill="none" stroke-linecap="round" stroke-linejoin="round">
+              <path id="article-flight" d="M1042 23C850 150 720-17 525 65C398 119 407 10 469 29C547 54 404 123 231 65Q110 24 22 92" pathLength="1" />
+              <use href="#article-flight" stroke="currentColor" stroke-dasharray=".005 .012" stroke-width="2" opacity=".29" />
+              <use class="home__ink" href="#article-flight" stroke="var(--home-pen)" stroke-dasharray="1" stroke-width="2.4" />
+              <g class="home__airmail" stroke="#243e56" stroke-width="2.5">
+                <path d="M-34-18 40 0-30 20-15 0Z" fill="#fffbea" />
+                <path d="M-15 0H40L-16 10-26 23Z" fill="#8ecbda" />
+              </g>
+            </svg>
+          </div>
           <div class="home__section-head">
             <h2 id="latest-articles-title" data-home-reveal>
               <svg aria-hidden="true" viewBox="0 0 84 70" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round">
@@ -127,6 +160,8 @@ onMounted(() => { hydrateReadingTrail(); filtersReady.value = true; });
           </div>
         </section>
 
+        <HomePostOffice v-if="notes.length" v-model="delivery" :notes="notes" :category="selectedCategory" />
+
         <section v-if="notes.length" class="home__glints" aria-labelledby="home-glints-title" data-home-reveal>
           <div class="home__section-head">
             <h2 id="home-glints-title">
@@ -158,7 +193,7 @@ onMounted(() => { hydrateReadingTrail(); filtersReady.value = true; });
 .home {
   width: min(100%, 67rem);
   margin-inline: auto;
-  padding: clamp(2.3rem, 5.6vw, 5rem) 0 2rem;
+  padding: 0 0 2rem;
   scroll-margin-top: 3.5rem;
 }
 .home:focus { outline: none; }
@@ -200,26 +235,35 @@ onMounted(() => { hydrateReadingTrail(); filtersReady.value = true; });
 .home__grid { display: grid; grid-template-columns: minmax(0,1fr); row-gap: clamp(2.5rem, 5.5vw, 4rem); padding: 1.85rem 0 .5rem; }
 .home__empty { margin-block: 2rem; color: var(--bs-ink-soft); }
 .home__continue, .home__paths { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem 1.2rem; }
-.home__continue { margin-bottom: 2.25rem; padding: .6rem 1.2rem; background: var(--bs-paper); border-left: .28rem solid var(--home-pen); color: var(--bs-link); text-decoration: none; font-size: .95rem; overflow-wrap: anywhere; }
+.home__continue { margin-top: 2.25rem; padding: .6rem 1.2rem; background: var(--bs-paper); border-left: .28rem solid var(--home-pen); color: var(--bs-link); text-decoration: none; font-size: .95rem; overflow-wrap: anywhere; }
 .home__continue strong { color: var(--bs-ink); font-size: 1rem; }
 .home__continue-heading { color: var(--bs-ink-soft); }
 .home__percent { margin-left: auto; white-space: nowrap; }
 .home__paths { margin-top: 1rem; gap: 0 1rem; }
-.home__paths a { color: var(--bs-ink-body); font-size: .94rem; overflow-wrap: anywhere; }
+.home__paths a { min-height: 46px; color: var(--bs-ink-body); font-size: .94rem; overflow-wrap: anywhere; }
 .home__paths a:first-child { flex-basis: 100%; color: var(--bs-link); }
 .home__paths a:not(:first-child) span { color: var(--bs-ink-muted); font-size: .78rem; white-space: nowrap; }
 .home__glints { position: relative; isolation: isolate; }
+#home-glints-title { scroll-margin-top: 6rem; }
 .home__glints::before {
   content: ''; position: absolute; z-index: -1; inset: -4rem calc(50% - 50vw) -5rem; pointer-events: none;
   mask-image: linear-gradient(transparent, #000 19% 84%, transparent);
   background: radial-gradient(ellipse 65% 62% at 78% 46%, var(--home-blush), transparent), radial-gradient(ellipse 65% 61% at 14% 54%, var(--home-wash), transparent);
 }
 .home__glints > .home__section-head { margin-bottom: clamp(1.25rem, 3.5vw, 3rem); }
+.home__flight { --arrival: 1; grid-column: 1 / -1; min-width: 0; pointer-events: none; }
+.home__flight svg { display: block; width: 100%; overflow: visible; }
+.home__ink { stroke-dashoffset: calc(1 - var(--arrival)); }
+.home__airmail { offset-path: url(#article-flight); offset-distance: calc(var(--arrival) * 100%); offset-anchor: 0 0; }
+@media (max-width: 600px) {
+  .home__flight { margin-block: .9rem .4rem; }
+  .home__airmail { transform: scale(1.5); }
+}
 @media (min-width: 980px) {
   .home__latest { display: grid; grid-template-columns: auto 1fr auto; align-items: center; }
   .home__latest > .home__section-head { display: contents; }
-  .home__latest > .home__section-head a { grid-column: 3; grid-row: 1; }
-  .home__story-toolbar { margin: 0 2.4rem; grid-column: 2; grid-row: 1; }
+  .home__latest > .home__section-head a { grid-column: 3; grid-row: 2; }
+  .home__story-toolbar { margin: 0 2.4rem; grid-column: 2; grid-row: 2; }
   .home__story-stage { grid-column: 1 / -1; min-width: 0; margin-top: 1.75rem; }
   .home__grid { grid-template-columns: minmax(0, 1.08fr) minmax(0,.92fr); column-gap: clamp(3rem, 7vw, 7rem); align-items: start; }
 }

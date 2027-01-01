@@ -44,6 +44,41 @@ const tune = (event: Event) => {
 const nextChannel = () => {
   selected.value = channels[(currentIndex.value + 1) % channels.length]!.value;
 };
+// Use the same four detents as the pointer painted on the knob. The lower
+// dead zone keeps the nearest endpoint instead of flipping from 4 to 1.
+let drag: { id: number; x: number; y: number; moved: boolean; centerX: number; centerY: number } | undefined;
+let dragged = false;
+function grab(event: PointerEvent) {
+  if (!event.isPrimary || event.button !== 0) return;
+  dragged = false;
+  const knob = event.currentTarget as HTMLElement;
+  const box = knob.getBoundingClientRect();
+  drag = {
+    id: event.pointerId, x: event.clientX, y: event.clientY, moved: false,
+    centerX: box.left + box.width / 2, centerY: box.top + box.height / 2,
+  };
+  knob.setPointerCapture(event.pointerId);
+}
+function turn(event: PointerEvent) {
+  if (!drag || drag.id !== event.pointerId) return;
+  if (!drag.moved && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 5) return;
+  drag.moved = true;
+  const x = event.clientX - drag.centerX;
+  const y = event.clientY - drag.centerY;
+  if (Math.hypot(x, y) < 7) return;
+  const angle = Math.atan2(x, -y) * 180 / Math.PI;
+  if (Math.abs(angle) > 163) return;
+  selected.value = channels[Math.round((Math.max(-135, Math.min(135, angle)) + 135) / 90)]!.value;
+}
+function release(event: PointerEvent) {
+  if (drag?.id !== event.pointerId) return;
+  dragged = drag.moved;
+  drag = undefined;
+}
+function dialClick(event: MouseEvent) {
+  if (!dragged || event.detail === 0) nextChannel();
+  dragged = false;
+}
 const openSky = (event: SubmitEvent) => {
   // Read the native selection too, including a choice made before hydration.
   const mood = new FormData(event.currentTarget as HTMLFormElement).get('mood');
@@ -80,15 +115,23 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section id="home-signal-station" ref="root" class="signal-station" aria-labelledby="home-signal-title">
+  <section id="home-signal-station" ref="root" class="signal-station" aria-labelledby="home-signal-title" data-home-scene>
+    <div class="broadcast" aria-hidden="true">
+      <svg :key="selected" viewBox="0 0 1200 480" preserveAspectRatio="none" fill="none">
+        <path v-for="i in 9" :key="i" :d="waves[currentIndex]" :transform="'translate(0 ' + (305 + i * 12) + ') scale(2.5 .82)'" :style="{ '--line': i }" vector-effect="non-scaling-stroke" />
+      </svg>
+    </div>
     <header class="signal-station__intro">
       <h2 id="home-signal-title">海风电台</h2>
-      <p>转一下旋钮，挑几篇文章来读。</p>
+      <p>拖动或轻点旋钮，挑几篇文章来读。</p>
       <NuxtLink to="/explore">查看所有文章 <span aria-hidden="true">→</span></NuxtLink>
       <slot />
     </header>
 
     <form action="/explore" method="get" class="signal-station__device" @submit.prevent="openSky">
+      <div class="aerial" aria-hidden="true">
+        <div :key="selected"><i></i><i></i><i></i></div>
+      </div>
       <div class="signal-station__speaker" aria-hidden="true">
         <svg viewBox="0 0 84 40" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="3">
           <path d="M8 26q8-8 17 0t17 0 17 0 17 0M17 33q8-7 17 0t17 0 17 0M29 20a13 13 0 0 1 26 0M42 3V1M25 10l-3-3m37 3 3-3" />
@@ -107,7 +150,8 @@ onBeforeUnmount(() => {
       </div>
 
       <div class="signal-station__dial">
-        <button type="button" class="signal-station__knob" aria-label="切换到下一组文章" title="切换到下一组文章" :disabled="!ready" @click="nextChannel">
+        <button type="button" class="signal-station__knob" aria-label="切换到下一组文章" title="拖动调频，或点按切到下一组" :disabled="!ready"
+          @pointerdown="grab" @pointermove="turn" @lostpointercapture="release" @pointerup="release" @pointercancel="release" @click="dialClick">
           <i aria-hidden="true"></i>
         </button>
       </div>
@@ -132,6 +176,7 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .signal-station {
+  position: relative; isolation: isolate; --arrival: 1;
   --signal: #ace7ff;
   --dial-angle: -135deg;
   --casing: #73b3b5;
@@ -148,7 +193,7 @@ onBeforeUnmount(() => {
 .signal-station__intro h2 { display: inline-block; position: relative; margin: 0; font: 600 clamp(1.8rem, 3.2vw, 2.5rem)/1.4 var(--bs-font-hand); letter-spacing: .08em; }
 .signal-station__intro h2::after { content: ''; display: block; position: absolute; width: 102%; height: .22em; bottom: -.12em; border-top: .08em solid var(--home-pen); border-radius: 55%; rotate: -3deg; }
 .signal-station__intro p { margin: 1rem 0 .25rem; font-size: 1.14rem; color: var(--bs-ink-body); }
-.signal-station__intro > a { display: inline-flex; align-items: center; gap: .4rem; min-height: 44px; color: var(--bs-link); font-size: 1rem; text-decoration: none; }
+.signal-station__intro > a { display: inline-flex; align-items: center; gap: .4rem; min-height: 46px; color: var(--bs-link); font-size: 1rem; text-decoration: none; }
 .signal-station__intro > a:is(:hover,:focus-visible) { text-decoration: underline; text-underline-offset: .3em; }
 .signal-station__device {
   position: relative; isolation: isolate; display: grid; grid-template-columns: 18% minmax(0, 1fr) 17%;
@@ -162,11 +207,28 @@ onBeforeUnmount(() => {
   border: .85rem solid #274959; border-bottom: 0; border-radius: 1.3rem 1.3rem 0 0;
   box-shadow: inset 0 .19rem #173444, 0 -.2rem #396576;
 }
-.signal-station__device::after {
-  content: ''; position: absolute; bottom: 100%; left: 13%; width: 5px; height: clamp(5rem, 9vw, 8rem);
-  transform: rotate(42deg); transform-origin: bottom center; border: 2px solid var(--edge);
+.broadcast {
+  position: absolute; z-index: -1; pointer-events: none; width: 100vw; left: calc(50% - 50vw); top: -7rem; bottom: -7rem; overflow: hidden;
+  background: radial-gradient(ellipse 64% 80% at 75% 53%, color-mix(in srgb,var(--signal) 42%, transparent),transparent),var(--home-wash);
+  mask-image: linear-gradient(transparent,#000 23% 77%,transparent);
+}
+.broadcast svg { width: 100%; height: 100%; stroke: var(--bs-link); opacity: .13; }
+.aerial {
+  pointer-events: none; position: absolute; bottom: 100%; left: 13%; width: 5px; height: clamp(5rem, 9vw, 8rem);
+  transform: rotate(calc(78deg - var(--arrival) * 36deg)); transform-origin: bottom center; border: 2px solid var(--edge);
   border-radius: 5px; background: linear-gradient(#ffb95f 0 7%, var(--edge) 7% 10%, #e1ece7 10% 62%, var(--edge) 62% 65%, #a8c2c4 65% 93%, var(--edge) 93%);
 }
+.aerial i { position: absolute; left: 50%; top: 0; width: 5rem; height: 5rem; border: 2px solid var(--bs-link); border-radius: 50%; translate: -50% -50%; opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.bs-reduced-motion,.bs-motion-paused) .signal-station[data-in-frame] {
+    .aerial i { animation: transmit 1.25s ease-out both; }
+    .aerial i:nth-child(2) { animation-delay: .17s; }
+    .aerial i:nth-child(3) { animation-delay: .34s; }
+    .broadcast path { animation: propagate .68s ease-out calc(var(--line) * 60ms) backwards; }
+  }
+}
+@keyframes transmit { from { opacity: .85; transform: scale(.07); } to { opacity: 0; transform: scale(1.85); } }
+@keyframes propagate { from { opacity: 0; translate: 0 -35px; } }
 .signal-station__speaker { display: grid; align-self: stretch; place-items: center; position: relative; border-radius: 1rem; overflow: hidden; background: repeating-linear-gradient(90deg, #1e4555 0 5%, #377681 5% 7%, #8fcac6 7% 13%, #41828a 13% 16%); box-shadow: inset 0 3px 3px #1c40506e, 0 2px 1px #c6ebd68c; }
 .signal-station__speaker svg { width: 65%; padding: 12% 6%; border-radius: 50%; background: #ffdf91; color: #bc5328; border: 2px solid var(--edge); box-shadow: 0 3px #1f4455; rotate: -10deg; }
 .signal-station__screen {
@@ -193,11 +255,13 @@ h3 { margin: 0; font-size: 1rem; line-height: 1.45; font-weight: 500; text-wrap:
   mask-image: radial-gradient(closest-side, transparent 84%, #000 85%);
 }
 .signal-station__knob {
+  touch-action: none; user-select: none;
   position: absolute; inset: 11%; border-radius: 50%; padding: 0; border: 2px solid var(--edge);
   background: linear-gradient(140deg, #fffbe0, #fff4cd 55%, #e9b879); cursor: pointer;
   box-shadow: inset 0 0 0 3px #ffffff8a, 0 3px #b0845c, 0 5px var(--edge), 0 8px 9px #19344855;
 }
 .signal-station__knob:disabled { cursor: default; }
+.signal-station__knob:active i { transition-duration: .12s; }
 .signal-station__knob:active { box-shadow: inset 0 2px 3px #1934484d, 0 2px var(--edge); }
 .signal-station__knob i { position: absolute; inset: 8%; transform: rotate(var(--dial-angle)); transition: transform .5s cubic-bezier(.22,1,.36,1); }
 .signal-station__knob i::before { content: ''; display: block; width: 5px; height: 34%; margin-inline: auto; border-radius: 3px; background: #b24b2e; }
@@ -214,13 +278,13 @@ h3 { margin: 0; font-size: 1rem; line-height: 1.45; font-weight: 500; text-wrap:
 .signal-station__preset:has(input:checked), .signal-station__actions button:active { background: #ffce79; box-shadow: inset 0 3px 0 #d7924f, 0 1px var(--edge); translate: 0 4px; font-weight: 700; }
 .signal-station__actions { display: flex; gap: 1.4rem; align-items: center; }
 .signal-station__actions input {
-  appearance: none; min-width: 0; flex: 1; height: 44px; margin: 0; cursor: ew-resize;
+  appearance: none; min-width: 0; flex: 1; height: 46px; margin: 0; cursor: ew-resize;
   background: linear-gradient(var(--edge), #2c5667) center / 100% 6px no-repeat,
     repeating-linear-gradient(90deg, var(--edge) 0 1px, transparent 1px 5%) center 7px / 100% .35rem no-repeat;
 }
 .signal-station__actions input::-webkit-slider-thumb { appearance: none; width: 1.2rem; height: 1.85rem; border-radius: .3rem; border: 2px solid var(--edge); background: #ffebac; box-shadow: inset 0 -5px #dfa169, 0 2px var(--edge); }
 .signal-station__actions input::-moz-range-thumb { width: 1.2rem; height: 1.85rem; border-radius: .3rem; border: 2px solid var(--edge); background: #ffebac; box-shadow: inset 0 -5px #dfa169, 0 2px var(--edge); }
-.signal-station__actions button { display: inline-flex; align-items: center; gap: .6rem; min-height: 44px; margin-left: auto; padding: 0 1rem; font-weight: 600; background: #ffb57e; box-shadow: inset 0 3px #ffcf97, 0 3px #c06f44, 0 5px var(--edge); cursor: pointer; }
+.signal-station__actions button { display: inline-flex; align-items: center; gap: .6rem; min-height: 46px; margin-left: auto; padding: 0 1rem; font-weight: 600; background: #ffb57e; box-shadow: inset 0 3px #ffcf97, 0 3px #c06f44, 0 5px var(--edge); cursor: pointer; }
 .signal-station__actions button span { transition: transform .24s ease-out; }
 .signal-station__actions button:is(:hover,:focus-visible) span { transform: translateX(4px); }
 .signal-station__intro > a:focus-visible { outline: 2px solid var(--bs-link-strong); outline-offset: 3px; }

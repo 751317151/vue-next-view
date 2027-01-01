@@ -43,8 +43,10 @@ watch([() => route.hash, () => props.glints], openLinkedNote, { flush: 'post' })
           <div class="home-note__body" v-html="glint.html"></div>
         </details>
       </div>
-      <div v-if="glint.video" class="home-note__film">
-        <GlintVideo :video="glint.video" />
+      <div v-if="glint.video" class="home-note__reel" data-home-scene>
+        <div class="home-note__film">
+          <GlintVideo :video="glint.video" />
+        </div>
       </div>
     </article>
   </div>
@@ -54,11 +56,20 @@ watch([() => route.hash, () => props.glints], openLinkedNote, { flush: 'post' })
 .home-notes { display: grid; grid-template-columns: minmax(0,1fr); align-items: start; gap: clamp(2rem, 4.5vw, 3.6rem); }
 .home-note { position: relative; min-width: 0; scroll-margin-top: 5rem; overflow-wrap: anywhere; }
 .home-note--film { display: grid; grid-column: 1 / -1; grid-template-columns: minmax(0,1fr); align-items: center; gap: 1.45rem; }
+/* Measure the still frame. The projected film moves inside its footprint. */
+.home-note__reel { --arrival: 1; --passage: .5; min-width: 0; }
 .home-note__film { position: relative; padding: 1.1rem .4rem; background: #222f39; box-shadow: 0 9px 22px -8px #38262260; border-radius: .2rem; }
 .home-note__film::before, .home-note__film::after {
   content: ''; position: absolute; left: .5rem; right: .5rem; height: .38rem;
   background: repeating-linear-gradient(to right, #f0e5bd 0 .7rem, transparent .7rem 1.2rem);
+  background-position-x: calc(var(--passage) * 14.4rem);
 }
+.home-note__film:not(:focus-within):has(.glint-video__play) {
+  transform: scale(calc(.87 + var(--arrival) * .13)) perspective(48rem) rotateY(calc((1 - var(--arrival)) * -15deg)) rotate(calc((1 - var(--arrival)) * 4deg));
+}
+.home-note__film:has(.glint-video__play)::after { background-position-x: calc(var(--passage) * -14.4rem); }
+.home-note__film:has(.glint-video__play) :deep(video) { filter: sepia(calc(1 - var(--arrival))); }
+.home-note__film:focus-within :deep(video) { filter: none; }
 .home-note__film::before { top: .36rem; }
 .home-note__film::after { bottom: .36rem; }
 .home-note__film .glint-video { margin: 0; }

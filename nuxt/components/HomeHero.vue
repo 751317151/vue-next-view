@@ -5,6 +5,8 @@
     :class="{ 'is-running': running }"
     aria-labelledby="home-title"
     @pointerenter="onPointerEnter"
+    @pointerdown.passive="beginTap"
+    @pointerup.passive="endTap"
     @pointermove.passive="onPointerMove"
     @pointerleave="onPointerExit"
     @pointercancel="onPointerExit"
@@ -12,7 +14,6 @@
     @touchmove.passive="moveSwipe"
     @touchend.passive="endSwipe"
     @touchcancel="cancelSwipe"
-    @click="splash"
   >
     <div
       ref="backgroundEl"
@@ -110,6 +111,20 @@ const { startSwipe, moveSwipe, endSwipe, cancelSwipe, resetSwipe, restingShift }
 const canTrack = (event: PointerEvent) =>
   event.pointerType !== 'touch' && pointerMedia?.matches && running.value;
 
+// A browser can suppress the first synthetic click after a swipe. Track a
+// short, stationary pointer gesture for the canvas, leaving links alone.
+let tap: { id: number; x: number; y: number; time: number } | undefined;
+const beginTap = (event: PointerEvent) => {
+  tap = event.isPrimary && event.button === 0 && !(event.target as Element).closest('a,button,nav')
+    ? { id: event.pointerId, x: event.clientX, y: event.clientY, time: event.timeStamp }
+    : undefined;
+};
+const endTap = (event: PointerEvent) => {
+  const start = tap;
+  tap = undefined;
+  if (start?.id === event.pointerId && event.timeStamp - start.time < 600 &&
+    Math.hypot(event.clientX - start.x, event.clientY - start.y) < 10) splash(event);
+};
 const onPointerEnter = (event: PointerEvent) => {
   if (canTrack(event)) pointerEntryX = event.clientX;
 };
@@ -136,6 +151,7 @@ const onPointerLeave = () => {
   applyShift(restingShift(), false);
 };
 const onPointerExit = (event: PointerEvent) => {
+  tap = undefined;
   if (event.pointerType !== 'touch') onPointerLeave();
   leave();
 };

@@ -130,8 +130,9 @@ test.describe('native exits without JavaScript', () => {
     await expect(retry(page)).toHaveCount(0);
     const home = recovery(page).getByRole('link', { name: '回到首页', exact: true });
     await expect(home).toHaveAttribute('href', '/');
+    const destination = new URL('/', page.url()).href;
     await home.click();
-    await expect(page).toHaveURL((url) => url.pathname === '/');
+    await expect(page).toHaveURL(destination);
     await expect(page.locator('.home')).toBeVisible();
     await expect(recovery(page)).toHaveCount(0);
   });

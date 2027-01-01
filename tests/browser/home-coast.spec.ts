@@ -1,4 +1,5 @@
 import { devices, expect, test, type Page } from '@playwright/test';
+import { swipeHero } from './hero-swipe';
 
 // Observe browser drawing calls, without adding test state to the shipped scene.
 const observeCanvas = async (page: Page) => {
@@ -6,12 +7,12 @@ const observeCanvas = async (page: Page) => {
     const canvas = CanvasRenderingContext2D.prototype;
     const clear = canvas.clearRect, ellipse = canvas.ellipse, trace = canvas.setLineDash;
     const owned = (ctx: CanvasRenderingContext2D) => ctx.canvas.classList.contains('home-hero__air');
-    const calls = { frames: 0, rings: 0, x: 0, y: 0, trail: 0, leaves: 0, snow: 0, meteors: 0, fish: 0, constellation: 0 };
+    const calls = { frames: 0, rings: 0, x: 0, y: 0, trail: 0, leaves: 0, snow: 0, meteors: 0, constellation: 0 };
     // Count paths clustered at the tap within ONE frame. A drifting background
     // particle must not be mistaken for a burst, even on a high-DPI screen.
     let tap: { x: number; y: number } | undefined;
     let leaves = 0, snow = 0, meteors = 0;
-    document.addEventListener('click', (event) => {
+    document.addEventListener('pointerup', (event) => {
       const target = event.target as Element;
       const hero = target.closest('.home-hero');
       if (!hero || target.closest('button,a')) return;
@@ -32,7 +33,6 @@ const observeCanvas = async (page: Page) => {
       Reflect.apply(stroke, this, arguments);
     };
     canvas.fill = function (path?: Path2D) {
-      if (owned(this) && path instanceof Path2D && this.fillStyle === '#a1e9f0') calls.fish++;
       if (owned(this) && this.fillStyle === '#fff5cf' && this.globalAlpha > .05) calls.meteors = Math.max(calls.meteors, ++meteors);
       Reflect.apply(fill, this, arguments);
     };
@@ -52,7 +52,7 @@ const observeCanvas = async (page: Page) => {
   });
 };
 const calls = (page: Page) => page.evaluate(() => (window as typeof window & {
-  coastCalls: { frames: number; rings: number; x: number; y: number; trail: number; leaves: number; snow: number; meteors: number; fish: number; constellation: number };
+  coastCalls: { frames: number; rings: number; x: number; y: number; trail: number; leaves: number; snow: number; meteors: number; constellation: number };
 }).coastCalls);
 const still = async (page: Page) => {
   const before = await calls(page);
@@ -69,13 +69,13 @@ test('a touch makes ripples at the tap and a real flight follows the paper plane
   await expect(plane(page)).toBeVisible();
   await expect.poll(async () => (await calls(page)).frames).toBeGreaterThan(2);
   expect((await calls(page)).rings).toBe(0);
-  await page.getByRole('button', { name: '换一则短记' }).tap();
+  await page.route('https://v1.hitokoto.cn/**', route => route.abort());
+  await page.getByRole('button', { name: '换一句一言' }).tap();
   expect((await calls(page)).rings).toBe(0);
-  await page.touchscreen.tap(93, 688);
+  await page.touchscreen.tap(93, 184);
   await expect.poll(async () => (await calls(page)).rings).toBeGreaterThan(1);
-  expect(await calls(page)).toMatchObject({ x: 93, y: 688 });
-  await expect.poll(async () => (await calls(page)).fish).toBeGreaterThan(1);
-  expect((await calls(page)).constellation).toBe(0);
+  expect(await calls(page)).toMatchObject({ x: 93, y: 184 });
+  await expect.poll(async () => (await calls(page)).constellation).toBeGreaterThan(1);
   await plane(page).tap();
   await expect(plane(page)).toHaveAttribute('aria-busy', 'true');
   await expect.poll(async () => (await calls(page)).trail).toBeGreaterThan(1);
@@ -99,14 +99,12 @@ test('tapping the sky traces a plane of stars and changing scenes clears it', as
   await expect(plane(page)).toBeVisible();
   await page.touchscreen.tap(104, 132);
   await expect.poll(async () => (await calls(page)).constellation).toBeGreaterThan(2);
-  expect((await calls(page)).fish).toBe(0);
-  const snow = page.getByRole('button', { name: '风景：飞雪' });
-  await snow.tap();
-  await expect(snow).toHaveAttribute('aria-pressed', 'true');
+  await swipeHero(page, -130);
+  await expect(page.locator('.home-hero__bg')).toHaveCSS('--hero-shift', '1');
   const before = await calls(page);
-  await page.touchscreen.tap(93, 688);
+  await page.touchscreen.tap(93, 184);
   await expect.poll(async () => (await calls(page)).frames).toBeGreaterThan(before.frames + 6);
-  expect(await calls(page)).toMatchObject({ constellation: before.constellation, fish: 0 });
+  expect(await calls(page)).toMatchObject({ constellation: before.constellation });
 });
 
 for (const [sceneName, material] of [['远行', 'leaves'], ['飞雪', 'snow']] as const) {
@@ -114,17 +112,18 @@ for (const [sceneName, material] of [['远行', 'leaves'], ['飞雪', 'snow']] a
     await observeCanvas(page);
     await page.goto('/');
     await expect(plane(page)).toBeVisible();
-    const choice = page.getByRole('button', { name: '风景：' + sceneName });
-    await choice.tap();
-    await expect(choice).toHaveAttribute('aria-pressed', 'true');
-    await page.touchscreen.tap(93, 688);
+    const amount = material === 'leaves' ? 130 : -130;
+    await swipeHero(page, amount);
+    await expect(page.locator('.home-hero__bg')).toHaveCSS('--hero-shift', String(-Math.sign(amount)));
+    await page.touchscreen.tap(93, 184);
     await expect.poll(async () => (await calls(page))[material]).toBeGreaterThanOrEqual(16);
     expect((await calls(page)).rings).toBe(0);
     expect((await calls(page))[material === 'leaves' ? 'snow' : 'leaves']).toBe(0);
-    await page.getByRole('button', { name: '风景：海边站台' }).tap();
-    await page.touchscreen.tap(123, 703);
+    await swipeHero(page, -amount);
+    await expect(page.locator('.home-hero__bg')).toHaveCSS('--hero-shift', '0');
+    await page.touchscreen.tap(123, 193);
     await expect.poll(async () => (await calls(page)).rings).toBeGreaterThan(1);
-    expect(await calls(page)).toMatchObject({ x: 123, y: 703 });
+    expect(await calls(page)).toMatchObject({ x: 123, y: 193 });
   });
 }
 
@@ -139,76 +138,41 @@ test('a pair of shooting stars appears shortly after the daylight coast turns to
 });
 
 for (const saved of ['light', 'dark'] as const) {
-  test('the saved ' + saved + ' scene downloads only the chosen coast even with the opposite OS theme', async ({ page }) => {
+  test('the saved ' + saved + ' theme keeps the original centre artwork even with the opposite OS theme', async ({ page }) => {
     await page.emulateMedia({ colorScheme: saved === 'dark' ? 'light' : 'dark' });
     await page.addInitScript((mode) => localStorage.setItem('blackstar-theme', mode), saved);
     const images: string[] = [];
     page.on('request', (request) => {
       const url = new URL(request.url());
-      if (/^\/(?:home_bg|dark_mode|bg[23])\.webp$/.test(url.pathname)) images.push(url.pathname);
+      if (/^\/(?:home_bg|dark_mode|bg[123])\.webp$/.test(url.pathname)) images.push(url.pathname);
     });
     await page.goto('/');
     await expect(plane(page)).toBeVisible();
-    const expected = saved === 'dark' ? '/dark_mode.webp' : '/home_bg.webp';
-    expect(images).toEqual([expected]);
+    await expect(page.locator('html')).toHaveAttribute('data-theme-mode', saved);
+    const expected = '/bg1.webp';
+    expect([...new Set(images)]).toEqual([expected]);
     await expect(page.locator('.home-hero__bg-layer--2 .home-hero__bg-frame')).toHaveCSS('background-image', new RegExp(expected));
   });
 }
 
-test('a slow sunset keeps daylight until the new illustration decodes, then fades in and out', async ({ page }) => {
+test('dusk preserves the selected picture, with meteors only after returning to centre', async ({ page }) => {
   await observeCanvas(page);
   await page.emulateMedia({ colorScheme: 'light' });
-  const base = page.locator('.home-hero__bg-layer--2 .home-hero__bg-frame');
-  const overlay = base.locator('img');
-  let release!: () => void;
-  const blocked = new Promise<void>((resolve) => { release = resolve; });
-  await page.route('**/dark_mode.webp', async (route) => {
-    await blocked;
-    await route.continue();
-  });
-  try {
-    await page.goto('/');
-    await expect(plane(page)).toBeVisible();
-    await expect(overlay).toHaveCount(0);
-    const request = page.waitForRequest('**/dark_mode.webp');
-    await page.emulateMedia({ colorScheme: 'dark' });
-    await request;
-    await expect(base).toHaveCSS('background-image', /home_bg[.]webp/);
-    await expect(overlay).toHaveCSS('opacity', '0');
-    await expect(overlay).toHaveCSS('transition-property', 'opacity');
-    // Wait beyond the first meteor pair's start while daylight is still painted.
-    const blockedAt = (await calls(page)).frames;
-    await expect.poll(async () => (await calls(page)).frames).toBeGreaterThan(blockedAt + 42);
-    expect((await calls(page)).meteors).toBe(0);
-    release();
-    await expect(overlay).toHaveCSS('opacity', '1');
-    await expect.poll(async () => (await calls(page)).meteors).toBe(2);
-    expect(await overlay.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
-    await page.emulateMedia({ colorScheme: 'light' });
-    await expect(overlay).toHaveCSS('opacity', '0');
-    await expect(base).toHaveCSS('background-image', /home_bg[.]webp/);
-  } finally { release(); }
-});
-
-test('a failed sunrise keeps the night view and can be retried with motion reduced', async ({ page }) => {
-  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
-  await page.route('**/home_bg.webp', (route) => route.abort());
-  const base = page.locator('.home-hero__bg-layer--2 .home-hero__bg-frame');
   await page.goto('/');
-  await expect(page.getByRole('button', { name: '换一则短记' })).toBeEnabled();
-  const failed = page.waitForEvent('requestfailed', (request) => request.url().endsWith('/home_bg.webp'));
-  await page.emulateMedia({ colorScheme: 'light' });
-  await failed;
-  await expect(base).toHaveCSS('background-image', /dark_mode[.]webp/);
-  await expect(base.locator('img')).toHaveCSS('opacity', '0');
+  await expect(plane(page)).toBeVisible();
+  await swipeHero(page, -130);
+  const bg = page.locator('.home-hero__bg');
+  await expect(bg).toHaveCSS('--hero-shift', '1');
+  await expect(page.locator('.home-hero__bg-layer--3')).toHaveCSS('opacity', '1');
   await page.emulateMedia({ colorScheme: 'dark' });
-  await expect(base.locator('img')).toHaveCount(0);
-  await page.unroute('**/home_bg.webp');
-  await page.emulateMedia({ colorScheme: 'light' });
-  await expect(base.locator('img')).toHaveCSS('opacity', '1');
-  // The shared reduced-motion rule retains a sub-frame transition duration.
-  const duration = await base.locator('img').evaluate((image) => parseFloat(getComputedStyle(image).transitionDuration));
-  expect(duration).toBeLessThan(.001);
+  await expect(page.locator('html')).toHaveClass(/bs-dark/);
+  await expect(bg).toHaveCSS('--hero-shift', '1');
+  const start = (await calls(page)).frames;
+  await expect.poll(async () => (await calls(page)).frames).toBeGreaterThan(start + 42);
+  expect((await calls(page)).meteors).toBe(0);
+  await swipeHero(page, 130);
+  await expect(bg).toHaveCSS('--hero-shift', '0');
+  await expect.poll(async () => (await calls(page)).meteors).toBe(2);
 });
 
 test('the shortest landscape screens keep their reading controls and illustration within the viewport', async ({ page }) => {

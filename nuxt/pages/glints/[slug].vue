@@ -24,6 +24,11 @@ if (error.value || !glint.value) {
 }
 
 const item = glint.value;
+const fromPost = shallowRef<{ slug: string; delivery: number; category: string }>();
+onMounted(() => {
+  const saved = window.history.state?.postOffice;
+  if (saved?.slug === item.slug) fromPost.value = saved;
+});
 const canonicalPath = `/glints/${encodeURIComponent(item.slug)}`;
 const runtimeConfig = useRuntimeConfig();
 const requestUrl = useRequestURL();
@@ -87,7 +92,7 @@ const neighbours = computed(() => {
 </script>
 
 <template>
-  <article class="glint-detail">
+  <article class="glint-detail" :class="{ 'from-post': fromPost }">
     <nav class="glint-detail__crumbs" aria-label="面包屑">
       <NuxtLink to="/">首页</NuxtLink>
       <span aria-hidden="true">✧</span>
@@ -102,7 +107,7 @@ const neighbours = computed(() => {
           <p class="glint-detail__date">
             <time :datetime="item.date">{{ dayLabel(item.date) }}</time>
             <span aria-hidden="true">·</span>
-            <span>一则微光</span>
+            <span>{{ fromPost ? '黄昏邮局 · 来信' : '一则微光' }}</span>
           </p>
           <h1>{{ item.title }}</h1>
           <p v-if="item.summary" class="glint-detail__summary">{{ item.summary }}</p>
@@ -113,7 +118,8 @@ const neighbours = computed(() => {
       <GlintIllustration v-else-if="item.illustration" :kind="item.illustration" />
       <div class="glint-detail__body" v-html="item.html"></div>
       <div class="glint-detail__actions">
-        <NuxtLink to="/glints" class="glint-detail__all">回到微光 <span aria-hidden="true">↩</span></NuxtLink>
+        <NuxtLink v-if="fromPost" :to="{ path: '/', hash: '#home-post-office', state: { postOffice: fromPost } }" class="glint-detail__all">回到黄昏邮局 <span aria-hidden="true">↩</span></NuxtLink>
+        <NuxtLink v-else to="/glints" class="glint-detail__all">回到微光 <span aria-hidden="true">↩</span></NuxtLink>
         <CopyTextAction
           :text="canonical"
           label="收藏这条链接 ↗"
@@ -146,6 +152,21 @@ const neighbours = computed(() => {
 
 .glint-detail__stage { margin-top: clamp(1.75rem,4.5vw,3.2rem); }
 .glint-detail__head { margin-bottom: clamp(1.15rem,3vw,1.65rem); }
+.from-post .glint-detail__head { position: relative; isolation: isolate; }
+.from-post .glint-detail__date { padding-right: 3.25rem; }
+.from-post .glint-detail__date::after {
+  content: ''; width: 2rem; height: 2rem; margin-left: .2rem; position: absolute; top: -.65rem; right: .5rem;
+  border: 3px double var(--home-pen); border-radius: 50%; opacity: .78;
+  background: repeating-linear-gradient(-26deg,transparent 0 5px,var(--home-pen) 5px 6px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.bs-reduced-motion,.bs-motion-paused) .from-post {
+    .glint-detail__head { animation: open-letter .56s var(--bs-ease-glide) both; transform-origin: center top; }
+    .glint-detail__date::after { animation: postmark .32s ease-out .3s backwards; }
+  }
+}
+@keyframes open-letter { from { transform: perspective(800px) rotateX(-36deg) rotateZ(-2deg); opacity: .35; } }
+@keyframes postmark { from { opacity: 0; scale: 2; } 74% { scale: .84; } }
 .glint-detail__date { display: flex; flex-wrap: wrap; gap: .55rem; margin: 0; color: var(--bs-accent-ink); font-size: .92rem; letter-spacing: .05em; }
 .glint-detail h1 { margin: .45rem 0 .7rem; color: var(--bs-ink); font-size: clamp(1.8rem,4.5vw,2.8rem); font-weight: 600; line-height: 1.35; text-wrap: balance; overflow-wrap: anywhere; }
 .glint-detail__summary { margin: 0; color: var(--bs-ink-soft); font-size: 1.03rem; line-height: 1.8; text-wrap: pretty; }
